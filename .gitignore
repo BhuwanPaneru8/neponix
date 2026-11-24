@@ -1,0 +1,30 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Dependencies and build output (stack-neutral; refine in Stage 4)
+node_modules/
+.venv/
+venv/
+__pycache__/
+dist/
+build/
+out/
+coverage/
+.next/
+.turbo/
+*.log
+
+# Claude Code local settings
+.claude/settings.local.json
