@@ -12,9 +12,9 @@ What problem or force makes this decision necessary now? Include the constraints
 ## Options considered
 
 | Option | Pros | Cons | Cost (build + run + maintain) |
-|---|---|---|---|
-| A | | | |
-| B | | | |
+| ------ | ---- | ---- | ----------------------------- |
+| A      |      |      |                               |
+| B      |      |      |                               |
 
 ## Decision
 

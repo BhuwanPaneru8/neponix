@@ -1,0 +1,28 @@
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import * as schema from "./schema/index.js";
+
+export interface Database {
+  /** Drizzle query builder bound to the application schema. */
+  orm: ReturnType<typeof drizzle<typeof schema>>;
+  /** Returns true when the database answers a trivial query. */
+  ping(): Promise<boolean>;
+  close(): Promise<void>;
+}
+
+export function createDatabase(url: string): Database {
+  const sql = postgres(url, { max: 10, idle_timeout: 30, connect_timeout: 5 });
+  const orm = drizzle(sql, { schema });
+  return {
+    orm,
+    async ping() {
+      try {
+        await sql`select 1`;
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    close: () => sql.end({ timeout: 5 }),
+  };
+}

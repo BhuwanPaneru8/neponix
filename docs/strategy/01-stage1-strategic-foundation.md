@@ -21,19 +21,19 @@ Software delivers this, but **content quality and curriculum fit decide whether 
 
 **Where I push back on the brief:**
 
-| Assumption in the brief | My position |
-|---|---|
-| Cover Classes 1–12, entrance, university and vocational | Launch with **one** segment. Breadth too early is the most common way EdTech dies. Content cost grows with every subject added; quality does not. |
-| Build a full internal OS (CRM, finance, support, HR) | Build only the learning core and content pipeline. **Buy or borrow** support, accounting and CRM until volume proves they need custom work. |
-| Free for students | Achievable for the core, because the *marginal* cost per learner is tiny (§5). The hard part is funding the *fixed* costs, which are content and people. |
-| A "world-class" UI is a differentiator | It is necessary, but it does not differentiate. Students choose platforms for **content they trust** and **exam results**. The UI's job is to stay out of the way. |
-| Software first | **Validate content first.** Pilot one chapter with real students using off-the-shelf tools before writing platform code (§9). |
+| Assumption in the brief                                 | My position                                                                                                                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cover Classes 1–12, entrance, university and vocational | Launch with **one** segment. Breadth too early is the most common way EdTech dies. Content cost grows with every subject added; quality does not.                  |
+| Build a full internal OS (CRM, finance, support, HR)    | Build only the learning core and content pipeline. **Buy or borrow** support, accounting and CRM until volume proves they need custom work.                        |
+| Free for students                                       | Achievable for the core, because the _marginal_ cost per learner is tiny (§5). The hard part is funding the _fixed_ costs, which are content and people.           |
+| A "world-class" UI is a differentiator                  | It is necessary, but it does not differentiate. Students choose platforms for **content they trust** and **exam results**. The UI's job is to stay out of the way. |
+| Software first                                          | **Validate content first.** Pilot one chapter with real students using off-the-shelf tools before writing platform code (§9).                                      |
 
 ---
 
 ## 2. What the product should become
 
-**One sentence:** *The place a Nepali student opens when they sit down to study, because it knows their syllabus, remembers where they stopped, and shows them what to do next.*
+**One sentence:** _The place a Nepali student opens when they sit down to study, because it knows their syllabus, remembers where they stopped, and shows them what to do next._
 
 **At launch** (one segment), the product is:
 
@@ -52,15 +52,15 @@ Software delivers this, but **content quality and curriculum fit decide whether 
 
 Ranked by impact and by how well a platform can actually solve them:
 
-| # | Problem | Best solved by | Software's role |
-|---|---|---|---|
-| 1 | **Not understanding the explanation given in class** | Excellent, short, bilingual explanations with local examples | Delivery and search |
-| 2 | **No good practice and no feedback** (people memorise guide-book answers) | A verified question bank with explained solutions | Practice engine, mistake tracking |
-| 3 | **Scattered, unreliable resources** (YouTube, PDFs, guide books, Facebook groups) | One complete, curriculum-mapped structure | Information architecture |
-| 4 | **Cost of tuition and coaching** | A free core that is good enough to replace part of the tuition | Pricing model |
-| 5 | **Poor connectivity, data cost, low-end phones** | Small media, offline downloads, light app | Architecture and media pipeline |
-| 6 | **Not knowing what to study, inconsistent habits** | Simple next-step guidance and spaced revision | Progress model and reminders |
-| 7 | **Exam anxiety, unfamiliarity with the paper format** | Realistic mock exams with model answers | Assessment |
+| #   | Problem                                                                           | Best solved by                                                 | Software's role                   |
+| --- | --------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------- |
+| 1   | **Not understanding the explanation given in class**                              | Excellent, short, bilingual explanations with local examples   | Delivery and search               |
+| 2   | **No good practice and no feedback** (people memorise guide-book answers)         | A verified question bank with explained solutions              | Practice engine, mistake tracking |
+| 3   | **Scattered, unreliable resources** (YouTube, PDFs, guide books, Facebook groups) | One complete, curriculum-mapped structure                      | Information architecture          |
+| 4   | **Cost of tuition and coaching**                                                  | A free core that is good enough to replace part of the tuition | Pricing model                     |
+| 5   | **Poor connectivity, data cost, low-end phones**                                  | Small media, offline downloads, light app                      | Architecture and media pipeline   |
+| 6   | **Not knowing what to study, inconsistent habits**                                | Simple next-step guidance and spaced revision                  | Progress model and reminders      |
+| 7   | **Exam anxiety, unfamiliarity with the paper format**                             | Realistic mock exams with model answers                        | Assessment                        |
 
 Problems that are **not** mainly software problems: teacher quality in schools, motivation, parental pressure. Content tone, communication and school partnerships address these better than features do.
 
@@ -87,16 +87,16 @@ Problems that are **not** mainly software problems: teacher quality in schools, 
    BUY / borrow: support desk, accounting, analytics, email/SMS, error tracking
 ```
 
-| System | Build or buy | Why |
-|---|---|---|
-| Academic and content model (flexible tree, reusable resources) | **Build** | Core IP. Everything else depends on it. |
-| Question bank and practice engine | **Build** | Core learning value. Off-the-shelf quiz tools don't fit the curriculum mapping. |
-| Progress and learning record | **Build** | Needed for "continue", weak topics, revision. |
-| Studio (one admin app with role-based views) | **Build** (thin) | Content workflow is specific to us. Everything else here stays minimal. |
-| Identity | **Buy/library** (managed auth or a mature framework) | Commodity, and easy to get wrong for security. |
-| Video hosting, transcoding, CDN | **Buy** | Solved problem. Building it would waste a small team. |
-| Payments | **Buy** gateways, build a thin order/entitlement layer | Needed only once there is something paid. |
-| Support, accounting, CRM | **Buy/SaaS** | Not differentiating. Revisit at scale. |
+| System                                                         | Build or buy                                           | Why                                                                             |
+| -------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Academic and content model (flexible tree, reusable resources) | **Build**                                              | Core IP. Everything else depends on it.                                         |
+| Question bank and practice engine                              | **Build**                                              | Core learning value. Off-the-shelf quiz tools don't fit the curriculum mapping. |
+| Progress and learning record                                   | **Build**                                              | Needed for "continue", weak topics, revision.                                   |
+| Studio (one admin app with role-based views)                   | **Build** (thin)                                       | Content workflow is specific to us. Everything else here stays minimal.         |
+| Identity                                                       | **Buy/library** (managed auth or a mature framework)   | Commodity, and easy to get wrong for security.                                  |
+| Video hosting, transcoding, CDN                                | **Buy**                                                | Solved problem. Building it would waste a small team.                           |
+| Payments                                                       | **Buy** gateways, build a thin order/entitlement layer | Needed only once there is something paid.                                       |
+| Support, accounting, CRM                                       | **Buy/SaaS**                                           | Not differentiating. Revisit at scale.                                          |
 
 ---
 
@@ -113,15 +113,16 @@ Problems that are **not** mainly software problems: teacher quality in schools, 
 Assumptions: an active learner streams ~8 hours of video per month at 360p–480p (≈0.2 GB/hour, so ≈1.6 GB/month), CDN at $0.005–0.015/GB, and a modest managed cloud setup.
 
 | Monthly active learners | Video delivery / month | Platform infra / month | Total tech / month | Tech cost per learner |
-|---|---|---|---|---|
-| 1,000 | ~1.6 TB → $10–25 | $150–400 | **$200–450** | $0.20–0.45 |
-| 10,000 | ~16 TB → $80–240 | $300–800 | **$400–1,000** | $0.04–0.10 |
-| 100,000 | ~160 TB → $0.8–2.4k | $1.5–4k | **$2.5–6.5k** | $0.025–0.065 |
-| 1,000,000 | ~1.6 PB → $8–24k | $10–30k | **$20–55k** | $0.02–0.055 |
+| ----------------------- | ---------------------- | ---------------------- | ------------------ | --------------------- |
+| 1,000                   | ~1.6 TB → $10–25       | $150–400               | **$200–450**       | $0.20–0.45            |
+| 10,000                  | ~16 TB → $80–240       | $300–800               | **$400–1,000**     | $0.04–0.10            |
+| 100,000                 | ~160 TB → $0.8–2.4k    | $1.5–4k                | **$2.5–6.5k**      | $0.025–0.065          |
+| 1,000,000               | ~1.6 PB → $8–24k       | $10–30k                | **$20–55k**        | $0.02–0.055           |
 
 Main levers that lower this cost: smaller encodes, text-first lessons, offline downloads (one fetch, many plays), avoiding per-minute-priced video vendors at scale, and keeping the monolith on modest hardware.
 
 **For comparison, the big fixed costs [A]:**
+
 - **Content for one segment** (e.g. SEE: ~7 subjects × ~15 chapters × ~5 lessons ≈ 500–700 lessons, plus ~8–12k verified questions) is a one-time NPR 2–8M depending on format and teacher rates, plus ongoing revision.
 - **Team** (8–12 people at the start) is very likely the largest line item every year.
 
@@ -129,13 +130,13 @@ Main levers that lower this cost: smaller encodes, text-first lessons, offline d
 
 ### 5.3 Recommended revenue model (tested in Stage 2)
 
-| Layer | Who pays | What they get | Fit with the mission |
-|---|---|---|---|
-| **Free core, forever** | Nobody | All syllabus lessons, notes, topic practice, progress | This is the mission |
-| **Schools (B2B2C)** | Private and community schools, per student per year | Teacher/class view of practice and progress, assignment of chapters, mock exams for their students | Strong. Schools already pay for guide books and test series |
-| **Premium exam prep** | Students/parents, low price | Full mock exam series, ranked national mocks, detailed analytics, possibly live doubt sessions | Good if the free core stays complete |
-| **Sponsored access** | CSR, donors, provincial/local governments, I/NGOs | Sponsored premium/school licences for public schools or districts | Strong, but grant money is not a business model on its own |
-| **Later:** entrance prep, skills courses | Students | Paid courses with higher willingness to pay | Cross-subsidises the free core |
+| Layer                                    | Who pays                                            | What they get                                                                                      | Fit with the mission                                        |
+| ---------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **Free core, forever**                   | Nobody                                              | All syllabus lessons, notes, topic practice, progress                                              | This is the mission                                         |
+| **Schools (B2B2C)**                      | Private and community schools, per student per year | Teacher/class view of practice and progress, assignment of chapters, mock exams for their students | Strong. Schools already pay for guide books and test series |
+| **Premium exam prep**                    | Students/parents, low price                         | Full mock exam series, ranked national mocks, detailed analytics, possibly live doubt sessions     | Good if the free core stays complete                        |
+| **Sponsored access**                     | CSR, donors, provincial/local governments, I/NGOs   | Sponsored premium/school licences for public schools or districts                                  | Strong, but grant money is not a business model on its own  |
+| **Later:** entrance prep, skills courses | Students                                            | Paid courses with higher willingness to pay                                                        | Cross-subsidises the free core                              |
 
 **Do not build:** ads (they destroy trust and focus), dark-pattern subscriptions, paywalls in the middle of a chapter.
 
@@ -149,16 +150,17 @@ Main levers that lower this cost: smaller encodes, text-first lessons, offline d
 
 Initial core team [A], 8–12 people:
 
-| Function | People | Notes |
-|---|---|---|
-| Product and engineering | 3–4 (1 lead/full-stack, 1–2 full-stack, 1 mobile; design part-time or contract) | A monolith keeps this small |
-| Academic lead | 1 | Owns curriculum mapping and the quality standard |
-| Content production | 2–3 (video editor, content coordinator) + contract teachers paid per approved lesson | Teachers as contracted contributors, not staff |
-| Academic reviewers | Contract, paid per reviewed item | A second pair of eyes for every lesson and question |
-| Growth and partnerships | 1–2 | Schools, social channels, community |
-| Ops, finance and support | 1 | SaaS helpdesk and accounting software; outsource bookkeeping |
+| Function                 | People                                                                               | Notes                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Product and engineering  | 3–4 (1 lead/full-stack, 1–2 full-stack, 1 mobile; design part-time or contract)      | A monolith keeps this small                                  |
+| Academic lead            | 1                                                                                    | Owns curriculum mapping and the quality standard             |
+| Content production       | 2–3 (video editor, content coordinator) + contract teachers paid per approved lesson | Teachers as contracted contributors, not staff               |
+| Academic reviewers       | Contract, paid per reviewed item                                                     | A second pair of eyes for every lesson and question          |
+| Growth and partnerships  | 1–2                                                                                  | Schools, social channels, community                          |
+| Ops, finance and support | 1                                                                                    | SaaS helpdesk and accounting software; outsource bookkeeping |
 
 **Ways to stay small:**
+
 1. **One content workflow inside the Studio** (draft → review → approve → publish) replaces email, Drive folders and spreadsheets.
 2. **Self-serve everything** for students: no manual enrolments, no manual access grants.
 3. **Support deflection through quality:** most tickets in EdTech come from confusion and payment issues. Good UX and reliable payment verification remove them.
@@ -170,6 +172,7 @@ Initial core team [A], 8–12 people:
 ## 7. The most important research questions (Stage 1 work)
 
 **Segment and demand**
+
 1. What are the current annual SEE (Grade 10) and NEB Grade 12 candidate counts, by province, and the pass and grade distributions? [K: roughly 400–500k SEE candidates/year; verify]
 2. How is the SEE/Grade 10 exam currently governed and scheduled, and are there pending curriculum or exam changes (e.g. under a new School Education Act)? A curriculum change right after launch would be costly.
 3. What share of students in the target segment takes paid tuition, and what do families spend per month?
@@ -212,24 +215,25 @@ Initial core team [A], 8–12 people:
 
 ## 9. Proposed execution sequence
 
-| Step | What | Output | Indicative time |
-|---|---|---|---|
-| **1. Stage 1 research** | Interviews, competitor teardown, cost model, legal scan, segment decision | Research brief + **segment decision** | 3–4 weeks |
-| **1b. Content pilot, run in parallel, no code** | Produce **one chapter** of one subject end-to-end (video, notes, 40 questions) using unlisted video plus a form-based quiz. Test with 50–100 real students | Proof that the format works; real cost per lesson; quality standard v1 | 3–4 weeks |
-| **2. Product definition** | Users, jobs-to-be-done, priorities, essential/next/future/do-not-build list | PRD v1 | 2 weeks |
-| **3. Product architecture** | Modules, roles, journeys, information architecture | Architecture + journey maps | 1–2 weeks |
-| **4. Technical architecture and data model** | Stack choice, ERD, APIs, media, security | Tech blueprint + ADRs | 2 weeks |
-| **5. UX/UI** | Design system, key-screen wireframes, prototype tested with students | Design system + tested prototype | 3 weeks (overlaps 4) |
-| **6. Ops systems** | Content workflow, SOPs, metrics definitions, tool choices | Ops blueprint | 1–2 weeks (overlaps) |
-| **7. Roadmap and standards** | Phased build plan, engineering standards | Roadmap + standards | 1 week |
-| **Build: MVP** | Content model, Studio, student app, practice, progress, one complete segment | Usable product with full syllabus coverage for the segment | ~4–6 months [A] |
+| Step                                            | What                                                                                                                                                       | Output                                                                 | Indicative time      |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------- |
+| **1. Stage 1 research**                         | Interviews, competitor teardown, cost model, legal scan, segment decision                                                                                  | Research brief + **segment decision**                                  | 3–4 weeks            |
+| **1b. Content pilot, run in parallel, no code** | Produce **one chapter** of one subject end-to-end (video, notes, 40 questions) using unlisted video plus a form-based quiz. Test with 50–100 real students | Proof that the format works; real cost per lesson; quality standard v1 | 3–4 weeks            |
+| **2. Product definition**                       | Users, jobs-to-be-done, priorities, essential/next/future/do-not-build list                                                                                | PRD v1                                                                 | 2 weeks              |
+| **3. Product architecture**                     | Modules, roles, journeys, information architecture                                                                                                         | Architecture + journey maps                                            | 1–2 weeks            |
+| **4. Technical architecture and data model**    | Stack choice, ERD, APIs, media, security                                                                                                                   | Tech blueprint + ADRs                                                  | 2 weeks              |
+| **5. UX/UI**                                    | Design system, key-screen wireframes, prototype tested with students                                                                                       | Design system + tested prototype                                       | 3 weeks (overlaps 4) |
+| **6. Ops systems**                              | Content workflow, SOPs, metrics definitions, tool choices                                                                                                  | Ops blueprint                                                          | 1–2 weeks (overlaps) |
+| **7. Roadmap and standards**                    | Phased build plan, engineering standards                                                                                                                   | Roadmap + standards                                                    | 1 week               |
+| **Build: MVP**                                  | Content model, Studio, student app, practice, progress, one complete segment                                                                               | Usable product with full syllabus coverage for the segment             | ~4–6 months [A]      |
 
 Content production for the launch segment must start **as soon as the pilot proves the format**, well before the software is finished. Content, not code, will be on the critical path.
 
 **Provisional segment recommendation:** **SEE (Grade 10)**, possibly with Grade 9 later.
-- *For:* one national curriculum, a large and highly motivated cohort, a narrow subject set, big impact on rural and community-school students, and a natural funnel into 11–12 and entrance prep.
-- *Against:* lower willingness to pay than entrance prep, and seasonal usage.
-- *Alternative:* **Grade 11–12 Science + engineering/medical entrance.** Higher revenue potential, but more competitive, more content, and higher content difficulty.
+
+- _For:_ one national curriculum, a large and highly motivated cohort, a narrow subject set, big impact on rural and community-school students, and a natural funnel into 11–12 and entrance prep.
+- _Against:_ lower willingness to pay than entrance prep, and seasonal usage.
+- _Alternative:_ **Grade 11–12 Science + engineering/medical entrance.** Higher revenue potential, but more competitive, more content, and higher content difficulty.
 
 Research step 1 will confirm or overturn this choice.
 
@@ -250,29 +254,32 @@ These materially change the strategy. Everything else gets provisional assumptio
 
 ## 11. Founder answers (2026-11-25) and what they change
 
-| Question | Answer |
-|---|---|
-| Team and capital | Solo founder, possibly a small team. Decent self-funding. **No compromise on building a world-class platform.** |
-| Content supply | A network of teachers and existing content; ready to recruit more |
-| Structure | Undecided; wants a recommendation |
-| Schools and timing | No school access yet; no fixed deadline |
+| Question           | Answer                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Team and capital   | Solo founder, possibly a small team. Decent self-funding. **No compromise on building a world-class platform.** |
+| Content supply     | A network of teachers and existing content; ready to recruit more                                               |
+| Structure          | Undecided; wants a recommendation                                                                               |
+| Schools and timing | No school access yet; no fixed deadline                                                                         |
 
 ### 11.1 What "world-class" means with a small, self-funded team
 
 World-class does not mean wide. It means **one segment done better than anyone else**: every SEE chapter covered, every question checked, every screen fast on a cheap phone. Self-funding makes this discipline necessary, not optional. Each extra subject or feature uses up runway that should go to quality.
 
 **Never compromise on:**
+
 - content accuracy and explanation quality;
 - performance on low-end phones and weak networks;
 - reliability of progress data and payments;
 - security of minors' data.
 
 **Compromise freely on:**
+
 - breadth (subjects, levels, features);
 - custom internal tools (use SaaS);
 - anything students don't directly feel.
 
 **Key hires, in this order:**
+
 1. ~~A senior full-stack tech lead~~: not needed as a hire. The founder is technical and leads engineering with Claude Code (see D-011).
 2. **An academic lead** for SEE: owns curriculum mapping and the quality standard.
 3. **A product designer**, on contract at first.
@@ -285,6 +292,7 @@ Teachers and reviewers are paid per approved unit.
 ### 11.2 Existing content: audit before reuse
 
 Run the existing content through a quick audit before it shapes the plan:
+
 - **Rights:** do you own it outright?
 - **Curriculum fit:** does it match the current CDC/SEE syllabus?
 - **Quality:** accuracy, clarity, audio quality.

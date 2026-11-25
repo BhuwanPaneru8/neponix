@@ -1,6 +1,6 @@
 # Engineering Standards
 
-**Status:** v0.1. Stack-neutral. Stack-specific tooling is filled in after the Stage 4 decision (marked *TBD Stage 4*).
+**Status:** v0.2. Tooling filled in per ADR-0001 (D-029).
 **Date:** 2026-11-25
 **Applies to:** everyone writing code for this project, human or AI.
 
@@ -32,15 +32,15 @@ These standards exist so that a small team, with Claude Code doing most of the i
 <why this change, if not obvious>
 ```
 
-| Type | Use for |
-|---|---|
-| `feat` | New user-facing capability |
-| `fix` | Bug fix |
-| `refactor` | Code change with no behaviour change |
-| `perf` | Performance improvement |
-| `test` | Tests only |
-| `docs` | Documentation only |
-| `chore` / `build` / `ci` | Tooling, dependencies, pipelines |
+| Type                     | Use for                              |
+| ------------------------ | ------------------------------------ |
+| `feat`                   | New user-facing capability           |
+| `fix`                    | Bug fix                              |
+| `refactor`               | Code change with no behaviour change |
+| `perf`                   | Performance improvement              |
+| `test`                   | Tests only                           |
+| `docs`                   | Documentation only                   |
+| `chore` / `build` / `ci` | Tooling, dependencies, pipelines     |
 
 The scope is the module name (e.g. `content`, `assessment`, `auth`).
 
@@ -56,9 +56,9 @@ Every PR:
 
 **Review requirements:**
 
-| Change touches | Required review |
-|---|---|
-| Ordinary code | Automated checks + founder review (AI review encouraged) |
+| Change touches                                                                                                                       | Required review                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Ordinary code                                                                                                                        | Automated checks + founder review (AI review encouraged)            |
 | **Auth, permissions, entitlements, payments, personal or minors' data, security config, data migrations that change or delete data** | All of the above **plus review by a senior human engineer** (D-011) |
 
 ## 5. Definition of Done
@@ -75,27 +75,28 @@ A change is done when:
 
 ## 6. Testing
 
-| Level | What it covers | Requirement |
-|---|---|---|
-| Unit | Domain logic (scoring, entitlements, progress rules) | Required for all domain logic |
-| Integration | Module + database, external adapters (payments, video) against sandboxes | Required for every module boundary and adapter |
-| End-to-end | Critical journeys: sign up → study a lesson → practise → see progress; purchase → access | A small, stable suite. Runs on every merge to `main`. |
-| Payment | Duplicate callbacks, out-of-order webhooks, timeouts, refunds, reconciliation | Mandatory before any payment goes live |
-| Performance | Page weight, time to interactive, API latency budgets | Budgets enforced in CI (*TBD Stage 4*) |
-| Security | Dependency scanning, secret scanning, permission tests, pre-launch review | Continuous, plus a manual review before launch |
+| Level       | What it covers                                                                           | Requirement                                           |
+| ----------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Unit        | Domain logic (scoring, entitlements, progress rules)                                     | Required for all domain logic                         |
+| Integration | Module + database, external adapters (payments, video) against sandboxes                 | Required for every module boundary and adapter        |
+| End-to-end  | Critical journeys: sign up → study a lesson → practise → see progress; purchase → access | A small, stable suite. Runs on every merge to `main`. |
+| Payment     | Duplicate callbacks, out-of-order webhooks, timeouts, refunds, reconciliation            | Mandatory before any payment goes live                |
+| Performance | Page weight, time to interactive, API latency budgets                                    | Enforced in CI from M2 (initial JS ≤150 KB gzip)                |
+| Security    | Dependency scanning, secret scanning, permission tests, pre-launch review                | Continuous, plus a manual review before launch        |
 
 **Rules:**
+
 - **A bug fix starts with a failing test** that reproduces the bug.
 - **No flaky tests on `main`:** fix them or delete them.
 - **Test data is synthetic.** Never use real student data outside production.
 
 ## 7. Code quality
 
-- **Formatter and linter** run automatically, on commit and in CI. Style is not a review topic (*tools TBD Stage 4*).
+- **Formatter and linter** run automatically, on commit and in CI. Style is not a review topic (Biome: `npm run lint`, `npm run format`).
 - **Strict typing everywhere** the language allows.
 - **Names are descriptive.** No abbreviations beyond common ones (`id`, `url`).
 - **Errors:** fail loudly at the boundary; never swallow exceptions; give users a helpful message, and send details to error tracking.
-- **Comments explain *why*,** not *what*.
+- **Comments explain _why_,** not _what_.
 - **Dependencies:** every new dependency must justify itself (maintenance status, size, licence). Prefer the standard library.
 
 ## 8. Data and database
@@ -121,13 +122,13 @@ A change is done when:
 
 ## 10. Environments and releases
 
-| Environment | Purpose | Data |
-|---|---|---|
-| Local | Development | Synthetic seed data |
-| Staging | Production-like verification, payment sandboxes | Synthetic |
-| Production | Real users | Real; backed up and monitored |
+| Environment | Purpose                                         | Data                          |
+| ----------- | ----------------------------------------------- | ----------------------------- |
+| Local       | Development                                     | Synthetic seed data           |
+| Staging     | Production-like verification, payment sandboxes | Synthetic                     |
+| Production  | Real users                                      | Real; backed up and monitored |
 
-- **Infrastructure and configuration are defined in code** (*tools TBD Stage 4*).
+- **Infrastructure and configuration are defined in code** (Docker images; hosting provider chosen in ADR-0002).
 - **Releases deploy automatically from `main`** to staging, then promote to production. Rollback is one action.
 - **Use feature flags only for risky or partial features.** Remove them once the feature is fully live.
 - **Backups:** automated, encrypted, and **restore-tested regularly**. A backup that has never been restored doesn't count.
@@ -149,4 +150,4 @@ Claude Code is the main implementation team (D-011). To keep its output world-cl
 
 - Every module has a short `README`: purpose, public interface, owned tables, key decisions.
 - **Architecture decisions** go in ADRs ([template](../templates/adr-template.md)) and are linked from the [decision log](../decisions/decision-log.md).
-- APIs are described by a machine-readable spec (*format TBD Stage 4*), and the spec is checked in CI.
+- APIs are described by a machine-readable spec (OpenAPI generated from Zod contracts, served at `/v1/openapi.json`), and the spec is checked in CI.

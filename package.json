@@ -1,0 +1,33 @@
+{
+  "name": "elearning-platform",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:packages": "npm run build -w packages/contracts",
+    "dev:api": "npm run build:packages && npm run dev -w apps/api",
+    "dev:student": "npm run build:packages && npm run dev -w apps/student",
+    "dev:studio": "npm run build:packages && npm run dev -w apps/studio",
+    "build": "npm run build:packages && npm run build -w apps/api -w apps/student -w apps/studio",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
+    "test": "npm run build:packages && npm run test --workspaces --if-present",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "db:generate": "npm run db:generate -w apps/api",
+    "db:migrate": "npm run db:migrate -w apps/api",
+    "db:up": "docker compose up -d postgres"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@types/node": "26.6.7",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1"
+  }
+}

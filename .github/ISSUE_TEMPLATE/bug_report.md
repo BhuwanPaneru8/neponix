@@ -1,4 +1,5 @@
 ---
+
 name: Bug report
 about: Something is broken or behaves incorrectly
 labels: bug

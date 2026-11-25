@@ -2,27 +2,41 @@
 
 A trusted, curriculum-aligned study platform that gives every student in Nepal clear explanations, the right practice, honest feedback, and a plan for what to study next. It is free at its core and built to work on low-end phones and weak connections.
 
-> **Status: planning (Stage 1 of 7).** No application code yet. Code is scaffolded once the technology stack is decided in Stage 4.
+> **Status:** development. **Milestone M0 (foundation) is done; M1 is next.** See the [roadmap](docs/engineering/roadmap.md).
+
+## Quick start
+
+Requirements: Node.js 24+ (see `.nvmrc`) and PostgreSQL 16+ (local, or `npm run db:up` with Docker).
+
+```bash
+npm install
+cp .env.example apps/api/.env      # then adjust DATABASE_URL
+npm run check                      # lint, typecheck, test, build
+npm run dev:api                    # http://localhost:4000/v1/health
+npm run dev:student                # http://localhost:5173
+npm run dev:studio                 # http://localhost:5174
+```
+
+## Repository
+
+```
+apps/api             Fastify API (modular monolith)
+apps/student         Student app (web/PWA; Android via Capacitor from M5)
+apps/studio          Internal content Studio
+packages/contracts   Zod schemas shared by API and apps
+docs/                Strategy, product, architecture, decisions, engineering
+```
 
 ## Start here
 
 | If you want to… | Read |
 |---|---|
-| Understand the mission and strategy | [docs/strategy/01-stage1-strategic-foundation.md](docs/strategy/01-stage1-strategic-foundation.md) |
-| See the research behind it | [docs/strategy/02-stage1-research-findings.md](docs/strategy/02-stage1-research-findings.md) |
-| See what has been decided | [docs/decisions/decision-log.md](docs/decisions/decision-log.md) |
-| Learn how we build software | [docs/engineering/standards.md](docs/engineering/standards.md) |
-| Find any document | [docs/README.md](docs/README.md) |
-
-## Planning stages
-
-1. **Vision and research** ← *current*
-2. Product definition (PRD, users, priorities)
-3. Product architecture (modules, roles, journeys)
-4. Technical architecture and data model
-5. UX/UI and design system
-6. Operating systems (content workflow, SOPs, metrics)
-7. Roadmap and engineering standards
+| Understand the mission | [Strategic foundation](docs/strategy/01-stage1-strategic-foundation.md) |
+| Read the product requirements | [PRD](docs/product/01-stage2-prd.md) |
+| See the product architecture | [Product architecture](docs/product/02-stage3-product-architecture.md) |
+| See the technical architecture | [Technical architecture](docs/architecture/01-stage4-technical-architecture.md) |
+| See what has been decided, and why | [Decision log](docs/decisions/decision-log.md) |
+| Learn how we build software | [Engineering standards](docs/engineering/standards.md) |
 
 ## Principles
 

@@ -1,4 +1,5 @@
 ---
+
 name: Task / feature
 about: A piece of work tied to a decision or requirement
 labels: task
@@ -9,6 +10,7 @@ labels: task
 **Linked decision / requirement**
 
 **Acceptance criteria**
+
 - [ ]
 
 **Out of scope**

@@ -10,18 +10,18 @@ I reviewed the plan as it stands and looked for what is missing, wrong, or too w
 
 ## Summary
 
-| # | Gap | Severity | Upgrade |
-|---|---|---|---|
-| 1 | **Nothing on how students will find us.** The incumbent (Ambition Guru) has distribution; we have none. | Critical | Distribution strategy (§1) |
-| 2 | **The timeline ignores the school calendar.** Launching in Oct 2027 meets Grade 10 students halfway through their year. | High | Release content in syllabus order and start a beta at the start of the academic year (§2) |
-| 3 | **The pilot has no success criteria.** Without thresholds it can't tell us anything. | High | Hypotheses, metrics, go/no-go (§3) |
-| 4 | **No definition of a "good lesson" or "good question."** Teachers would each produce something different. | High | Learning design standard v1 (§4) |
-| 5 | **No answer to "who do I ask when I'm stuck?"**, one of students' biggest needs | Medium | Test demand for doubt-solving in the pilot (§5) |
-| 6 | **No requirements for the Nepali language and maths** (Devanagari plus formulas, Romanized search) | Medium | Language requirements (§6) |
-| 7 | **No content IP protection.** Teachers' work isn't contractually ours yet. | Medium (cheap to fix now, expensive later) | Contributor agreements from day one (§7) |
-| 8 | **Seasonality.** SEE demand peaks Jan–Mar; the rest of the year could be empty. | Medium | Year-round plan (§8) |
-| 9 | **No statement of what makes us hard to copy** | Medium | Moat statement (§9) |
-| 10 | **No risk register yet** | Medium | Risk register v0 (§10) |
+| #   | Gap                                                                                                                     | Severity                                   | Upgrade                                                                                   |
+| --- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| 1   | **Nothing on how students will find us.** The incumbent (Ambition Guru) has distribution; we have none.                 | Critical                                   | Distribution strategy (§1)                                                                |
+| 2   | **The timeline ignores the school calendar.** Launching in Oct 2027 meets Grade 10 students halfway through their year. | High                                       | Release content in syllabus order and start a beta at the start of the academic year (§2) |
+| 3   | **The pilot has no success criteria.** Without thresholds it can't tell us anything.                                    | High                                       | Hypotheses, metrics, go/no-go (§3)                                                        |
+| 4   | **No definition of a "good lesson" or "good question."** Teachers would each produce something different.               | High                                       | Learning design standard v1 (§4)                                                          |
+| 5   | **No answer to "who do I ask when I'm stuck?"**, one of students' biggest needs                                         | Medium                                     | Test demand for doubt-solving in the pilot (§5)                                           |
+| 6   | **No requirements for the Nepali language and maths** (Devanagari plus formulas, Romanized search)                      | Medium                                     | Language requirements (§6)                                                                |
+| 7   | **No content IP protection.** Teachers' work isn't contractually ours yet.                                              | Medium (cheap to fix now, expensive later) | Contributor agreements from day one (§7)                                                  |
+| 8   | **Seasonality.** SEE demand peaks Jan–Mar; the rest of the year could be empty.                                         | Medium                                     | Year-round plan (§8)                                                                      |
+| 9   | **No statement of what makes us hard to copy**                                                                          | Medium                                     | Moat statement (§9)                                                                       |
+| 10  | **No risk register yet**                                                                                                | Medium                                     | Risk register v0 (§10)                                                                    |
 
 ---
 
@@ -29,16 +29,17 @@ I reviewed the plan as it stands and looked for what is missing, wrong, or too w
 
 A better product with no distribution loses to a good-enough product that people already know about. Nepali students already spend their time on **YouTube, TikTok and Facebook**, and teachers already have their students' attention. Plan around that instead of expecting students to find an app.
 
-| Channel | Role | Cost | Priority |
-|---|---|---|---|
-| **YouTube and short video** (free chapter explanations, "most-missed SEE questions") | Top of funnel. Every video links to free practice on our platform. Content we make anyway, used twice. | Low | **Essential now**, starting with the pilot |
-| **Teachers** (our network, and later any teacher) | Teachers assign our practice sets to their class and see results. They become the channel, not the competition. | Low | **Essential now** |
-| **Community schools** | Free teacher view → class-wide adoption → sponsored licences | Medium (field visits) | Start in 2027 |
-| **Private schools** | Paid licences | Medium | After launch |
-| **Search** (SEO for "Class 10 science chapter X solutions" etc.) | Long-term, compounding traffic; server-rendered public content pages | Low | Built into the architecture |
-| **Paid ads** | Only to test messages | – | Do not rely on |
+| Channel                                                                              | Role                                                                                                            | Cost                  | Priority                                   |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------ |
+| **YouTube and short video** (free chapter explanations, "most-missed SEE questions") | Top of funnel. Every video links to free practice on our platform. Content we make anyway, used twice.          | Low                   | **Essential now**, starting with the pilot |
+| **Teachers** (our network, and later any teacher)                                    | Teachers assign our practice sets to their class and see results. They become the channel, not the competition. | Low                   | **Essential now**                          |
+| **Community schools**                                                                | Free teacher view → class-wide adoption → sponsored licences                                                    | Medium (field visits) | Start in 2027                              |
+| **Private schools**                                                                  | Paid licences                                                                                                   | Medium                | After launch                               |
+| **Search** (SEO for "Class 10 science chapter X solutions" etc.)                     | Long-term, compounding traffic; server-rendered public content pages                                            | Low                   | Built into the architecture                |
+| **Paid ads**                                                                         | Only to test messages                                                                                           | –                     | Do not rely on                             |
 
 **Implications for the architecture:**
+
 - Public, **indexable chapter and question pages**: free content is discoverable without logging in.
 - Share links that open straight to a practice set.
 - A **teacher "assign and see results"** flow moves up to the MVP, in its simplest form.
@@ -49,12 +50,12 @@ SEE 2084 students start Grade 10 in **Baisakh 2084 (April 2027)**. Launching eve
 
 **Upgrade: "just-in-time" content in syllabus order.**
 
-| When | What |
-|---|---|
-| Jan–Mar 2027 | Direct-to-student pilot, one subject (unchanged) |
-| Apr–Jun 2027 | MVP build. Produce the **first units** of 3–4 subjects in the order schools teach them. |
-| **~Jul 2027** | **Public beta.** Content released unit by unit, just ahead of what schools are teaching. |
-| Oct 2027 – Mar 2028 | All units complete; mock exams and revision mode for the SEE 2084 season |
+| When                | What                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| Jan–Mar 2027        | Direct-to-student pilot, one subject (unchanged)                                         |
+| Apr–Jun 2027        | MVP build. Produce the **first units** of 3–4 subjects in the order schools teach them.  |
+| **~Jul 2027**       | **Public beta.** Content released unit by unit, just ahead of what schools are teaching. |
+| Oct 2027 – Mar 2028 | All units complete; mock exams and revision mode for the SEE 2084 season                 |
 
 This spreads content cost over time, gets real users months earlier, and makes the platform useful all year, not just in revision season. It also needs a **teaching-order map** (which unit is taught in which month), which the academic lead produces.
 
@@ -62,14 +63,14 @@ This spreads content cost over time, gets real users months earlier, and makes t
 
 The thresholds below are initial targets [A], to be revised after the first two weeks.
 
-| Hypothesis | Metric | Target |
-|---|---|---|
-| H1. Students will practise, not just watch | % of registered students who complete ≥3 practice sets | ≥40% |
-| H2. Practice with explanations improves scores | Mean score gain from a diagnostic test to a mock exam for the same topics | ≥10 percentage points |
-| H3. Nepali-first explanations work | Preference poll and completion rate by language version | Clear preference, plus completion at least as high |
-| H4. Students come back without being pushed | Students active in ≥3 separate weeks | ≥25% |
-| H5. Content cost is sustainable | Real cost per finished lesson and per verified question | Within the Stage 1 estimate (NPR 2–8M per segment) |
-| H6. Teachers will share it | Teachers in the network who share it with their class | ≥50% |
+| Hypothesis                                     | Metric                                                                    | Target                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- |
+| H1. Students will practise, not just watch     | % of registered students who complete ≥3 practice sets                    | ≥40%                                               |
+| H2. Practice with explanations improves scores | Mean score gain from a diagnostic test to a mock exam for the same topics | ≥10 percentage points                              |
+| H3. Nepali-first explanations work             | Preference poll and completion rate by language version                   | Clear preference, plus completion at least as high |
+| H4. Students come back without being pushed    | Students active in ≥3 separate weeks                                      | ≥25%                                               |
+| H5. Content cost is sustainable                | Real cost per finished lesson and per verified question                   | Within the Stage 1 estimate (NPR 2–8M per segment) |
+| H6. Teachers will share it                     | Teachers in the network who share it with their class                     | ≥50%                                               |
 
 **Decision rule:** if H1 and H2 pass, proceed to the MVP. If they fail, fix the content format before writing platform code.
 
@@ -80,21 +81,24 @@ The thresholds below are initial targets [A], to be revised after the first two 
 Every lesson and question follows one structure, so quality is consistent and reviewers check against a list rather than taste.
 
 **A lesson (one topic, 5–12 minutes of attention):**
+
 1. **Objective:** "After this you can…", one or two lines.
 2. **Hook:** a familiar Nepali example or a likely exam question.
-3. **Explanation:** short video *or* text with diagrams. Video only where motion or demonstration actually helps.
+3. **Explanation:** short video _or_ text with diagrams. Video only where motion or demonstration actually helps.
 4. **Worked example(s)**, step by step.
 5. **Check yourself:** 2–3 quick retrieval questions with instant feedback.
 6. **Key points:** a summary of 5 lines or fewer, which doubles as revision notes.
 7. **Common mistakes** in this topic.
 
 **A question:**
+
 - tagged by subject, chapter, topic, difficulty, type, and exam relevance (past-paper reference where there is one);
 - has a correct answer, a **step-by-step explanation**, and, for MCQs, a reason why each wrong option is wrong;
 - passes **two-person verification** (author plus reviewer) before it is published;
 - carries a language version and links to its paired translation.
 
 **Research-backed rules:**
+
 - **Retrieval practice** after every lesson.
 - **Spaced review** of earlier topics in practice sets: about 20% of questions come from earlier chapters.
 - **Interleaved** mock exams.
@@ -148,18 +152,18 @@ Strategy should invest where these compound, and avoid features that don't build
 
 ## 10. Risk register v0
 
-| # | Risk | Likelihood | Impact | Mitigation |
-|---|---|---|---|---|
-| R1 | Founder bandwidth (solo) | High | High | Hire the tech lead and academic lead early; buy SaaS for operations; strict scope |
-| R2 | Can't hire a strong tech lead | Medium | High | Start recruiting now; consider equity; use the pilot (no code) to buy time |
-| R3 | Content cost or time overruns | High | High | Standard v1 (§4), pay per approved unit, just-in-time release (§2) |
-| R4 | The incumbent copies the practice-first approach | Medium | Medium | Moat (§9); focus on the community-school / Nepali-medium segment they don't prioritise |
-| R5 | Regulation: provincial SEE, coaching ban extended to online | Medium | Medium | `Exam` separate from `Curriculum` (D-007); position as curriculum learning; legal watch |
-| R6 | Low retention outside exam season | High | Medium | Year-round plan (§8), teacher-assigned practice |
-| R7 | Content accuracy errors damage trust | Medium | High | Two-person verification, an error-report button on every item, a published correction SLA |
-| R8 | Poor video performance on Nepali networks | Medium | Medium | Text-first lessons, CDN latency tests (02 §9), offline downloads |
-| R9 | Minors' data or privacy incident | Low | High | Collect minimal data, parental consent, security baseline in Stage 4 |
-| R10 | Self-funding runs out before revenue | Medium | High | Narrow scope, early school and CSR conversations, a 12-month burn plan in Stage 7 |
+| #   | Risk                                                        | Likelihood | Impact | Mitigation                                                                                |
+| --- | ----------------------------------------------------------- | ---------- | ------ | ----------------------------------------------------------------------------------------- |
+| R1  | Founder bandwidth (solo)                                    | High       | High   | Hire the tech lead and academic lead early; buy SaaS for operations; strict scope         |
+| R2  | Can't hire a strong tech lead                               | Medium     | High   | Start recruiting now; consider equity; use the pilot (no code) to buy time                |
+| R3  | Content cost or time overruns                               | High       | High   | Standard v1 (§4), pay per approved unit, just-in-time release (§2)                        |
+| R4  | The incumbent copies the practice-first approach            | Medium     | Medium | Moat (§9); focus on the community-school / Nepali-medium segment they don't prioritise    |
+| R5  | Regulation: provincial SEE, coaching ban extended to online | Medium     | Medium | `Exam` separate from `Curriculum` (D-007); position as curriculum learning; legal watch   |
+| R6  | Low retention outside exam season                           | High       | Medium | Year-round plan (§8), teacher-assigned practice                                           |
+| R7  | Content accuracy errors damage trust                        | Medium     | High   | Two-person verification, an error-report button on every item, a published correction SLA |
+| R8  | Poor video performance on Nepali networks                   | Medium     | Medium | Text-first lessons, CDN latency tests (02 §9), offline downloads                          |
+| R9  | Minors' data or privacy incident                            | Low        | High   | Collect minimal data, parental consent, security baseline in Stage 4                      |
+| R10 | Self-funding runs out before revenue                        | Medium     | High   | Narrow scope, early school and CSR conversations, a 12-month burn plan in Stage 7         |
 
 ---
 
