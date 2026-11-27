@@ -10,7 +10,7 @@ The founder is technical and has **delegated product and technical decisions to 
 
 ## Current phase
 
-**Development. M0 and M1 (content core + Studio v1) are done; next is M2 (student learning v1).** See `docs/engineering/roadmap.md`.
+**Development. M0–M2 are done (M2 minus video, which waits for the video host); next is M3 (practice engine).** See `docs/engineering/roadmap.md`.
 
 ## Sources of truth (read before significant work)
 
@@ -30,6 +30,7 @@ npm workspaces · TypeScript strict · Fastify API (`apps/api`) · Drizzle + Pos
 ```bash
 npm install                 # install all workspaces
 npm run check               # lint + typecheck + test + build (run before every commit)
+npm run e2e                 # end-to-end + accessibility tests (needs TEST_DATABASE_URL; first: npx playwright install chromium)
 npm run dev:api             # API on :4010 (needs apps/api/.env, see .env.example)
 npm run dev:student         # student app on :5183 (proxies /v1 to the API)
 npm run dev:studio          # Studio on :5184
@@ -38,6 +39,7 @@ npm run db:generate         # create a migration from schema changes
 npm run db:migrate          # apply migrations
 npm run staff:create -w apps/api -- --email you@example.com --name "Name" --role owner   # create a staff account
 npm run seed:dev -w apps/api   # local only: admin/author/reviewer accounts (passwords in src/scripts/seed-dev.ts)
+npm run seed:demo -w apps/api  # local only: a published bilingual SEE maths Sets chapter for the student app
 ```
 
 `packages/contracts` and `packages/renderer` are built to `dist/`. The root scripts build them first. Rebuild after changing them (`npm run build:packages`).

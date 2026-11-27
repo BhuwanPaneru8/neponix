@@ -3,7 +3,6 @@ import {
   BarChart3,
   ClipboardCheck,
   FileSpreadsheet,
-  GraduationCap,
   Home,
   Image,
   Library,
@@ -23,6 +22,7 @@ import { MeContext, useMeQuery } from "../auth/useMe.js";
 import { can } from "../lib/permissions.js";
 import { type ThemeChoice, useTheme } from "../lib/theme.js";
 import { useMenu } from "./feedback.js";
+import { Logo } from "./Logo.js";
 import { Avatar, Button, ErrorNote, Loading } from "./ui.js";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -47,7 +47,9 @@ export function Layout() {
 
   // Close the mobile drawer after navigating.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every route change by design.
-  useEffect(() => setNavOpen(false), [location.pathname]);
+  useEffect(() => {
+    setNavOpen(false);
+  }, [location.pathname]);
 
   if (me.isPending)
     return (
@@ -70,9 +72,7 @@ export function Layout() {
       <div className="app" data-nav-open={navOpen}>
         <aside className="sidebar" aria-label="Studio navigation">
           <Link to="/" className="brand">
-            <span className="brand__mark">
-              <GraduationCap size={18} aria-hidden />
-            </span>
+            <Logo size={32} />
             <span>
               <span className="brand__name">Studio</span>
               <span className="brand__sub">Content workspace</span>

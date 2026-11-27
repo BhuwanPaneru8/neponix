@@ -12,12 +12,14 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "staff:create": "tsx --env-file-if-exists=.env src/scripts/create-staff.ts",
-    "seed:dev": "tsx --env-file-if-exists=.env src/scripts/seed-dev.ts"
+    "seed:dev": "tsx --env-file-if-exists=.env src/scripts/seed-dev.ts",
+    "seed:demo": "tsx --env-file-if-exists=.env src/scripts/seed-demo.ts"
   },
   "dependencies": {
     "@elearning/contracts": "0.0.0",
     "@fastify/cors": "11.4.3",
     "@fastify/helmet": "13.2.0",
+    "@fastify/rate-limit": "11.3.0",
     "@fastify/swagger": "9.9.5",
     "better-auth": "1.7.28",
     "drizzle-orm": "0.45.4",

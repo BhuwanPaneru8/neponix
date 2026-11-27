@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { PROVINCES } from "./districts.js";
+import { formatNumber, translate } from "./i18n.js";
+import { topicsInOrder } from "./outline.js";
+
+describe("i18n", () => {
+  it("formats numbers in Nepali digits for Nepali", () => {
+    expect(formatNumber(2078, "ne")).toBe("२०७८");
+    expect(formatNumber(15, "en")).toBe("15");
+    expect(translate("ne", "topicsDone", { done: 3, total: 12 })).toBe("३/१२ शीर्षक पूरा");
+  });
+});
+
+describe("districts", () => {
+  it("lists Nepal's 7 provinces and 77 districts with unique codes", () => {
+    expect(PROVINCES).toHaveLength(7);
+    const codes = PROVINCES.flatMap((p) => p.districts.map(([code]) => code));
+    expect(codes).toHaveLength(77);
+    expect(new Set(codes).size).toBe(77);
+  });
+});
+
+describe("outline", () => {
+  it("orders topics depth-first and keeps chapter-level leaves", () => {
+    const zero = { lessons: 0, notes: 0, examples: 0, practice: 0 };
+    const leaf = (id: string, kind = "topic") => ({
+      id,
+      kind,
+      code: id,
+      titleNe: id,
+      titleEn: id,
+      counts: zero,
+      children: [],
+    });
+    const subject = {
+      ...leaf("s", "subject"),
+      children: [{ ...leaf("c1", "chapter"), children: [leaf("t1"), leaf("t2")] }, leaf("c2", "chapter")],
+    };
+    expect(topicsInOrder([subject as never]).map((x) => x.topic.id)).toEqual(["t1", "t2", "c2"]);
+  });
+});

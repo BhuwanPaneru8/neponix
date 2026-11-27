@@ -31,3 +31,9 @@ coverage/
 
 # Local media uploads (development)
 .media/
+
+# Playwright
+test-results/
+playwright-report/
+e2e/test-results/
+e2e/playwright-report/

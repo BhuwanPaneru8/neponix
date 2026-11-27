@@ -1,0 +1,21 @@
+{
+  "name": "SEE तयारी · SEE Prep",
+  "short_name": "SEE तयारी",
+  "description": "पाठ्यक्रम अनुसारका पाठ, हल गरिएका उदाहरण र मुख्य कुराहरू, नेपाली र अंग्रेजीमा, नि:शुल्क।",
+  "lang": "ne",
+  "dir": "ltr",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6f8",
+  "theme_color": "#3649d6",
+  "categories": ["education"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

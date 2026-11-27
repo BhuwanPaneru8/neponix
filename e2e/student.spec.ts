@@ -1,0 +1,142 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import postgres from "postgres";
+import { e2eDatabaseUrl } from "./env.js";
+
+/** Skips onboarding by storing finished preferences, as a returning learner's phone would have. */
+async function returningLearner(page: Page, locale: "ne" | "en" = "ne") {
+  await page.addInitScript((lang) => {
+    if (!localStorage.getItem("learn.prefs.v1")) {
+      localStorage.setItem(
+        "learn.prefs.v1",
+        JSON.stringify({ version: 1, onboarded: true, locale: lang, subjects: [], doneTopics: [] }),
+      );
+    }
+  }, locale);
+}
+
+test("J-A: first visit to the first lesson, without an account", async ({ page }) => {
+  const started = Date.now();
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/welcome$/);
+  await expect(page.getByRole("heading", { name: "कुन भाषामा पढ्न चाहनुहुन्छ?" })).toBeVisible();
+  await expect(page.getByText("खाता बनाउनु पर्दैन।")).toBeVisible();
+
+  await page.getByRole("button", { name: "अगाडि बढ्नुहोस्" }).click();
+  await page.getByText("अनिवार्य गणित").click();
+  await page.getByRole("button", { name: "अगाडि बढ्नुहोस्" }).click();
+  await page.getByRole("button", { name: "पढ्न सुरु गर्नुहोस्" }).click();
+
+  const start = page.getByRole("link", { name: /यहाँबाट सुरु गर्नुहोस्/ });
+  await expect(start).toContainText("भेन चित्र");
+  await start.click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "भेन चित्र" })).toBeVisible();
+  await expect(page.getByText(/भेन चित्रले समूहहरूलाई/)).toBeVisible();
+  await expect(page.locator(".katex").first()).toBeVisible();
+  // Under two minutes from first open to reading (time-to-first-lesson; the target is ≤2 min to practice).
+  expect(Date.now() - started).toBeLessThan(120_000);
+
+  await page.getByRole("button", { name: "हल हेर्नुहोस्" }).click();
+  await expect(page.getByText("अंक विभाजन")).toBeVisible();
+
+  await page.getByRole("button", { name: "यो शीर्षक पूरा भयो" }).click();
+  await expect(page.getByRole("button", { name: "पूरा भयो" })).toBeVisible();
+  await page.getByRole("link", { name: /अर्को शीर्षक/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "दुई समूहका समस्या" })).toBeVisible();
+
+  await page.getByRole("link", { name: "गृह", exact: true }).click();
+  await expect(page.getByRole("link", { name: /पढाइ जारी राख्नुहोस्/ })).toContainText("दुई समूहका समस्या");
+  await expect(page.getByText("१/३ शीर्षक पूरा").first()).toBeVisible();
+});
+
+test("the whole app switches to English, and lessons can be read in either language", async ({ page }) => {
+  await returningLearner(page);
+  await page.goto("/me");
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByRole("link", { name: "Subjects", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
+  await page.getByRole("link", { name: /Compulsory Mathematics/ }).click();
+  await page.getByRole("link", { name: "Venn diagrams" }).click();
+  await expect(page.getByText(/A Venn diagram shows sets/)).toBeVisible();
+  await page.getByRole("button", { name: "नेपाली" }).click();
+  await expect(page.getByText(/भेन चित्रले समूहहरूलाई/)).toBeVisible();
+});
+
+test("H-01: a mistake report reaches the database, linked to the version on screen", async ({ page }) => {
+  await returningLearner(page, "en");
+  const sql = postgres(e2eDatabaseUrl, { max: 1 });
+  const before = (await sql`select count(*)::int as n from content_reports`)[0]?.n ?? 0;
+
+  await page.goto("/subjects");
+  await page.getByRole("link", { name: /Compulsory Mathematics/ }).click();
+  await page.getByRole("link", { name: "Venn diagrams" }).click();
+  await page.getByRole("button", { name: "Report a mistake" }).first().click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText("It's hard to understand").click();
+  await sheet.getByLabel(/More detail/).fill("The second list item is confusing");
+  await sheet.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Thank you! Our teachers will check this and fix it.")).toBeVisible();
+
+  const rows = await sql`select reason, note from content_reports order by created_at desc limit 1`;
+  const after = (await sql`select count(*)::int as n from content_reports`)[0]?.n ?? 0;
+  await sql.end();
+  expect(after).toBe(before + 1);
+  expect(rows[0]).toEqual({ reason: "unclear", note: "The second list item is confusing" });
+});
+
+test("D-050: a lesson opened once can be read again offline", async ({ page, context }) => {
+  await returningLearner(page, "en");
+  await page.goto("/");
+  // Wait until the service worker controls the page, then open the lesson so it is cached.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.getByRole("link", { name: /Start here/ }).click();
+  await expect(page.getByText(/A Venn diagram shows sets/)).toBeVisible();
+  const lessonUrl = page.url();
+
+  await context.setOffline(true);
+  await page.goto(lessonUrl);
+  await expect(
+    page.getByText("You're offline. Only pages you've opened before are available."),
+  ).toBeVisible();
+  await expect(page.getByText(/A Venn diagram shows sets/)).toBeVisible();
+  await expect(page.locator(".katex").first()).toBeVisible();
+  await context.setOffline(false);
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`key screens have no serious accessibility problems (WCAG 2.2 AA, ${colorScheme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await returningLearner(page);
+    const check = async (name: string) => {
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+        .analyze();
+      const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+      expect(
+        serious.map(
+          (v) =>
+            `${name}: ${v.id} ${v.help} → ${v.nodes.map((n) => `${n.target.join(" ")} ${n.failureSummary ?? ""}`).join(" | ")}`,
+        ),
+      ).toEqual([]);
+    };
+
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: /यहाँबाट सुरु गर्नुहोस्/ })).toBeVisible();
+    await check("home");
+    await page.getByRole("link", { name: "विषय", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "विषयहरू" })).toBeVisible();
+    await check("subjects");
+    await page.getByRole("link", { name: /अनिवार्य गणित/ }).click();
+    await expect(page.getByRole("heading", { name: "अनिवार्य गणित" })).toBeVisible();
+    await check("subject");
+    await page.getByRole("link", { name: "भेन चित्र" }).click();
+    await expect(page.locator(".katex").first()).toBeVisible();
+    await check("lesson");
+    await page.getByRole("link", { name: "म", exact: true }).click();
+    await check("me");
+  });
+}

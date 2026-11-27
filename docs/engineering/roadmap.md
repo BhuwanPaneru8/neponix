@@ -44,6 +44,20 @@ If M1–M3 are ready by February 2027, the pilot may use the real platform inste
 | 6. Studio UI: sign-in, curriculum tree, block editor with KaTeX preview, answer and marking-scheme editors, placements, review queue, review, publish, corrections, archive | ✅ Done, verified end to end in a browser. Not yet in the UI: exam spec-grid editor, media upload, change-password screen. |
 | 7. Bulk import (C-11), contributor export (C-08), image upload (C-09), exam spec-grid editor, change password; design system (D-040) and Studio redesign (D-041) | ✅ Done, verified end to end in a browser. **Needs senior human security review** (SR-3, SR-4). |
 
-**M1 is complete.** Not in M1 by design: video upload waits for the video host (ADR-0002). Next: **M2, student learning v1**, which starts on the shared design system and renderer.
+**M1 is complete.** Not in M1 by design: video upload waits for the video host (ADR-0002).
+
+## M2 progress
+
+| Slice | Status |
+|---|---|
+| 1. Public learning API (catalog, outline with counts, topic pages, ETag caching) and anonymous mistake reports (H-01) | ✅ Done |
+| 2. Student app: onboarding in 3 steps (S-05), Home with “continue/start here”, Subjects, syllabus with progress, topic pages with lessons, worked examples and printable notes (L-01–L-04, L-06), bilingual UI with Nepali numerals, Me, Help (H-02), offline banner, light/dark | ✅ Done, verified on a phone-sized screen. Needs senior human review (SR-5). |
+| 3. Bundle budget enforced in the build (D-047) | ✅ Done (119 KB of 150 KB) |
+| 4. Playwright end-to-end tests in CI with accessibility gates (D-052); installable PWA with offline copies of opened pages (D-050); brand mark and subject identity (D-051) | ✅ Done |
+| 5. Video playback (L-05) | Blocked on the video host (ADR-0002) |
+
+**M2 is complete except video playback**, which waits for the video host. Next: **M3, the practice engine** (practice sets, auto-marking, written self-marking, results, mistakes, retry).
+
+The Studio queue for mistake reports (C-10) stays in M6 as planned; reports are already stored against the exact version.
 
 **Before the first staging deploy (M2):** ADR-0002, choosing the hosting provider, error tracking and the SMS gateway.

@@ -5,8 +5,7 @@ import { z } from "zod";
  * low-end phones download only the size they show. Video goes to the video host chosen in ADR-0002.
  */
 
-export const IMAGE_WIDTHS = [480, 960, 1440] as const;
-export type ImageWidth = (typeof IMAGE_WIDTHS)[number];
+export { IMAGE_WIDTHS, type ImageWidth, imageSrc, imageSrcSet } from "./media-urls.js";
 export const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -28,24 +27,3 @@ export type MediaAsset = z.infer<typeof MediaAsset>;
 
 export const MediaList = z.object({ items: z.array(MediaAsset) });
 export type MediaList = z.infer<typeof MediaList>;
-
-/** Public URL of one rendition. Renditions never change, so they are cached for a year. */
-export const imageSrc = (assetId: string, width: ImageWidth): string =>
-  `/v1/media/images/${assetId}/${width}.webp`;
-
-/**
- * `srcset` for an image. Renditions are never upscaled, so with the original width known each
- * candidate gets its true pixel width and widths beyond the original are left out.
- */
-export function imageSrcSet(assetId: string, originalWidth?: number | null): string {
-  const candidates: string[] = [];
-  for (const w of IMAGE_WIDTHS) {
-    if (!originalWidth || w <= originalWidth) {
-      candidates.push(`${imageSrc(assetId, w)} ${w}w`);
-    } else {
-      candidates.push(`${imageSrc(assetId, w)} ${originalWidth}w`);
-      break;
-    }
-  }
-  return candidates.join(", ");
-}

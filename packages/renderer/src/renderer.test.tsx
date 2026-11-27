@@ -57,6 +57,14 @@ describe("BlocksView", () => {
     expect(getByText("Write the formula")).toBeTruthy();
   });
 
+  it("numbers worked steps in the content language", () => {
+    const step = { type: "workedStep" as const, n: 12, blocks: [] };
+    const ne = render(<BlocksView locale="ne" blocks={[step]} />);
+    expect(ne.container.querySelector(".el-step__n")?.textContent).toBe("१२");
+    const en = render(<BlocksView locale="en" blocks={[step]} />);
+    expect(en.container.querySelector(".el-step__n")?.textContent).toBe("12");
+  });
+
   it("renders images responsively with reserved space and the media origin", () => {
     const id = "0190d6c4-1d1f-7000-8000-000000000001";
     const { container } = render(

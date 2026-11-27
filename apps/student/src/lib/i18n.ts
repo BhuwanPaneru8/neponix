@@ -1,0 +1,208 @@
+import type { Locale } from "@elearning/contracts";
+import { usePrefs } from "./prefs.js";
+
+/**
+ * Every interface string in Nepali and English (product rule: one choice applies everywhere).
+ * TypeScript checks that both languages have every key.
+ */
+const STRINGS = {
+  appName: { ne: "SEE तयारी", en: "SEE Prep" },
+  tagline: { ne: "पाठ्यक्रम अनुसारको सजिलो पढाइ, नि:शुल्क", en: "Clear, syllabus-based learning, free" },
+
+  navHome: { ne: "गृह", en: "Home" },
+  navSubjects: { ne: "विषय", en: "Subjects" },
+  navMe: { ne: "म", en: "Me" },
+  back: { ne: "पछाडि", en: "Back" },
+
+  // Onboarding (S-05: at most three steps)
+  stepOf: { ne: "चरण {n} / {total}", en: "Step {n} of {total}" },
+  chooseLanguage: { ne: "कुन भाषामा पढ्न चाहनुहुन्छ?", en: "Which language do you want to learn in?" },
+  chooseLanguageHint: {
+    ne: "पछि जुनसुकै बेला परिवर्तन गर्न सकिन्छ। हरेक पाठमा अर्को भाषा पनि हेर्न सकिन्छ।",
+    en: "You can change this any time, and switch any lesson to the other language.",
+  },
+  chooseSubjects: { ne: "कुन विषय पढ्नुहुन्छ?", en: "Which subjects are you studying?" },
+  chooseSubjectsHint: { ne: "एक वा बढी छान्नुहोस्।", en: "Pick one or more." },
+  aboutYou: { ne: "तपाईंको विद्यालय (ऐच्छिक)", en: "Your school (optional)" },
+  aboutYouHint: {
+    ne: "यो जानकारी तपाईंको फोनमा मात्र रहन्छ। चाहनुहुन्न भने छोड्नुहोस्।",
+    en: "This stays on your phone only. Skip it if you prefer.",
+  },
+  school: { ne: "विद्यालयको नाम", en: "School name" },
+  district: { ne: "जिल्ला", en: "District" },
+  chooseDistrict: { ne: "जिल्ला छान्नुहोस्", en: "Choose a district" },
+  continue: { ne: "अगाडि बढ्नुहोस्", en: "Continue" },
+  skip: { ne: "छोड्नुहोस्", en: "Skip" },
+  startLearning: { ne: "पढ्न सुरु गर्नुहोस्", en: "Start learning" },
+  noAccountNeeded: { ne: "खाता बनाउनु पर्दैन।", en: "No account needed." },
+
+  // Home
+  greetingMorning: { ne: "शुभ प्रभात", en: "Good morning" },
+  greetingDay: { ne: "नमस्ते", en: "Hello" },
+  greetingEvening: { ne: "शुभ सन्ध्या", en: "Good evening" },
+  homeIntro: { ne: "आजको पढाइ यहाँबाट सुरु गर्नुहोस्।", en: "Pick up today's learning here." },
+  openLesson: { ne: "पाठ खोल्नुहोस्", en: "Open lesson" },
+  upNext: { ne: "त्यसपछि", en: "Up next" },
+  allTopicsDone: {
+    ne: "शाबास! अहिले उपलब्ध सबै शीर्षक पूरा गर्नुभयो। नयाँ पाठ थपिँदै छन्।",
+    en: "Well done! You have finished every topic available so far. New lessons are being added.",
+  },
+  continueLearning: { ne: "पढाइ जारी राख्नुहोस्", en: "Continue learning" },
+  startHere: { ne: "यहाँबाट सुरु गर्नुहोस्", en: "Start here" },
+  yourSubjects: { ne: "तपाईंका विषयहरू", en: "Your subjects" },
+  allSubjects: { ne: "सबै विषय", en: "All subjects" },
+  topicsDone: { ne: "{done}/{total} शीर्षक पूरा", en: "{done} of {total} topics done" },
+
+  // Syllabus
+  subjectsTitle: { ne: "विषयहरू", en: "Subjects" },
+  subjectsIntro: { ne: "पाठ्यक्रम विकास केन्द्रको पाठ्यक्रम अनुसार", en: "Following the official CDC syllabus" },
+  lessons: { ne: "{n} पाठ", en: "{n} lessons" },
+  lesson1: { ne: "{n} पाठ", en: "{n} lesson" },
+  practiceCount: { ne: "{n} अभ्यास प्रश्न", en: "{n} practice questions" },
+  comingSoon: { ne: "चाँडै आउँदैछ", en: "Coming soon" },
+  topics: { ne: "{n} शीर्षक", en: "{n} topics" },
+  done: { ne: "पूरा", en: "Done" },
+
+  // Topic page
+  lessonLabel: { ne: "पाठ", en: "Lesson" },
+  workedExample: { ne: "हल गरिएको उदाहरण", en: "Worked example" },
+  showSolution: { ne: "हल हेर्नुहोस्", en: "Show the solution" },
+  hideSolution: { ne: "हल लुकाउनुहोस्", en: "Hide the solution" },
+  tryFirst: {
+    ne: "हल हेर्नु अघि आफैं कापीमा गरेर हेर्नुहोस्।",
+    en: "Try it on paper before you look at the solution.",
+  },
+  markingScheme: { ne: "अंक विभाजन", en: "How marks are given" },
+  marks: { ne: "{n} अंक", en: "{n} marks" },
+  mark1: { ne: "{n} अंक", en: "{n} mark" },
+  notesLabel: { ne: "मुख्य कुराहरू", en: "Key points" },
+  printNotes: { ne: "छाप्नुहोस् / PDF बनाउनुहोस्", en: "Print or save as PDF" },
+  readIn: { ne: "पढ्ने भाषा", en: "Read in" },
+  onlyIn: { ne: "{lang} मा मात्र उपलब्ध", en: "Only available in {lang}" },
+  nepali: { ne: "नेपाली", en: "Nepali" },
+  english: { ne: "अंग्रेजी", en: "English" },
+  markDone: { ne: "यो शीर्षक पूरा भयो", en: "I've finished this topic" },
+  markedDone: { ne: "पूरा भयो", en: "Finished" },
+  nextTopic: { ne: "अर्को शीर्षक", en: "Next topic" },
+  previousTopic: { ne: "अघिल्लो शीर्षक", en: "Previous topic" },
+  noLessonYet: {
+    ne: "यो शीर्षकको पाठ तयार हुँदैछ। शिक्षकहरूले जाँच गरेपछि मात्र यहाँ देखिन्छ।",
+    en: "The lesson for this topic is being prepared. It appears here only after teachers have checked it.",
+  },
+  practiceSoon: {
+    ne: "यो शीर्षकमा {n} अभ्यास प्रश्न तयार छन्। अभ्यास सुविधा चाँडै आउँदैछ।",
+    en: "{n} practice questions are ready for this topic. Practice is coming soon.",
+  },
+
+  // Report a mistake (H-01)
+  reportMistake: { ne: "गल्ती रिपोर्ट गर्नुहोस्", en: "Report a mistake" },
+  reportTitle: { ne: "के गल्ती भेट्टाउनुभयो?", en: "What's wrong?" },
+  reasonWrongAnswer: { ne: "उत्तर गलत छ", en: "The answer is wrong" },
+  reasonUnclear: { ne: "बुझ्न गाह्रो छ", en: "It's hard to understand" },
+  reasonTypo: { ne: "टाइपको गल्ती", en: "There's a typo" },
+  reasonBrokenMedia: { ne: "चित्र वा भिडियो देखिँदैन", en: "An image or video doesn't show" },
+  reasonOther: { ne: "अरू केही", en: "Something else" },
+  reportNote: { ne: "थप जानकारी (ऐच्छिक)", en: "More detail (optional)" },
+  reportNoteHint: {
+    ne: "आफ्नो नाम, फोन नम्बर वा अन्य व्यक्तिगत जानकारी नलेख्नुहोस्।",
+    en: "Please don't include your name, phone number or other personal details.",
+  },
+  send: { ne: "पठाउनुहोस्", en: "Send" },
+  cancel: { ne: "रद्द गर्नुहोस्", en: "Cancel" },
+  reportThanks: {
+    ne: "धन्यवाद! शिक्षकहरूले यो जाँच गरेर सच्याउनेछन्।",
+    en: "Thank you! Our teachers will check this and fix it.",
+  },
+  reportFailed: { ne: "पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।", en: "Couldn't send. Please try again." },
+
+  // Me
+  meTitle: { ne: "म", en: "Me" },
+  language: { ne: "भाषा", en: "Language" },
+  profile: { ne: "प्रोफाइल", en: "Profile" },
+  mySubjects: { ne: "मेरा विषय", en: "My subjects" },
+  help: { ne: "सहायता", en: "Help" },
+  privacy: { ne: "गोपनीयता", en: "Privacy" },
+  privacyText: {
+    ne: "अहिले तपाईंको प्रगति र प्रोफाइल यही फोनमा मात्र सुरक्षित छ। हामीले कुनै व्यक्तिगत जानकारी लिएका छैनौं। खाता बनाएर अर्को फोनमा पनि प्रगति राख्ने सुविधा पछि आउनेछ।",
+    en: "For now, your progress and profile are saved on this phone only. We have not collected any personal information. Accounts that keep your progress across phones are coming later.",
+  },
+  resetDevice: { ne: "यस फोनबाट सबै डाटा हटाउनुहोस्", en: "Clear all data on this phone" },
+  resetConfirm: {
+    ne: "तपाईंको प्रगति र प्रोफाइल यस फोनबाट हट्नेछ। पक्का हो?",
+    en: "Your progress and profile will be removed from this phone. Are you sure?",
+  },
+  saved: { ne: "सुरक्षित गरियो", en: "Saved" },
+  save: { ne: "सुरक्षित गर्नुहोस्", en: "Save" },
+
+  // Help (H-02)
+  helpTitle: { ne: "सहायता", en: "Help" },
+  faq1q: { ne: "के यो नि:शुल्क हो?", en: "Is it free?" },
+  faq1a: {
+    ne: "हो। पाठ र अभ्यास नि:शुल्क छन् र सधैं नि:शुल्क रहनेछन्।",
+    en: "Yes. Lessons and practice are free, and they will stay free.",
+  },
+  faq2q: { ne: "सामग्री कसले बनाउँछ?", en: "Who makes the lessons?" },
+  faq2a: {
+    ne: "अनुभवी शिक्षकहरूले लेख्छन् र अर्को शिक्षकले जाँच गरेपछि मात्र प्रकाशित हुन्छ।",
+    en: "Experienced teachers write them, and every lesson is checked by a second teacher before it is published.",
+  },
+  faq3q: { ne: "गल्ती भेटें भने के गर्ने?", en: "What if I find a mistake?" },
+  faq3a: {
+    ne: "पाठ वा प्रश्नमुनि रहेको “गल्ती रिपोर्ट गर्नुहोस्” थिच्नुहोस्। हामी छिटो सच्याउँछौं।",
+    en: "Tap “Report a mistake” under the lesson or question. We fix mistakes quickly.",
+  },
+  faq4q: { ne: "इन्टरनेट नभए पनि चल्छ?", en: "Does it work without internet?" },
+  faq4a: {
+    ne: "एक पटक खोलेका पृष्ठ केही समय राखिन्छन्। पूरा अध्याय डाउनलोड गरेर अफलाइन पढ्ने सुविधा चाँडै आउँदैछ।",
+    en: "Pages you have opened are kept for a while. Downloading whole chapters to study offline is coming soon.",
+  },
+
+  // States
+  offline: {
+    ne: "तपाईं अफलाइन हुनुहुन्छ। पहिले खोलेका पृष्ठ मात्र देखिन्छन्।",
+    en: "You're offline. Only pages you've opened before are available.",
+  },
+  errorTitle: { ne: "केही गडबड भयो", en: "Something went wrong" },
+  errorText: { ne: "इन्टरनेट जडान जाँच गरेर फेरि प्रयास गर्नुहोस्।", en: "Check your connection and try again." },
+  retry: { ne: "फेरि प्रयास गर्नुहोस्", en: "Try again" },
+  notFound: { ne: "यो पृष्ठ भेटिएन", en: "We couldn't find this page" },
+  goHome: { ne: "गृहपृष्ठमा जानुहोस्", en: "Go to Home" },
+  nothingYet: {
+    ne: "अहिले कुनै पाठ्यक्रम उपलब्ध छैन। चाँडै फर्केर हेर्नुहोस्।",
+    en: "No course is available yet. Please check back soon.",
+  },
+} satisfies Record<string, Record<Locale, string>>;
+
+export type StringKey = keyof typeof STRINGS;
+
+const NEPALI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
+
+/** Numbers follow the interface language: ५ in Nepali, 5 in English. */
+export const formatNumber = (n: number, locale: Locale): string =>
+  locale === "ne" ? String(n).replace(/\d/g, (d) => NEPALI_DIGITS[Number(d)] ?? d) : String(n);
+
+export function translate(
+  locale: Locale,
+  key: StringKey,
+  vars: Record<string, string | number> = {},
+): string {
+  let text: string = STRINGS[key][locale];
+  for (const [name, value] of Object.entries(vars)) {
+    text = text.replaceAll(`{${name}}`, typeof value === "number" ? formatNumber(value, locale) : value);
+  }
+  return text;
+}
+
+/** Translator bound to the learner's language. */
+export function useT() {
+  const { locale } = usePrefs();
+  const t = (key: StringKey, vars?: Record<string, string | number>) => translate(locale, key, vars);
+  return { t, locale, n: (value: number) => formatNumber(value, locale) };
+}
+
+/** Title in the learner's language, falling back to the other one. */
+export const titleOf = (node: { titleNe: string; titleEn: string }, locale: Locale) =>
+  locale === "ne" ? node.titleNe || node.titleEn : node.titleEn || node.titleNe;
+/** The same title in the other language, shown smaller so subject terms appear in both (L-03). */
+export const otherTitleOf = (node: { titleNe: string; titleEn: string }, locale: Locale) =>
+  locale === "ne" ? node.titleEn : node.titleNe;

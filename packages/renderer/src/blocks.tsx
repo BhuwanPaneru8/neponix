@@ -1,4 +1,5 @@
-import { type Block, type Inline, imageSrc, imageSrcSet, type Locale } from "@elearning/contracts";
+import type { Block, Inline, Locale } from "@elearning/contracts";
+import { imageSrc, imageSrcSet } from "@elearning/contracts/media-urls";
 import { Fragment, type ReactNode } from "react";
 import { MathView } from "./math.js";
 
@@ -19,6 +20,10 @@ function renderInline(inline: Inline, key: number): ReactNode {
 export function InlinesView({ inlines }: { inlines: readonly Inline[] }) {
   return <>{inlines.map(renderInline)}</>;
 }
+
+/** Step numbers follow the content language: ३ in Nepali content, 3 in English. */
+const localDigits = (n: number, locale: Locale) =>
+  locale === "ne" ? String(n).replace(/\d/g, (d) => String.fromCharCode(0x0966 + Number(d))) : String(n);
 
 const CALLOUT_LABELS: Record<string, { ne: string; en: string }> = {
   note: { ne: "टिप्पणी", en: "Note" },
@@ -92,7 +97,7 @@ function BlockView({ block, locale, options }: { block: Block; locale: Locale; o
     case "workedStep":
       return (
         <div className="el-step">
-          <div className="el-step__n">{block.n}</div>
+          <div className="el-step__n">{localDigits(block.n, locale)}</div>
           <div className="el-step__body">
             <BlocksView blocks={block.blocks} locale={locale} options={options} />
           </div>

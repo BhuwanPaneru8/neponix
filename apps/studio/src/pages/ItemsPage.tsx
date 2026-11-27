@@ -65,7 +65,9 @@ export function ItemsPage() {
       { replace: true },
     );
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the debounced text should update the URL.
-  useEffect(() => setParam("q", q || null), [q]);
+  useEffect(() => {
+    setParam("q", q || null);
+  }, [q]);
 
   const counts = useQuery({ queryKey: ["counts"], queryFn: api.counts });
   const staff = useQuery({ queryKey: ["staff"], queryFn: api.staff, staleTime: 5 * 60_000 });

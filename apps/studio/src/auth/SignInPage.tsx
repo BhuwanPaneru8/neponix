@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, GraduationCap, LogIn } from "lucide-react";
+import { CheckCircle2, LogIn } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { api } from "../api/studio.js";
+import { Logo } from "../components/Logo.js";
 import { Button, ErrorNote, Field } from "../components/ui.js";
 import { ME_KEY, useMeQuery } from "./useMe.js";
 
@@ -32,9 +33,7 @@ export function SignInPage() {
     <main className="auth">
       <section className="auth__brand" aria-hidden>
         <div className="brand" style={{ color: "#fff", padding: 0 }}>
-          <span className="brand__mark" style={{ background: "rgb(255 255 255 / 0.16)" }}>
-            <GraduationCap size={18} />
-          </span>
+          <Logo size={32} />
           <span className="brand__name">Studio</span>
         </div>
         <div>

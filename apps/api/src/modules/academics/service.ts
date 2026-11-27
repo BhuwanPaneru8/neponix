@@ -1,4 +1,5 @@
 import type {
+  CatalogProgram,
   CreateCurriculum,
   CreateExam,
   CreateNode,
@@ -140,6 +141,24 @@ export function createAcademicsService(db: Database) {
         await requireCurriculum(t, curriculumId);
         return buildTree(await repo.listNodes(t, curriculumId));
       }),
+
+    /** Student catalog: programs that have an active curriculum. */
+    catalog: (): Promise<CatalogProgram[]> => tx((t) => repo.activeCatalog(t)),
+
+    /**
+     * The program and every node of an **active** curriculum, for student-facing pages. Draft and
+     * retired curricula are invisible to students, so they get "not found".
+     */
+    activeCurriculumNodes: (curriculumId: string): Promise<{ program: CatalogProgram; nodes: Node[] }> =>
+      tx(async (t) => {
+        const program = (await repo.activeCatalog(t)).find((p) => p.curriculumId === curriculumId);
+        if (!program) throw notFound("Curriculum");
+        return { program, nodes: await repo.listNodes(t, curriculumId) };
+      }),
+
+    /** The curriculum a node belongs to (or undefined). */
+    curriculumOfNode: (nodeId: string): Promise<string | undefined> =>
+      tx(async (t) => (await repo.getNode(t, nodeId))?.curriculumId),
 
     /** Maps node codes to node ids within one curriculum (used by bulk import). Unknown codes are absent. */
     resolveNodeCodes: (curriculumId: string, codes: readonly string[]): Promise<Map<string, string>> =>

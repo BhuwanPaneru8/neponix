@@ -38,6 +38,7 @@ export const ReviewDecision = z.enum(["approve", "changes_requested"]);
 export type ReviewDecision = z.infer<typeof ReviewDecision>;
 
 export const ContentReportReason = z.enum(["wrong_answer", "unclear", "typo", "broken_media", "other"]);
+export type ContentReportReason = z.infer<typeof ContentReportReason>;
 export const ContentReportStatus = z.enum(["open", "confirmed", "rejected", "resolved"]);
 
 // ── Version content ────────────────────────────────────────────────────────────

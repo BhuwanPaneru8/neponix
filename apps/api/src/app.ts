@@ -21,6 +21,8 @@ import { createContentService } from "./modules/content/service.js";
 import { healthRoutes } from "./modules/health/routes.js";
 import { identityRoutes } from "./modules/identity/routes.js";
 import { createIdentityService } from "./modules/identity/service.js";
+import { learnRoutes } from "./modules/learn/routes.js";
+import { createLearnService } from "./modules/learn/service.js";
 import { mediaPublicRoutes, mediaStudioRoutes } from "./modules/media/routes.js";
 import { createMediaService } from "./modules/media/service.js";
 import type { MediaStorage } from "./modules/media/storage.js";
@@ -109,6 +111,7 @@ export async function buildApp({
       const media = createMediaService(db, mediaStorage);
 
       await v1.register(mediaPublicRoutes(media));
+      await v1.register(learnRoutes(createLearnService(academics, content)));
       await v1.register(identityRoutes(db, identity, auth), { prefix: "/studio" });
       await v1.register(academicsRoutes(academics, auth), { prefix: "/studio" });
       await v1.register(contentRoutes(content, auth), { prefix: "/studio" });

@@ -4,20 +4,26 @@ import {
   type ContributionQuery,
   type ContributionReport,
   type ContributorSummary,
+  type CreateContentReport,
   type CreateItem,
   type CreatePlacement,
   type ImportQuestionsRequest,
   type ImportQuestionsResult,
+  type ItemBody,
   type ItemCounts,
   type ItemDetail,
   type ItemList,
   type ItemListQuery,
+  type ItemMeta,
   type ItemSummary,
   type ItemVersion,
+  type NodeCounts,
   type NodePlacement,
   type Placement,
   type PlacementRole,
+  type PublishedItem,
   periodBounds,
+  type QuestionAnswer,
   REPORT_TIMEZONE,
   type Review,
   type SubmitReview,
@@ -584,6 +590,61 @@ export function createContentService(db: Database, deps: ContentDeps) {
       );
       return { from: query.from, to: query.to, timezone: REPORT_TIMEZONE, contributors, lines };
     },
+
+    // ── Student-facing reads (published content only) ──────────────────────────
+
+    /** Direct counts of published material per node, by placement role. */
+    publishedCounts: (nodeIds: readonly string[]): Promise<Map<string, NodeCounts>> =>
+      tx(async (t) => {
+        const counts = new Map<string, NodeCounts>();
+        for (const row of await repo.publishedPlacementCounts(t, nodeIds)) {
+          const c = counts.get(row.nodeId) ?? { lessons: 0, notes: 0, examples: 0, practice: 0 };
+          if (row.role === "lesson") c.lessons += row.n;
+          else if (row.role === "note") c.notes += row.n;
+          else if (row.role === "example") c.examples += row.n;
+          else c.practice += row.n;
+          counts.set(row.nodeId, c);
+        }
+        return counts;
+      }),
+
+    /**
+     * Lessons, then worked examples, then notes placed on a node, as students see them. Practice
+     * items are left out: their answer keys must never reach the page before an attempt (M3).
+     */
+    publishedOnNode: (nodeId: string): Promise<PublishedItem[]> =>
+      tx(async (t) => {
+        const rows = await repo.publishedOnNode(t, nodeId, ["lesson", "example", "note"]);
+        const order: Record<string, number> = { lesson: 0, example: 1, note: 2 };
+        return rows
+          .sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9))
+          .map((r) => ({
+            itemId: r.itemId,
+            versionId: r.versionId,
+            kind: r.kind,
+            questionType: r.questionType,
+            role: r.role,
+            body: r.body as ItemBody,
+            meta: r.meta as ItemMeta,
+            answer: r.role === "example" ? ((r.answer as QuestionAnswer | null) ?? null) : null,
+            publishedAt: (r.publishedAt ?? new Date(0)).toISOString(),
+          }));
+      }),
+
+    /** Records a student's mistake report against the exact published version they saw (H-01). */
+    createReport: (input: CreateContentReport, reporterUserId: string | null): Promise<{ id: string }> =>
+      tx(async (t) => {
+        const itemId = await repo.publishedVersionItem(t, input.itemVersionId);
+        if (!itemId) throw notFound("Published content");
+        const id = await repo.insertReport(t, {
+          itemId,
+          itemVersionId: input.itemVersionId,
+          reporterUserId,
+          reason: input.reason,
+          note: input.note ? input.note : null,
+        });
+        return { id };
+      }),
   };
 }
 

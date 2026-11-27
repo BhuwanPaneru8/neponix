@@ -18,6 +18,21 @@ const nodeColumns = {
 };
 
 export const academicsRepo = {
+  /** Programs with their active curriculum, for the student catalog. */
+  activeCatalog: (tx: Tx) =>
+    tx
+      .select({
+        id: programs.id,
+        code: programs.code,
+        nameNe: programs.nameNe,
+        nameEn: programs.nameEn,
+        curriculumId: curricula.id,
+        versionLabel: curricula.versionLabel,
+      })
+      .from(programs)
+      .innerJoin(curricula, and(eq(curricula.programId, programs.id), eq(curricula.status, "active")))
+      .orderBy(asc(programs.code)),
+
   listPrograms: (tx: Tx): Promise<Program[]> =>
     tx
       .select({ id: programs.id, code: programs.code, nameNe: programs.nameNe, nameEn: programs.nameEn })

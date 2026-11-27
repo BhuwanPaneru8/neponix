@@ -8,6 +8,7 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 | SR-2 | Audit-log append-only trigger and actor anonymisation (D-035) | Audit, personal data | **Awaiting human review** |
 | SR-3 | Image upload and public delivery (D-044) | File upload, personal data (EXIF) | **Awaiting human review** |
 | SR-4 | Contributor report and CSV export (D-043); bulk import (D-042) | Staff personal data, payments, data integrity | **Awaiting human review** |
+| SR-5 | Public learning API and anonymous mistake reports (D-048, D-049) | Public endpoints, minors' data, abuse | **Awaiting human review** |
 
 ## SR-1: staff sign-in
 
@@ -63,3 +64,16 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] The people allowed to see payment data (admins and owners) are the right ones.
 - [ ] Retention of exported payment CSVs outside the system is covered by an internal policy.
 - [ ] Decide whether to keep import audit at one entry per item, or only per batch, for very large imports.
+
+## SR-5: public learning API and anonymous reports
+
+**What was built**
+- `GET /v1/catalog`, `/v1/curricula/:id/outline` and `/v1/nodes/:id` need no sign-in. They return only published versions in active curricula; drafts, archived items and draft or retired curricula give 404 (tested). Practice answer keys are never included (tested).
+- `POST /v1/reports` accepts a reason and an optional note (max 1000 characters) for a **published** version only, with no account, rate-limited to 10 per minute per client (tested). The form tells students not to include personal details.
+- The student app keeps language, subjects, optional school and district, and progress on the device only. No personal data is sent to the server in M2.
+
+**Reviewer checklist**
+- [ ] Rate limiting is in memory per API instance and keyed by client IP. Behind a proxy or CDN, set Fastify `trustProxy` correctly so the real client IP is used. Before running more than one instance, move to a shared store.
+- [ ] Report notes are free text from (often minor) students and may contain personal data despite the warning. Agree retention, and show notes only to staff who triage reports (C-10, M6).
+- [ ] Consider a CAPTCHA-free abuse control (for example a per-device token) if reports are spammed.
+- [ ] Public responses are cacheable by shared caches; confirm no personalised data is ever added to these endpoints.

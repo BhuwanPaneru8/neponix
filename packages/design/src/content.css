@@ -71,6 +71,7 @@
 }
 .el-callout {
   --callout-color: var(--color-primary);
+  --callout-text: var(--color-primary-text);
   --callout-bg: var(--color-primary-soft);
   border-left: 4px solid var(--callout-color);
   background: var(--callout-bg);
@@ -79,15 +80,18 @@
 }
 .el-callout--tip {
   --callout-color: var(--color-success);
+  --callout-text: var(--color-success-text);
   --callout-bg: var(--color-success-soft);
 }
 .el-callout--keyPoint {
   --callout-color: var(--color-accent);
+  --callout-text: var(--color-accent-text);
   --callout-bg: var(--color-accent-soft);
 }
 .el-callout--commonMistake,
 .el-callout--warning {
   --callout-color: var(--color-danger);
+  --callout-text: var(--color-danger-text);
   --callout-bg: var(--color-danger-soft);
 }
 .el-callout__label {
@@ -95,7 +99,8 @@
   font-weight: var(--weight-bold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--callout-color);
+  /* The bright colour is for the border; text uses the AA-safe variant. */
+  color: var(--callout-text);
   margin-bottom: var(--space-1);
 }
 .el-callout .el-blocks {

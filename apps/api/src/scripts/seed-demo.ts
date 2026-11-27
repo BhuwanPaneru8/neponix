@@ -1,0 +1,349 @@
+import { type Block, type CreateItem, paragraphsToBlocks, parseInlineText } from "@elearning/contracts";
+import { loadConfig } from "../config/env.js";
+import { createDatabase } from "../db/client.js";
+import type { AuthUser } from "../lib/auth.js";
+import { createAcademicsService } from "../modules/academics/service.js";
+import { createContentService } from "../modules/content/service.js";
+import { createIdentityService } from "../modules/identity/service.js";
+import { createOrUpdateStaff } from "../modules/identity/staff.js";
+
+/**
+ * Local development only: a small, published SEE Compulsory Mathematics "Sets" chapter in Nepali
+ * and English, so the student app can be tried end to end. Safe to run repeatedly. It goes through
+ * the real services, so every item is authored, reviewed by a second person and published.
+ * Run `npm run seed:dev -w apps/api` first; this script reuses those accounts.
+ */
+
+const config = loadConfig();
+if (config.NODE_ENV === "production") {
+  console.error("seed-demo refuses to run with NODE_ENV=production");
+  process.exit(1);
+}
+
+const db = createDatabase(config.DATABASE_URL);
+const identity = createIdentityService(db);
+const academics = createAcademicsService(db);
+const content = createContentService(db, {
+  resolveNodeCodes: academics.resolveNodeCodes,
+  usersByIds: identity.usersByIds,
+});
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+const p = (text: string): Block => ({ type: "paragraph", inlines: parseInlineText(text) });
+const h = (text: string): Block => ({ type: "heading", level: 2, text });
+const m = (latex: string): Block => ({ type: "math", latex });
+const list = (items: string[], ordered = false): Block => ({
+  type: "list",
+  ordered,
+  items: items.map(parseInlineText),
+});
+const callout = (variant: "keyPoint" | "commonMistake" | "tip", text: string): Block => ({
+  type: "callout",
+  variant,
+  blocks: paragraphsToBlocks(text),
+});
+const step = (n: number, text: string): Block => ({
+  type: "workedStep",
+  n,
+  blocks: paragraphsToBlocks(text),
+});
+
+async function staff(email: string, name: string, role: "author" | "reviewer" | "academic_admin") {
+  const result = await createOrUpdateStaff(db, { email, name, roles: [role] });
+  const [row] = await db.sql<{ id: string }[]>`select id from users where email = ${email}`;
+  if (!row) throw new Error(`missing ${email}; run seed:dev first`);
+  if (result.generatedPassword)
+    console.log(`created ${email} with a generated password (run seed:dev to set the dev password)`);
+  return { id: row.id, roles: [role] } satisfies AuthUser;
+}
+
+// ── Syllabus ──────────────────────────────────────────────────────────────────
+
+async function syllabus(admin: AuthUser) {
+  let program = (await academics.listPrograms()).find((x) => x.code === "see-grade-10");
+  program ??= await academics.createProgram(admin.id, {
+    code: "see-grade-10",
+    nameNe: "एसईई कक्षा १०",
+    nameEn: "SEE Grade 10",
+  });
+  const curricula = await academics.listCurricula(program.id);
+  let curriculum = curricula.find((c) => c.status === "active") ?? curricula[0];
+  curriculum ??= await academics.createCurriculum(admin.id, program.id, { versionLabel: "CDC-2078" });
+  if (curriculum.status !== "active")
+    curriculum = await academics.activateCurriculum(admin.id, curriculum.id);
+  const curriculumId = curriculum.id;
+
+  const ensure = async (
+    code: string,
+    parentCode: string | null,
+    kind: "subject" | "chapter" | "topic",
+    titleNe: string,
+    titleEn: string,
+  ) => {
+    const ids = await academics.resolveNodeCodes(curriculumId, parentCode ? [code, parentCode] : [code]);
+    const existing = ids.get(code);
+    if (existing) return existing;
+    const parentId = parentCode ? (ids.get(parentCode) ?? null) : null;
+    return (await academics.createNode(admin.id, curriculumId, { parentId, kind, code, titleNe, titleEn }))
+      .id;
+  };
+
+  const maths = "compulsory-mathematics";
+  await ensure(maths, null, "subject", "अनिवार्य गणित", "Compulsory Mathematics");
+  await ensure(`${maths}-sets`, maths, "chapter", "समूह", "Sets");
+  const venn = await ensure(
+    `${maths}-sets-venn-diagrams`,
+    `${maths}-sets`,
+    "topic",
+    "भेन चित्र",
+    "Venn diagrams",
+  );
+  const two = await ensure(
+    `${maths}-sets-two-sets`,
+    `${maths}-sets`,
+    "topic",
+    "दुई समूहका समस्या",
+    "Problems with two sets",
+  );
+  const three = await ensure(
+    `${maths}-sets-three-sets`,
+    `${maths}-sets`,
+    "topic",
+    "तीन समूहका समस्या",
+    "Problems with three sets",
+  );
+  await ensure(`${maths}-compound-interest`, maths, "chapter", "चक्रीय ब्याज", "Compound interest");
+  const science = "science-technology";
+  await ensure(science, null, "subject", "विज्ञान तथा प्रविधि", "Science and Technology");
+  await ensure(`${science}-force`, science, "chapter", "बल", "Force");
+  return { venn, two, three };
+}
+
+// ── Content ───────────────────────────────────────────────────────────────────
+
+async function publish(
+  people: { author: AuthUser; reviewer: AuthUser; admin: AuthUser },
+  nodeId: string,
+  role: "lesson" | "note" | "example" | "practice",
+  item: CreateItem,
+) {
+  const title = item.meta.title ?? "";
+  const existing = await content.listItems({ q: title, limit: 50 });
+  if (existing.items.some((i) => i.latest.title === title)) return false;
+  const v = await content.createItem(people.author, item);
+  await content.submit(people.author, v.id);
+  await content.review(people.reviewer, v.id, {
+    decision: "approve",
+    checklist: { accurate: true, aligned: true, clear: true, solutionVerified: true, bilingual: true },
+  });
+  await content.publish(people.admin, v.id);
+  await content.place(people.author, v.itemId, { nodeId, role });
+  return true;
+}
+
+const vennLesson: CreateItem = {
+  kind: "lesson",
+  questionType: null,
+  answer: null,
+  meta: { title: "Venn diagrams and the union formula" },
+  body: {
+    ne: [
+      p("भेन चित्रले समूहहरूलाई एउटा आयतभित्र खप्टिएका वृत्तहरूद्वारा देखाउँछ। आयतले सर्वव्यापक समूह $U$ जनाउँछ।"),
+      callout("keyPoint", "$n(A)$ ले समूह $A$ का सदस्य संख्या जनाउँछ।"),
+      h("दुई समूहका भागहरू"),
+      list([
+        "$A$ मात्र: $n_o(A) = n(A) - n(A\\cap B)$",
+        "$B$ मात्र: $n_o(B) = n(B) - n(A\\cap B)$",
+        "दुवैमा: $n(A\\cap B)$",
+        "कुनैमा पनि नपर्ने: $n(\\overline{A\\cup B}) = n(U) - n(A\\cup B)$",
+      ]),
+      h("मुख्य सूत्र"),
+      m("n(A\\cup B) = n(A) + n(B) - n(A\\cap B)"),
+      p(
+        "$n(A\\cap B)$ किन घटाउने? दुवै समूहमा पर्ने सदस्यहरू $n(A)$ मा पनि र $n(B)$ मा पनि गनिएका हुन्छन्, त्यसैले तिनीहरू दुई पटक गनिन्छन्।",
+      ),
+      callout("commonMistake", "$n(A)$ र $n(B)$ मात्र जोडेर उत्तर दिनु। साझा सदस्यहरू घटाउन नबिर्सनुहोस्।"),
+    ],
+    en: [
+      p(
+        "A Venn diagram shows sets as overlapping circles inside a rectangle. The rectangle is the universal set $U$.",
+      ),
+      callout("keyPoint", "$n(A)$ means the number of elements in set $A$."),
+      h("The regions of two sets"),
+      list([
+        "Only $A$: $n_o(A) = n(A) - n(A\\cap B)$",
+        "Only $B$: $n_o(B) = n(B) - n(A\\cap B)$",
+        "Both: $n(A\\cap B)$",
+        "Neither: $n(\\overline{A\\cup B}) = n(U) - n(A\\cup B)$",
+      ]),
+      h("The key formula"),
+      m("n(A\\cup B) = n(A) + n(B) - n(A\\cap B)"),
+      p(
+        "Why subtract $n(A\\cap B)$? Elements in both sets are counted in $n(A)$ and again in $n(B)$, so they are counted twice.",
+      ),
+      callout(
+        "commonMistake",
+        "Adding $n(A)$ and $n(B)$ and stopping there. Always subtract the elements in both.",
+      ),
+    ],
+  },
+};
+
+const vennExample: CreateItem = {
+  kind: "question",
+  questionType: "written_saq",
+  meta: { title: "Worked example: students who like neither subject", marks: 2, difficulty: 2 },
+  body: {
+    ne: [
+      p(
+        "५० जना विद्यार्थीमध्ये ३० जनालाई गणित, २५ जनालाई विज्ञान र १० जनालाई दुवै विषय मन पर्छ। कति जनालाई कुनै पनि विषय मन पर्दैन?",
+      ),
+    ],
+    en: [
+      p(
+        "In a class of 50 students, 30 like maths, 25 like science and 10 like both. How many like neither subject?",
+      ),
+    ],
+  },
+  answer: {
+    type: "written_saq",
+    modelAnswer: {
+      ne: [
+        step(1, "$n(U)=50$, $n(M)=30$, $n(S)=25$, $n(M\\cap S)=10$"),
+        step(2, "$n(M\\cup S) = 30 + 25 - 10 = 45$"),
+        step(3, "कुनै पनि मन नपर्ने $= n(U) - n(M\\cup S) = 50 - 45 = 5$ जना"),
+      ],
+      en: [
+        step(1, "$n(U)=50$, $n(M)=30$, $n(S)=25$, $n(M\\cap S)=10$"),
+        step(2, "$n(M\\cup S) = 30 + 25 - 10 = 45$"),
+        step(3, "Neither $= n(U) - n(M\\cup S) = 50 - 45 = 5$ students"),
+      ],
+    },
+    scheme: [
+      { step: { ne: [p("$n(M\\cup S)=45$ निकालेको")], en: [p("Finds $n(M\\cup S)=45$")] }, marks: 1 },
+      { step: { ne: [p("सही उत्तर ५ जना")], en: [p("Correct answer: 5 students")] }, marks: 1 },
+    ],
+  },
+};
+
+const setsNotes: CreateItem = {
+  kind: "note",
+  questionType: null,
+  answer: null,
+  meta: { title: "Sets: formulas to remember" },
+  body: {
+    ne: [
+      list([
+        "$n(A\\cup B) = n(A) + n(B) - n(A\\cap B)$",
+        "$n_o(A) = n(A) - n(A\\cap B)$",
+        "$n(\\overline{A\\cup B}) = n(U) - n(A\\cup B)$",
+        "$n(A\\cup B\\cup C) = n(A)+n(B)+n(C)-n(A\\cap B)-n(B\\cap C)-n(C\\cap A)+n(A\\cap B\\cap C)$",
+      ]),
+      callout("tip", "परीक्षामा सधैं पहिले दिइएका मानहरू संकेतमा लेख्नुहोस्, त्यसपछि सूत्र लेख्नुहोस्।"),
+    ],
+    en: [
+      list([
+        "$n(A\\cup B) = n(A) + n(B) - n(A\\cap B)$",
+        "$n_o(A) = n(A) - n(A\\cap B)$",
+        "$n(\\overline{A\\cup B}) = n(U) - n(A\\cup B)$",
+        "$n(A\\cup B\\cup C) = n(A)+n(B)+n(C)-n(A\\cap B)-n(B\\cap C)-n(C\\cap A)+n(A\\cap B\\cap C)$",
+      ]),
+      callout("tip", "In the exam, first write the given values in set notation, then the formula."),
+    ],
+  },
+};
+
+const twoSetsLesson: CreateItem = {
+  kind: "lesson",
+  questionType: null,
+  answer: null,
+  meta: { title: "Solving word problems with two sets" },
+  body: {
+    ne: [
+      p("शब्द समस्यालाई चार चरणमा हल गर्नुहोस्:"),
+      list(
+        [
+          "समूहहरूलाई नाम दिनुहोस्, जस्तै $M$ = गणित मन पराउने।",
+          "दिइएका मानहरू संकेतमा लेख्नुहोस्।",
+          "भेन चित्र बनाउनुहोस् र बीचको भाग ($A\\cap B$) बाट सुरु गर्नुहोस्।",
+          "सूत्र प्रयोग गरी सोधिएको मान निकाल्नुहोस्।",
+        ],
+        true,
+      ),
+      callout("keyPoint", '"मात्र" भन्ने शब्द आयो भने $n_o(A)$ सोधिएको हो, $n(A)$ होइन।'),
+    ],
+    en: [
+      p("Solve a word problem in four steps:"),
+      list(
+        [
+          "Name the sets, for example $M$ = students who like maths.",
+          "Write the given values in set notation.",
+          "Draw the Venn diagram and fill the middle ($A\\cap B$) first.",
+          "Use the formula to find what is asked.",
+        ],
+        true,
+      ),
+      callout("keyPoint", 'When a question says "only", it asks for $n_o(A)$, not $n(A)$.'),
+    ],
+  },
+};
+
+const threeSetsLesson: CreateItem = {
+  kind: "lesson",
+  questionType: null,
+  answer: null,
+  meta: { title: "Three sets: the inclusion–exclusion formula" },
+  body: {
+    ne: [
+      p("तीन समूह हुँदा दुई-दुई समूहका साझा भाग घटाउँदा तीनवटैमा पर्ने भाग धेरै घट्छ, त्यसैले त्यसलाई फेरि जोडिन्छ।"),
+      m("n(A\\cup B\\cup C) = n(A)+n(B)+n(C)-n(A\\cap B)-n(B\\cap C)-n(C\\cap A)+n(A\\cap B\\cap C)"),
+    ],
+    en: [
+      p(
+        "With three sets, subtracting each pair's overlap removes the middle region too many times, so it is added back once.",
+      ),
+      m("n(A\\cup B\\cup C) = n(A)+n(B)+n(C)-n(A\\cap B)-n(B\\cap C)-n(C\\cap A)+n(A\\cap B\\cap C)"),
+    ],
+  },
+};
+
+const practice = (title: string, ne: string, en: string, value: number): CreateItem => ({
+  kind: "question",
+  questionType: "numeric",
+  meta: { title, marks: 1, difficulty: 2 },
+  body: { ne: [p(ne)], en: [p(en)] },
+  answer: { type: "numeric", value, tolerance: 0 },
+});
+
+// ── Run ───────────────────────────────────────────────────────────────────────
+
+try {
+  const people = {
+    admin: await staff("admin@studio.test", "Dev Admin", "academic_admin"),
+    author: await staff("author@studio.test", "Dev Author", "author"),
+    reviewer: await staff("reviewer@studio.test", "Dev Reviewer", "reviewer"),
+  };
+  const nodes = await syllabus(people.admin);
+  const created = [
+    await publish(people, nodes.venn, "lesson", vennLesson),
+    await publish(people, nodes.venn, "example", vennExample),
+    await publish(people, nodes.venn, "note", setsNotes),
+    await publish(people, nodes.two, "lesson", twoSetsLesson),
+    await publish(
+      people,
+      nodes.two,
+      "practice",
+      practice(
+        "Only maths",
+        "$n(M)=40$ र $n(M\\cap S)=15$ भए $n_o(M)$ कति?",
+        "If $n(M)=40$ and $n(M\\cap S)=15$, find $n_o(M)$.",
+        25,
+      ),
+    ),
+    await publish(people, nodes.three, "lesson", threeSetsLesson),
+  ].filter(Boolean).length;
+  console.log(`demo content ready (${created} new items published)`);
+} finally {
+  await db.close();
+}

@@ -1,4 +1,5 @@
 import type {
+  ContentReportReason as ContentReportReasonType,
   ItemBody,
   ItemKind,
   ItemListQuery,
@@ -9,9 +10,9 @@ import type {
   ReviewDecision,
   VersionState,
 } from "@elearning/contracts";
-import { and, asc, count, desc, eq, gte, ilike, inArray, lt, max, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, max, ne, or, sql } from "drizzle-orm";
 import type { Tx } from "../../db/client.js";
-import { items, itemVersions, placements, reviews } from "../../db/schema/index.js";
+import { contentReports, items, itemVersions, placements, reviews } from "../../db/schema/index.js";
 import { firstOrThrow } from "../../lib/db.js";
 
 // Data access for the content module. Only this module reads or writes these tables.
@@ -437,4 +438,67 @@ export const contentRepo = {
       .innerJoin(items, eq(items.id, itemVersions.itemId))
       .where(and(gte(reviews.createdAt, start), lt(reviews.createdAt, end)))
       .orderBy(asc(reviews.createdAt), asc(reviews.id)),
+
+  /** Published, non-archived placements under the given nodes: one row per placement (students). */
+  publishedPlacementCounts: (t: Tx, nodeIds: readonly string[]) =>
+    nodeIds.length === 0
+      ? Promise.resolve([])
+      : t
+          .select({ nodeId: placements.nodeId, role: placements.role, n: count() })
+          .from(placements)
+          .innerJoin(items, eq(items.id, placements.itemId))
+          .where(
+            and(
+              inArray(placements.nodeId, [...nodeIds]),
+              sql`${items.publishedVersionId} IS NOT NULL`,
+              isNull(items.archivedAt),
+            ),
+          )
+          .groupBy(placements.nodeId, placements.role),
+
+  /** The published version of every item placed on a node in the given roles, in teaching order. */
+  publishedOnNode: (t: Tx, nodeId: string, roles: readonly PlacementRole[]) =>
+    t
+      .select({
+        itemId: items.id,
+        kind: items.kind,
+        questionType: items.questionType,
+        role: placements.role,
+        position: placements.position,
+        versionId: itemVersions.id,
+        body: itemVersions.body,
+        answer: itemVersions.answer,
+        meta: itemVersions.meta,
+        publishedAt: itemVersions.publishedAt,
+      })
+      .from(placements)
+      .innerJoin(items, eq(items.id, placements.itemId))
+      .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
+      .where(
+        and(eq(placements.nodeId, nodeId), inArray(placements.role, [...roles]), isNull(items.archivedAt)),
+      )
+      .orderBy(asc(placements.position), asc(items.id)),
+
+  /** The item a version belongs to, if that version is the one students currently see. */
+  async publishedVersionItem(t: Tx, versionId: string): Promise<string | undefined> {
+    const [row] = await t
+      .select({ itemId: items.id })
+      .from(items)
+      .where(and(eq(items.publishedVersionId, versionId), isNull(items.archivedAt)));
+    return row?.itemId;
+  },
+
+  async insertReport(
+    t: Tx,
+    values: {
+      itemId: string;
+      itemVersionId: string;
+      reporterUserId: string | null;
+      reason: ContentReportReasonType;
+      note: string | null;
+    },
+  ): Promise<string> {
+    return firstOrThrow(await t.insert(contentReports).values(values).returning({ id: contentReports.id }))
+      .id;
+  },
 };
