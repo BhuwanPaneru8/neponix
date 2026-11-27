@@ -58,11 +58,14 @@ const PAIRS: [string, string, number][] = [
   // Pills and chips sit on the sunken surface: use muted text there, not subtle.
   ["--color-text-muted", "--color-surface-sunken", 4.5],
   ["--color-on-primary", "--color-primary", 4.5],
+  ["--color-on-success", "--color-success", 4.5],
+  ["--color-on-danger", "--color-danger", 4.5],
   ["--color-primary-text", "--color-surface", 4.5],
   ["--color-danger-text", "--color-surface", 4.5],
   ["--color-success-text", "--color-surface", 4.5],
   ["--color-warning-text", "--color-surface", 4.5],
   ["--color-accent-text", "--color-surface", 4.5],
+  ["--color-teal-text", "--color-surface", 4.5],
   ["--color-border-strong", "--color-surface", 1.4],
 ];
 

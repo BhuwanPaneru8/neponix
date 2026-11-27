@@ -60,7 +60,7 @@ describe("errors", () => {
     await app.close();
   });
 
-  it("serves the OpenAPI document", async () => {
+  it("serves a valid OpenAPI document with no dangling component $refs", async () => {
     const app = await buildApp({
       config,
       db: fakeDb(true),
@@ -69,7 +69,31 @@ describe("errors", () => {
     });
     const res = await app.inject({ method: "GET", url: "/v1/openapi.json" });
     expect(res.statusCode).toBe(200);
-    expect(res.json().paths).toHaveProperty("/v1/health");
+    const spec = res.json();
+    expect(spec.paths).toHaveProperty("/v1/health");
+    const schemas = spec.components?.schemas ?? {};
+    const refs = [...JSON.stringify(spec).matchAll(/"\$ref":"#\/components\/schemas\/([^"]+)"/g)].map(
+      (m) => m[1] as string,
+    );
+    expect(refs.length).toBeGreaterThan(0);
+    for (const name of refs) expect(schemas, `missing schema ${name}`).toHaveProperty(name);
+    await app.close();
+  });
+
+  it("blocks cross-origin mutations on /v1/studio/* and sets Cache-Control: no-store", async () => {
+    const app = await buildApp({
+      config: { ...config, CORS_ORIGINS: ["https://studio.example.com"] },
+      db: fakeDb(true),
+      auth: denyAllAuth,
+      mediaStorage: tempMediaStorage(),
+    });
+    const csrf = await app.inject({
+      method: "POST",
+      url: "/v1/studio/items",
+      headers: { origin: "https://evil.example.com" },
+    });
+    expect(csrf.statusCode).toBe(403);
+    expect(csrf.headers["cache-control"]).toBe("no-store");
     await app.close();
   });
 });

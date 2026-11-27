@@ -208,7 +208,7 @@ export function Loading({ label = "Loading…", rows = 3 }: { label?: string; ro
     <div className="loading" role="status" aria-label={label}>
       {Array.from({ length: rows }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows have no identity.
-        <div key={i} className="skeleton" style={{ width: `${90 - i * 15}%` }} />
+        <div key={i} className="skeleton" style={{ width: `${Math.max(35, 90 - i * 10)}%` }} />
       ))}
     </div>
   );

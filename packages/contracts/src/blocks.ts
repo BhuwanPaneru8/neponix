@@ -17,55 +17,46 @@ const Inlines = z.array(Inline).max(500);
 
 const CALLOUT_VARIANTS = ["note", "tip", "commonMistake", "keyPoint", "warning"] as const;
 
-export type Block =
-  | { type: "heading"; level: 2 | 3; text: string }
-  | { type: "paragraph"; inlines: Inline[] }
-  | { type: "math"; latex: string }
-  | {
-      type: "image";
-      assetId: string;
-      alt: string;
-      caption?: Inline[] | undefined;
-      /** Original pixel size, so the space is reserved before the image loads. */
-      width?: number | undefined;
-      height?: number | undefined;
-    }
-  | { type: "video"; assetId: string; title: string }
-  | { type: "list"; ordered: boolean; items: Inline[][] }
-  | { type: "callout"; variant: (typeof CALLOUT_VARIANTS)[number]; blocks: Block[] }
-  | { type: "workedStep"; n: number; blocks: Block[] };
+const LeafBlockSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("heading"),
+    level: z.union([z.literal(2), z.literal(3)]),
+    text: z.string().min(1).max(300),
+  }),
+  z.object({ type: z.literal("paragraph"), inlines: Inlines }),
+  z.object({ type: z.literal("math"), latex: z.string().min(1).max(4000) }),
+  z.object({
+    type: z.literal("image"),
+    assetId: z.uuid(),
+    alt: z.string().min(1).max(500),
+    caption: Inlines.optional(),
+    width: z.number().int().positive().optional(),
+    height: z.number().int().positive().optional(),
+  }),
+  z.object({ type: z.literal("video"), assetId: z.uuid(), title: z.string().min(1).max(300) }),
+  z.object({ type: z.literal("list"), ordered: z.boolean(), items: z.array(Inlines).min(1).max(100) }),
+]);
 
-export const Block: z.ZodType<Block> = z.lazy(() =>
-  z.discriminatedUnion("type", [
-    z.object({
-      type: z.literal("heading"),
-      level: z.union([z.literal(2), z.literal(3)]),
-      text: z.string().min(1).max(300),
-    }),
-    z.object({ type: z.literal("paragraph"), inlines: Inlines }),
-    z.object({ type: z.literal("math"), latex: z.string().min(1).max(4000) }),
-    z.object({
-      type: z.literal("image"),
-      assetId: z.uuid(),
-      alt: z.string().min(1).max(500),
-      caption: Inlines.optional(),
-      width: z.number().int().positive().optional(),
-      height: z.number().int().positive().optional(),
-    }),
-    z.object({ type: z.literal("video"), assetId: z.uuid(), title: z.string().min(1).max(300) }),
-    z.object({ type: z.literal("list"), ordered: z.boolean(), items: z.array(Inlines).min(1).max(100) }),
-    z.object({
-      type: z.literal("callout"),
-      variant: z.enum(CALLOUT_VARIANTS),
-      blocks: z.array(Block).max(50),
-    }),
-    z.object({
-      type: z.literal("workedStep"),
-      n: z.number().int().min(1).max(100),
-      blocks: z.array(Block).max(50),
-    }),
-  ]),
-);
+export type LeafBlock = z.infer<typeof LeafBlockSchema>;
+
+export type Block =
+  | LeafBlock
+  | { type: "callout"; variant: (typeof CALLOUT_VARIANTS)[number]; blocks: LeafBlock[] }
+  | { type: "workedStep"; n: number; blocks: LeafBlock[] };
+
+export const Block: z.ZodType<Block> = z.discriminatedUnion("type", [
+  ...LeafBlockSchema.options,
+  z.object({
+    type: z.literal("callout"),
+    variant: z.enum(CALLOUT_VARIANTS),
+    blocks: z.array(LeafBlockSchema).max(50),
+  }),
+  z.object({
+    type: z.literal("workedStep"),
+    n: z.number().int().min(1).max(100),
+    blocks: z.array(LeafBlockSchema).max(50),
+  }),
+]);
 
 export const Blocks = z.array(Block).max(400);
 export type Blocks = z.infer<typeof Blocks>;
@@ -77,6 +68,25 @@ export type LocalizedBlocks = z.infer<typeof LocalizedBlocks>;
 export const LocalizedInlines = z.object({ ne: Inlines.optional(), en: Inlines.optional() });
 export type LocalizedInlines = z.infer<typeof LocalizedInlines>;
 
-/** True when at least one language has at least one block. */
+function blockHasContent(block: Block): boolean {
+  switch (block.type) {
+    case "heading":
+      return block.text.trim().length > 0;
+    case "paragraph":
+      return block.inlines.some((n) => n.v.trim().length > 0);
+    case "math":
+      return block.latex.trim().length > 0;
+    case "image":
+    case "video":
+      return true;
+    case "list":
+      return block.items.some((item) => item.some((n) => n.v.trim().length > 0));
+    case "callout":
+    case "workedStep":
+      return block.blocks.some(blockHasContent);
+  }
+}
+
+/** True when at least one language has at least one non-empty block. */
 export const hasContent = (value: LocalizedBlocks | undefined): boolean =>
-  (value?.ne?.length ?? 0) > 0 || (value?.en?.length ?? 0) > 0;
+  (value?.ne?.some(blockHasContent) ?? false) || (value?.en?.some(blockHasContent) ?? false);

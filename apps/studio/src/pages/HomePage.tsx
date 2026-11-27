@@ -49,7 +49,9 @@ export function HomePage() {
   });
   const firstName = me.name.split(/\s+/)[0] ?? me.name;
   const c = counts.data;
-  const continueItems = [...(changes.data?.items ?? []), ...(drafts.data?.items ?? [])].slice(0, 6);
+  const continueItems = Array.from(
+    new Map([...(changes.data?.items ?? []), ...(drafts.data?.items ?? [])].map((i) => [i.id, i])).values(),
+  ).slice(0, 6);
 
   return (
     <div className="page">
@@ -120,7 +122,7 @@ export function HomePage() {
           value={c?.all.published}
           hint="Live for students"
         />
-        {!can.createContent(me) ? (
+        {can.editCurriculum(me) ? (
           <Stat
             to="/content?state=approved"
             icon={CheckCircle2}

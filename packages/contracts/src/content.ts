@@ -129,7 +129,9 @@ export function submitProblems(
     if (ids.length < 2) problems.push("Add at least two options");
     if (new Set(ids).size !== ids.length) problems.push("Option ids must be unique");
     if (!ids.includes(answer.correct)) problems.push("Mark one of the options as correct");
-    if ((body.options ?? []).some((o) => (o.ne?.length ?? 0) === 0 && (o.en?.length ?? 0) === 0)) {
+    if (
+      (body.options ?? []).some((o) => ![...(o.ne ?? []), ...(o.en ?? [])].some((n) => n.v.trim().length > 0))
+    ) {
       problems.push("Every option needs text");
     }
   }
@@ -137,6 +139,9 @@ export function submitProblems(
     problems.push("Add at least one accepted answer");
   if (answer.type.startsWith("written_") && "scheme" in answer) {
     if (!hasContent(answer.modelAnswer)) problems.push("Add the model answer");
+    if (answer.scheme.some((s) => !hasContent(s.step))) {
+      problems.push("Describe every marking scheme step");
+    }
     const total = answer.scheme.reduce((sum, s) => sum + s.marks, 0);
     if (meta.marks !== undefined && total !== meta.marks) {
       problems.push(`Marking scheme adds up to ${total}, but the question is worth ${meta.marks}`);

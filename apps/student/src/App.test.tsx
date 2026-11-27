@@ -182,9 +182,7 @@ describe("student app", () => {
     expect(screen.queryByText("5")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Show the solution" }));
     expect(screen.getByText("5")).toBeTruthy();
-    expect(
-      screen.getByText("3 practice questions are ready for this topic. Practice is coming soon."),
-    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Practise.*3 questions · about 5 min/ })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "नेपाली" }));
     expect(screen.getByText("भेन चित्र पाठ")).toBeTruthy();
@@ -241,6 +239,29 @@ describe("student app", () => {
     expect(
       await screen.findByText("You're offline. Only pages you've opened before are available."),
     ).toBeTruthy();
+  });
+
+  it("clears both prefs and practice history when resetting device data", async () => {
+    onboard();
+    localStorage.setItem("learn.practice.v1", JSON.stringify({ version: 1, sessions: [{ id: "s1" }] }));
+    const user = userEvent.setup();
+    render(<App initialPath="/me" />);
+    await user.click(await screen.findByRole("button", { name: "Clear all data on this phone" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Clear all data on this phone" }));
+    expect(localStorage.getItem("learn.prefs.v1")).toBeNull();
+    expect(localStorage.getItem("learn.practice.v1")).toBeNull();
+    expect(await screen.findByText("कुन भाषामा पढ्न चाहनुहुन्छ?")).toBeTruthy();
+  });
+
+  it("lets learners switch between auto, light, and dark themes in Me", async () => {
+    onboard();
+    const user = userEvent.setup();
+    render(<App initialPath="/me" />);
+    await user.click(await screen.findByRole("button", { name: "Dark" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    await user.click(screen.getByRole("button", { name: "Auto" }));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 });
 

@@ -22,6 +22,16 @@ const EnvSchema = z.object({
   BETTER_AUTH_URL: z.url().default("http://localhost:4010"),
   /** Folder for processed media files when using local storage (development). */
   MEDIA_DIR: z.string().min(1).default(".media"),
+  /** Reverse proxy trust setting for Fastify (`true`, `false`, or trusted proxy/CIDR list). */
+  TRUST_PROXY: z
+    .string()
+    .default("false")
+    .transform((value): boolean | string => {
+      const trimmed = value.trim();
+      if (trimmed === "" || trimmed.toLowerCase() === "false") return false;
+      if (trimmed.toLowerCase() === "true") return true;
+      return trimmed;
+    }),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;

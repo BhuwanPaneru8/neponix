@@ -32,7 +32,7 @@ const tags = ["studio: content"];
 export function contentRoutes(service: ContentService, auth: AuthResolver): FastifyPluginAsyncZod {
   return async (app) => {
     // Fine-grained permissions (author vs reviewer vs admin) are decided by the workflow rules.
-    const staff = { preHandler: requireStaff(auth, ANY_STAFF) };
+    const staff = { onRequest: requireStaff(auth, ANY_STAFF) };
     const actor = (request: { user?: AuthUser }): AuthUser => {
       if (!request.user) throw new Error("staff guard did not run");
       return request.user;

@@ -479,6 +479,74 @@ export const contentRepo = {
       )
       .orderBy(asc(placements.position), asc(items.id)),
 
+  /** Published practice questions placed on any of the given nodes (bodies only; keys stay here). */
+  publishedPractice: (t: Tx, nodeIds: readonly string[]) =>
+    nodeIds.length === 0
+      ? Promise.resolve([])
+      : t
+          .select({
+            itemId: items.id,
+            versionId: itemVersions.id,
+            questionType: items.questionType,
+            body: itemVersions.body,
+            meta: itemVersions.meta,
+            nodeId: placements.nodeId,
+            position: placements.position,
+          })
+          .from(placements)
+          .innerJoin(items, eq(items.id, placements.itemId))
+          .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
+          .where(
+            and(
+              inArray(placements.nodeId, [...nodeIds]),
+              eq(placements.role, "practice"),
+              eq(items.kind, "question"),
+              isNull(items.archivedAt),
+            ),
+          )
+          .orderBy(asc(placements.position), asc(items.id)),
+
+  /** Current published versions of the given question items (for retrying mistakes). */
+  publishedQuestions: (t: Tx, itemIds: readonly string[]) =>
+    t
+      .select({
+        itemId: items.id,
+        versionId: itemVersions.id,
+        questionType: items.questionType,
+        body: itemVersions.body,
+        meta: itemVersions.meta,
+      })
+      .from(items)
+      .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
+      .where(
+        and(
+          inArray(items.id, [...itemIds]),
+          eq(items.kind, "question"),
+          isNull(items.archivedAt),
+          sql`EXISTS (SELECT 1 FROM ${placements} WHERE ${placements.itemId} = ${items.id} AND ${placements.role} = 'practice')`,
+        ),
+      ),
+
+  /**
+   * A question version students may have seen: the published one, or one replaced since (so a
+   * student mid-session can still check an answer after a correction is published).
+   */
+  async answerableVersion(t: Tx, versionId: string) {
+    const [row] = await t
+      .select({
+        questionType: items.questionType,
+        archivedAt: items.archivedAt,
+        state: itemVersions.state,
+        answer: itemVersions.answer,
+        meta: itemVersions.meta,
+        publishedAt: itemVersions.publishedAt,
+      })
+      .from(itemVersions)
+      .innerJoin(items, eq(items.id, itemVersions.itemId))
+      .where(eq(itemVersions.id, versionId));
+    return row;
+  },
+
   /** The item a version belongs to, if that version is the one students currently see. */
   async publishedVersionItem(t: Tx, versionId: string): Promise<string | undefined> {
     const [row] = await t

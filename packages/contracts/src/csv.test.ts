@@ -34,12 +34,14 @@ describe("CSV", () => {
       ["name", "note"],
       ['=HYPERLINK("x")', "a,b"],
       ["-5", 3],
+      [" =cmd()", "|calc"],
     ]);
     expect(csv.startsWith("﻿")).toBe(true);
     expect(parseCsv(csv)).toEqual([
       ["name", "note"],
       ['\'=HYPERLINK("x")', "a,b"],
       ["'-5", "3"],
+      ["' =cmd()", "'|calc"],
     ]);
   });
 });

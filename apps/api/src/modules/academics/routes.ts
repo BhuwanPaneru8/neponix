@@ -25,8 +25,8 @@ const tags = ["studio: academics"];
 /** Studio routes for programs, curricula, the syllabus tree and exams. Mounted under /v1/studio. */
 export function academicsRoutes(service: AcademicsService, auth: AuthResolver): FastifyPluginAsyncZod {
   return async (app) => {
-    const read = { preHandler: requireStaff(auth, ANY_STAFF) };
-    const write = { preHandler: requireStaff(auth, CURRICULUM_EDITORS) };
+    const read = { onRequest: requireStaff(auth, ANY_STAFF) };
+    const write = { onRequest: requireStaff(auth, CURRICULUM_EDITORS) };
     const actor = (request: { user?: { id: string } }): string => {
       // requireStaff always sets request.user before a handler runs.
       if (!request.user) throw new Error("staff guard did not run");

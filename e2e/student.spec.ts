@@ -85,6 +85,41 @@ test("H-01: a mistake report reaches the database, linked to the version on scre
   expect(rows[0]).toEqual({ reason: "unclear", note: "The second list item is confusing" });
 });
 
+test("P-01–P-05: a practice session with feedback, self-marking, results and mistakes", async ({ page }) => {
+  await returningLearner(page, "en");
+  await page.goto("/subjects");
+  await page.getByRole("link", { name: /Compulsory Mathematics/ }).click();
+  await page.getByRole("link", { name: "Venn diagrams" }).click();
+  await page.getByRole("link", { name: /Practise/ }).click();
+
+  await expect(page.getByText("Question 1 of 3")).toBeVisible();
+  await expect(page.getByRole("navigation")).toHaveCount(0); // focus mode: no tab bar
+  await page.getByRole("radio", { name: "21" }).check({ force: true });
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByText("Not quite")).toBeVisible();
+  await expect(page.getByText(/The 4 in both were counted twice/)).toBeVisible();
+  await page.getByRole("button", { name: /Next question/ }).click();
+
+  await page.getByLabel("Your answer").fill("Empty Set.");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Correct!")).toBeVisible();
+  await page.getByRole("button", { name: /Next question/ }).click();
+
+  await page.getByRole("button", { name: "Show the model answer" }).click();
+  await page.getByText("Correct answer: 23 students").click();
+  await page.getByRole("button", { name: "Save my marks (1/2)" }).click();
+  await page.getByRole("button", { name: /See results/ }).click();
+
+  await expect(page.getByRole("heading", { name: "Practice complete" })).toBeVisible();
+  await expect(page.getByText("1 of 2 correct")).toBeVisible();
+  await expect(page.getByText(/Self-marked · 1 of 2 marks/)).toBeVisible();
+
+  await page.getByRole("link", { name: /Try my mistakes again/ }).click();
+  await expect(page.getByText("Question 1 of 2")).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("2 questions to try again")).toBeVisible();
+});
+
 test("D-050: a lesson opened once can be read again offline", async ({ page, context }) => {
   await returningLearner(page, "en");
   await page.goto("/");
@@ -109,9 +144,13 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`key screens have no serious accessibility problems (WCAG 2.2 AA, ${colorScheme})`, async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme });
+    // Reduced motion: the app switches animations off, so axe measures final colours, not a fade-in.
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await returningLearner(page);
     const check = async (name: string) => {
+      // Nothing may be wider than the phone: sideways scrolling breaks reading and the fixed bars.
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${name}: page is ${overflow}px wider than the screen`).toBeLessThanOrEqual(0);
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
         .analyze();
@@ -138,5 +177,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("lesson");
     await page.getByRole("link", { name: "म", exact: true }).click();
     await check("me");
+    await page.getByRole("link", { name: "अभ्यास", exact: true }).click();
+    await check("practice tab");
+    await page.goto("/subjects");
+    await page.getByRole("link", { name: /अनिवार्य गणित/ }).click();
+    await page.getByRole("link", { name: "भेन चित्र" }).click();
+    await page.getByRole("link", { name: /अभ्यास गर्नुहोस्/ }).click();
+    await expect(page.getByText("प्रश्न १ / ३")).toBeVisible();
+    await check("practice question");
+    await page.getByRole("radio").first().check({ force: true });
+    await page.getByRole("button", { name: "जाँच गर्नुहोस्" }).click();
+    await expect(page.locator(".feedback")).toBeVisible();
+    await check("practice feedback");
   });
 }

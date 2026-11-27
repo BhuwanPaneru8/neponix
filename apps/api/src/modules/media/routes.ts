@@ -3,14 +3,15 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { ANY_STAFF, type AuthResolver, type AuthUser, requireStaff } from "../../lib/auth.js";
 import { badRequest } from "../../lib/errors.js";
-import type { MediaService } from "./service.js";
+import { MEDIA_UPLOADERS, type MediaService } from "./service.js";
 
 const tags = ["studio: media"];
 
 /** Studio media routes, mounted under /v1/studio. Uploads are the raw image bytes. */
 export function mediaStudioRoutes(service: MediaService, auth: AuthResolver): FastifyPluginAsyncZod {
   return async (app) => {
-    const staff = { preHandler: requireStaff(auth, ANY_STAFF) };
+    const staff = { onRequest: requireStaff(auth, ANY_STAFF) };
+    const uploader = { onRequest: requireStaff(auth, MEDIA_UPLOADERS) };
     const actor = (request: { user?: AuthUser }): AuthUser => {
       if (!request.user) throw new Error("staff guard did not run");
       return request.user;
@@ -25,7 +26,7 @@ export function mediaStudioRoutes(service: MediaService, auth: AuthResolver): Fa
 
     app.post(
       "/media/images",
-      { ...staff, bodyLimit: MAX_IMAGE_BYTES, schema: { tags, response: { 201: MediaAsset } } },
+      { ...uploader, bodyLimit: MAX_IMAGE_BYTES, schema: { tags, response: { 201: MediaAsset } } },
       async (req, reply) => {
         if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
           throw badRequest("image_required", "Send the image file as the request body");

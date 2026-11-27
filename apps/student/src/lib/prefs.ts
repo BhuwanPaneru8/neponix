@@ -5,10 +5,13 @@ import { useSyncExternalStore } from "react";
  * Everything the app remembers about the learner lives on the device until accounts arrive in M6
  * (S-01). Nothing here is sent to the server. School and district are optional (S-05).
  */
+export type ThemeChoice = "auto" | "light" | "dark";
+
 export interface Prefs {
   version: 1;
   onboarded: boolean;
   locale: Locale;
+  theme?: ThemeChoice;
   curriculumId: string | null;
   /** Subject node ids the learner chose; empty means all subjects. */
   subjects: string[];
@@ -25,6 +28,7 @@ const DEFAULTS: Prefs = {
   version: 1,
   onboarded: false,
   locale: "ne",
+  theme: "auto",
   curriculumId: null,
   subjects: [],
   school: "",

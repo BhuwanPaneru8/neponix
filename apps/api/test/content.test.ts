@@ -197,6 +197,10 @@ describe.skipIf(!testDatabaseUrl)("Studio content API", () => {
     const ids = new Set([...page1.items, ...page2.items].map((i: { id: string }) => i.id));
     expect(ids.size).toBe(3);
     expect((await call("admin", "GET", "/items?state=draft")).json().items).toHaveLength(4);
+    const badCursor = Buffer.from("2026-01-01T00:00:00.000Z|not-a-uuid").toString("base64url");
+    const badRes = await call("admin", "GET", `/items?cursor=${badCursor}`);
+    expect(badRes.statusCode).toBe(400);
+    expect(badRes.json().code).toBe("invalid_cursor");
   });
 
   it("places one item under several nodes without copying it", async () => {

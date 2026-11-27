@@ -83,4 +83,24 @@ describe("BlocksView", () => {
       `https://api.example.com/v1/media/images/${id}/480.webp 480w, https://api.example.com/v1/media/images/${id}/960.webp 600w`,
     );
   });
+
+  it("keeps short inline maths on one line and lets long formulas wrap", () => {
+    const { container } = render(
+      <BlocksView
+        locale="en"
+        blocks={[
+          {
+            type: "paragraph",
+            inlines: [
+              { t: "math", v: "n(A\\cap B)" },
+              { t: "math", v: "n_o(F)=n(F)-n(F\\cap C)=35-12=23" },
+            ],
+          },
+        ]}
+      />,
+    );
+    const spans = container.querySelectorAll(".el-math");
+    expect(spans[0]?.classList.contains("el-math--nowrap")).toBe(true);
+    expect(spans[1]?.classList.contains("el-math--nowrap")).toBe(false);
+  });
 });

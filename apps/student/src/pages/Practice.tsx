@@ -1,0 +1,640 @@
+import "katex/dist/katex.min.css";
+import type {
+  CheckResult,
+  Locale,
+  PracticeQuestion,
+  QuestionAnswer,
+  StudentAnswer,
+} from "@elearning/contracts";
+import { BlocksView, InlinesView } from "@elearning/renderer";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Check, CheckCircle2, Eye, Minus, PencilLine, RotateCcw, X, XCircle } from "lucide-react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { ReportButton } from "../components/ReportSheet.js";
+import { Button, EmptyState, ErrorState, ScoreRing } from "../components/ui.js";
+import { api } from "../lib/api.js";
+import { firstParagraph, pick } from "../lib/content.js";
+import { useNodePage } from "../lib/data.js";
+import { titleOf, useT } from "../lib/i18n.js";
+import {
+  finishSession,
+  mistakesOf,
+  type PracticeResponse,
+  recordResponse,
+  sessionScore,
+  startSession,
+  usePractice,
+} from "../lib/practice.js";
+import { uuidv7 } from "../lib/uuid.js";
+
+type Question = Omit<PracticeQuestion, "nodeId"> & { nodeId?: string };
+const LETTERS: Record<Locale, string[]> = {
+  ne: ["क", "ख", "ग", "घ", "ङ", "च", "छ", "ज"],
+  en: ["A", "B", "C", "D", "E", "F", "G", "H"],
+};
+
+/**
+ * A practice session in focus mode (screens 6 and 7): one question at a time, checked on the
+ * server, with the explanation straight after; written items are self-marked against the scheme.
+ * `/practice/mistakes` retries the learner's current mistakes (P-05).
+ */
+export function PracticeSession() {
+  const { nodeId = "" } = useParams();
+  const [round, setRound] = useState(0);
+  return <PracticeRun key={`${nodeId}-${round}`} nodeId={nodeId} onAgain={() => setRound((r) => r + 1)} />;
+}
+
+function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void }) {
+  const retry = nodeId === "mistakes";
+  const { t, locale } = useT();
+  const navigate = useNavigate();
+  const practice = usePractice();
+  // Freeze the retry list when the session starts, so fixing a mistake doesn't reshuffle it.
+  const [retryIds] = useState(() =>
+    mistakesOf(practice.sessions)
+      .slice(0, 20)
+      .map((r) => r.itemId),
+  );
+  const node = useNodePage(retry ? "" : nodeId);
+  const set = useQuery({
+    queryKey: ["practice", nodeId, retryIds.join(",")],
+    queryFn: ({ signal }) =>
+      retry
+        ? retryIds.length
+          ? api.practiceItems(retryIds, signal)
+          : Promise.resolve({ questions: [] })
+        : api.practiceSet(nodeId, signal),
+    staleTime: 5 * 60_000,
+  });
+  const questions: Question[] = set.data?.questions ?? [];
+  const [sessionId] = useState(uuidv7);
+  const [index, setIndex] = useState(0);
+  const [responses, setResponses] = useState<PracticeResponse[]>([]);
+  const [finished, setFinished] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const started = useRef(false);
+
+  const title = retry
+    ? { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" }
+    : { ne: node.data?.node.titleNe ?? "", en: node.data?.node.titleEn ?? "" };
+
+  const chapterBack =
+    node.data?.node.kind === "chapter" && node.data.path[0] ? `/subjects/${node.data.path[0].id}` : null;
+  const backTo = retry ? "/practice" : (chapterBack ?? `/learn/${nodeId}`);
+  const backLabel = retry ? t("backToPractice") : chapterBack ? t("backToSubject") : t("backToTopic");
+  const exit = () => (responses.length > 0 && !finished ? setLeaving(true) : navigate(backTo));
+
+  if (set.error)
+    return (
+      <div className="focus">
+        <FocusBar onClose={() => navigate(backTo)} />
+        <ErrorState onRetry={() => void set.refetch()} />
+      </div>
+    );
+  if (set.isPending || (!retry && node.isPending))
+    return (
+      <div className="focus" aria-busy="true">
+        <FocusBar onClose={() => navigate(backTo)} />
+        <div className="focus__body">
+          <div className="skeleton skeleton--line" style={{ width: "35%" }} />
+          <div className="skeleton skeleton--card" />
+        </div>
+      </div>
+    );
+  if (questions.length === 0)
+    return (
+      <div className="focus">
+        <FocusBar onClose={() => navigate(backTo)} />
+        <EmptyState icon={PencilLine} title={t("practiceTitle")}>
+          <p>{retry ? t("noMistakes") : t("noPracticeYet")}</p>
+        </EmptyState>
+      </div>
+    );
+
+  if (finished)
+    return (
+      <Results
+        title={titleOf({ titleNe: title.ne, titleEn: title.en }, locale)}
+        questions={questions}
+        responses={responses}
+        backTo={backTo}
+        backLabel={backLabel}
+        onAgain={onAgain}
+      />
+    );
+
+  const question = questions[index];
+  if (!question) return null;
+  const last = index === questions.length - 1;
+
+  return (
+    <div className="focus">
+      <FocusBar onClose={exit} progress={{ done: responses.length, total: questions.length }} />
+      <div className="focus__body">
+        <p className="focus__count">
+          {t("questionOf", { n: index + 1, total: questions.length })}
+          {question.meta.marks ? (
+            <span className="marks-pill">
+              {t(question.meta.marks === 1 ? "mark1" : "marks", { n: question.meta.marks })}
+            </span>
+          ) : null}
+        </p>
+        <QuestionCard
+          key={question.versionId}
+          question={question}
+          onAnswered={(response) => {
+            if (!started.current) {
+              started.current = true;
+              startSession({
+                id: sessionId,
+                kind: retry ? "retry" : "topic",
+                nodeId: retry ? null : nodeId,
+                title,
+                startedAt: new Date().toISOString(),
+              });
+            }
+            const full = { ...response, nodeId: question.nodeId ?? null };
+            recordResponse(sessionId, full);
+            setResponses((rs) => [...rs.filter((r) => r.itemId !== full.itemId), full]);
+          }}
+          onNext={() => {
+            window.scrollTo(0, 0);
+            if (last) {
+              finishSession(sessionId);
+              setFinished(true);
+            } else {
+              setIndex(index + 1);
+            }
+          }}
+          last={last}
+        />
+      </div>
+      {leaving ? (
+        <ConfirmSheet
+          title={t("leavePractice")}
+          text={t("leavePracticeText")}
+          confirm={t("leave")}
+          cancel={t("stay")}
+          onConfirm={() => navigate(backTo)}
+          onCancel={() => setLeaving(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function FocusBar({
+  onClose,
+  progress,
+}: {
+  onClose: () => void;
+  progress?: { done: number; total: number };
+}) {
+  const { t } = useT();
+  return (
+    <header className="focus__bar">
+      <button type="button" className="icon-button" onClick={onClose} aria-label={t("close")}>
+        <X size={22} aria-hidden />
+      </button>
+      {progress ? (
+        <div
+          className="segments"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={progress.total}
+          aria-valuenow={progress.done}
+          aria-label={t("questionOf", { n: progress.done, total: progress.total })}
+        >
+          {Array.from({ length: progress.total }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: segments are positions, not items.
+            <span key={i} className={i < progress.done ? "is-done" : ""} />
+          ))}
+        </div>
+      ) : null}
+    </header>
+  );
+}
+
+type Phase =
+  | { kind: "answering" }
+  | { kind: "checking" }
+  | { kind: "checked"; result: CheckResult; answer: StudentAnswer }
+  | { kind: "failed" };
+
+function QuestionCard({
+  question,
+  onAnswered,
+  onNext,
+  last,
+}: {
+  question: Question;
+  onAnswered: (r: Omit<PracticeResponse, "nodeId">) => void;
+  onNext: () => void;
+  last: boolean;
+}) {
+  const { t, locale } = useT();
+  const written = question.questionType.startsWith("written_");
+  const [phase, setPhase] = useState<Phase>({ kind: "answering" });
+  const [choice, setChoice] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [ticks, setTicks] = useState<boolean[]>([]);
+  const [selfSaved, setSelfSaved] = useState(false);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const [readIn, setReadIn] = useState<Locale>(locale);
+  useEffect(() => {
+    setReadIn(locale);
+  }, [locale]);
+  const hasBoth = (question.body.ne?.length ?? 0) > 0 && (question.body.en?.length ?? 0) > 0;
+  const { content, shown } = pick(question.body, readIn);
+
+  const studentAnswer = (): StudentAnswer | null => {
+    if (written) return { type: "written", reveal: true };
+    if (question.questionType === "mcq") return choice ? { type: "mcq", choice } : null;
+    if (!text.trim()) return null;
+    return question.questionType === "numeric"
+      ? { type: "numeric", value: text }
+      : { type: "short_exact", text };
+  };
+  const answer = studentAnswer();
+
+  const base = {
+    id: uuidv7(),
+    itemId: question.itemId,
+    versionId: question.versionId,
+    questionType: question.questionType,
+    preview: { ne: firstParagraph(question.body.ne), en: firstParagraph(question.body.en) },
+  };
+
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!answer || phase.kind === "checking" || phase.kind === "checked") return;
+    setPhase({ kind: "checking" });
+    try {
+      const result = await api.check(question.versionId, answer);
+      setPhase({ kind: "checked", result, answer });
+      if ("scheme" in result.answer) setTicks(result.answer.scheme.map(() => false));
+      if (!written) {
+        onAnswered({
+          ...base,
+          score: result.score,
+          maxScore: result.maxScore,
+          marking: "auto",
+          answeredAt: new Date().toISOString(),
+        });
+      }
+    } catch {
+      setPhase({ kind: "failed" });
+    }
+  };
+
+  useEffect(() => {
+    if (phase.kind === "checked" && (!written || selfSaved)) nextButton.current?.focus();
+  }, [phase.kind, written, selfSaved]);
+
+  const checked = phase.kind === "checked" ? phase : null;
+  const key = checked?.result.answer;
+  const scheme = key && "scheme" in key ? key.scheme : null;
+  const selfScore = scheme ? scheme.reduce((sum, s, i) => sum + (ticks[i] ? s.marks : 0), 0) : 0;
+
+  return (
+    <form className="question" onSubmit={submit}>
+      {hasBoth ? (
+        <fieldset className="lang-switch question__lang">
+          <legend className="visually-hidden">{t("readIn")}</legend>
+          {(["ne", "en"] as const).map((l) => (
+            <button key={l} type="button" lang={l} aria-pressed={readIn === l} onClick={() => setReadIn(l)}>
+              {l === "ne" ? "नेपाली" : "English"}
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
+      <div className="question__body">
+        <BlocksView blocks={content ?? []} locale={shown} />
+      </div>
+
+      {question.questionType === "mcq" ? (
+        <fieldset className="answers">
+          <legend className="visually-hidden">{t("yourAnswer")}</legend>
+          {(question.body.options ?? []).map((o, i) => {
+            const isChosen = choice === o.id;
+            const isCorrect = key?.type === "mcq" && key.correct === o.id;
+            const state = !checked
+              ? isChosen
+                ? "chosen"
+                : ""
+              : isCorrect
+                ? "correct"
+                : isChosen
+                  ? "wrong"
+                  : "dim";
+            const why = key?.type === "mcq" && isChosen && !isCorrect ? key.whyWrong?.[o.id] : undefined;
+            const option = pick(o, shown);
+            return (
+              <div key={o.id} className="answer-wrap">
+                <label className={`answer ${state ? `answer--${state}` : ""}`}>
+                  <input
+                    type="radio"
+                    className="visually-hidden"
+                    name={`q-${question.versionId}`}
+                    value={o.id}
+                    checked={isChosen}
+                    disabled={Boolean(checked) || phase.kind === "checking"}
+                    onChange={() => setChoice(o.id)}
+                  />
+                  <span className="answer__letter" aria-hidden>
+                    {state === "correct" ? (
+                      <Check size={16} strokeWidth={3} />
+                    ) : state === "wrong" ? (
+                      <X size={16} strokeWidth={3} />
+                    ) : (
+                      LETTERS[shown][i]
+                    )}
+                  </span>
+                  <span className="answer__text" lang={option.shown}>
+                    <InlinesView inlines={option.content ?? []} />
+                  </span>
+                </label>
+                {why ? (
+                  <div className="why">
+                    <span className="why__label">{t("whyWrong")}</span>
+                    <BlocksView blocks={pick(why, shown).content ?? []} locale={shown} />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </fieldset>
+      ) : null}
+
+      {question.questionType === "numeric" || question.questionType === "short_exact" ? (
+        <label className="field">
+          <span className="field__label">{t("yourAnswer")}</span>
+          <input
+            className={`answer-input${checked ? (checked.result.correct ? " is-correct" : " is-wrong") : ""}`}
+            inputMode="text"
+            // Typed answers take focus at once, so the keyboard is ready.
+            // biome-ignore lint/a11y/noAutofocus: focus mode shows one question; the input is its only control.
+            autoFocus
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder={question.questionType === "numeric" ? t("typeNumber") : t("typeAnswer")}
+            value={text}
+            readOnly={Boolean(checked)}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+      ) : null}
+
+      {written && !checked ? (
+        <div className="paper-note">
+          <PencilLine size={22} aria-hidden />
+          <p>{t("writeOnPaper")}</p>
+        </div>
+      ) : null}
+
+      {phase.kind === "failed" ? (
+        <p className="error" role="alert">
+          {t("checkFailed")}
+        </p>
+      ) : null}
+
+      {checked && key ? <Feedback result={checked.result} keyAnswer={key} locale={shown} /> : null}
+
+      {scheme && key && "modelAnswer" in key ? (
+        <section className="selfmark" aria-labelledby={`scheme-${question.versionId}`}>
+          <h3 className="selfmark__title">{t("modelAnswer")}</h3>
+          <BlocksView blocks={pick(key.modelAnswer, shown).content ?? []} locale={shown} />
+          <h3 className="selfmark__title" id={`scheme-${question.versionId}`}>
+            {t("markingScheme")}
+          </h3>
+          <p className="subtle">{t("tickSteps")}</p>
+          <ul className="steps">
+            {scheme.map((s, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: scheme steps are identified by their order.
+              <li key={i}>
+                <label className={`step${ticks[i] ? " is-ticked" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={ticks[i] ?? false}
+                    disabled={selfSaved}
+                    onChange={(e) => setTicks(ticks.map((v, j) => (j === i ? e.target.checked : v)))}
+                  />
+                  <span className="step__text">
+                    <BlocksView blocks={pick(s.step, shown).content ?? []} locale={shown} />
+                  </span>
+                  <span className="marks-pill">{t(s.marks === 1 ? "mark1" : "marks", { n: s.marks })}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {key.explanation ? (
+            <BlocksView blocks={pick(key.explanation, shown).content ?? []} locale={shown} />
+          ) : null}
+          {selfSaved ? (
+            <div className="row" style={{ alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
+              <p className="self-badge">
+                <CheckCircle2 size={16} aria-hidden /> {t("selfMarked")} ·{" "}
+                {t("scoreOf", { score: selfScore, max: checked?.result.maxScore ?? 0 })}
+              </p>
+              <Button variant="ghost" onClick={() => setSelfSaved(false)}>
+                {t("editMarks")}
+              </Button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      <div className="question__foot">
+        <ReportButton versionId={question.versionId} />
+      </div>
+
+      <div className="action-bar">
+        {!checked ? (
+          <Button
+            type="submit"
+            variant="primary"
+            block
+            disabled={!answer || phase.kind === "checking"}
+            icon={written ? Eye : undefined}
+          >
+            {written ? t("showModelAnswer") : t("check")}
+          </Button>
+        ) : written && !selfSaved ? (
+          <Button
+            variant="primary"
+            block
+            onClick={() => {
+              setSelfSaved(true);
+              onAnswered({
+                ...base,
+                score: selfScore,
+                maxScore: checked.result.maxScore,
+                marking: "self",
+                answeredAt: new Date().toISOString(),
+              });
+            }}
+          >
+            {t("saveMarks", { score: selfScore, max: checked.result.maxScore })}
+          </Button>
+        ) : (
+          <Button ref={nextButton} variant="primary" block onClick={onNext}>
+            {last ? t("seeResults") : t("next")}
+            <ArrowRight size={18} aria-hidden />
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function Feedback({
+  result,
+  keyAnswer,
+  locale,
+}: {
+  result: CheckResult;
+  keyAnswer: QuestionAnswer;
+  locale: Locale;
+}) {
+  const { t } = useT();
+  if (result.correct === null) return null;
+  const explanation = keyAnswer.explanation ? pick(keyAnswer.explanation, locale).content : undefined;
+  return (
+    <section
+      className={`feedback feedback--${result.correct ? "correct" : "wrong"}`}
+      role="status"
+      aria-live="polite"
+    >
+      <p className="feedback__title">
+        {result.correct ? <CheckCircle2 size={22} aria-hidden /> : <XCircle size={22} aria-hidden />}
+        {result.correct ? t("correctTitle") : t("incorrectTitle")}
+      </p>
+      {!result.correct && keyAnswer.type === "numeric" ? (
+        <p className="feedback__answer">
+          {t("correctAnswerIs", {
+            answer: `${keyAnswer.value}${keyAnswer.unit ? ` ${keyAnswer.unit}` : ""}`,
+          })}
+        </p>
+      ) : null}
+      {!result.correct && keyAnswer.type === "short_exact" ? (
+        <p className="feedback__answer">{t("acceptedAnswers", { answer: keyAnswer.accepted.join(" / ") })}</p>
+      ) : null}
+      {explanation?.length ? (
+        <div className="feedback__explain">
+          <span className="feedback__label">{t("explanation")}</span>
+          <BlocksView blocks={explanation} locale={locale} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function Results({
+  title,
+  questions,
+  responses,
+  backTo,
+  backLabel,
+  onAgain,
+}: {
+  title: string;
+  questions: Question[];
+  responses: PracticeResponse[];
+  backTo: string;
+  backLabel: string;
+  onAgain: () => void;
+}) {
+  const { t, locale } = useT();
+  const { auto, self } = sessionScore(responses);
+  const correct = responses.filter((r) => r.marking === "auto" && r.score === r.maxScore).length;
+  const totalScore = auto.score + self.score;
+  const totalMax = auto.max + self.max;
+  const pct = totalMax > 0 ? totalScore / totalMax : 0;
+  const message = pct >= 0.8 ? t("resultsGreat") : pct >= 0.5 ? t("resultsGood") : t("resultsLow");
+  const hasMistakes = responses.some((r) => r.score < r.maxScore);
+  const byItem = useMemo(() => new Map(responses.map((r) => [r.itemId, r])), [responses]);
+
+  return (
+    <div className="focus">
+      <div className="focus__body results">
+        <p className="results__eyebrow">{title}</p>
+        <h1 className="results__title">{t("resultsTitle")}</h1>
+        <div className="results__score">
+          <ScoreRing
+            value={pct}
+            label={totalMax > 0 ? t("scoreOf", { score: totalScore, max: totalMax }) : ""}
+          />
+          <div className="results__numbers">
+            {auto.count > 0 ? (
+              <>
+                <p className="results__big">{t("correctCount", { n: correct, total: auto.count })}</p>
+                <p className="subtle">
+                  {t("autoMarked")} · {t("scoreOf", { score: auto.score, max: auto.max })}
+                </p>
+              </>
+            ) : null}
+            {self.count > 0 ? (
+              <p className="self-badge">
+                <PencilLine size={16} aria-hidden /> {t("selfMarked")} ·{" "}
+                {t("scoreOf", { score: self.score, max: self.max })}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <p className="results__message">{message}</p>
+
+        <h2 className="section__title">{t("reviewAnswers")}</h2>
+        <ol className="review-list">
+          {questions.map((q, i) => {
+            const r = byItem.get(q.itemId);
+            const ok = r ? r.score === r.maxScore : false;
+            // Partial credit (common in written answers) is shown apart from a complete miss.
+            const partial = r ? r.score > 0 && r.score < r.maxScore : false;
+            const markClass = !r ? "" : ok ? "is-ok" : partial ? "is-partial" : "is-wrong";
+            const preview = pick({ ne: firstParagraph(q.body.ne), en: firstParagraph(q.body.en) }, locale);
+            return (
+              <li key={q.versionId} className="review-list__item">
+                <span className={`review-list__mark ${markClass}`} aria-hidden>
+                  {!r ? (
+                    i + 1
+                  ) : ok ? (
+                    <Check size={14} strokeWidth={3} />
+                  ) : partial ? (
+                    <Minus size={14} strokeWidth={3} />
+                  ) : (
+                    <X size={14} strokeWidth={3} />
+                  )}
+                </span>
+                <span className="review-list__text" lang={preview.shown}>
+                  <InlinesView inlines={preview.content ?? []} />
+                </span>
+                {r ? (
+                  <span className="review-list__score">
+                    {t("scoreOf", { score: r.score, max: r.maxScore })}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="results__actions">
+          {hasMistakes ? (
+            <Link to="/practice/mistakes" className="button button--primary button--block">
+              <RotateCcw size={18} aria-hidden /> {t("practiceMistakes")}
+            </Link>
+          ) : null}
+          <Button block onClick={onAgain}>
+            {t("practiceAgain")}
+          </Button>
+          <Link to={backTo} className="button button--ghost button--block">
+            {backLabel}
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

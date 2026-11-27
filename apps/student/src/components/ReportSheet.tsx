@@ -52,10 +52,14 @@ function ReportSheet({ versionId, onClose }: { versionId: string; onClose: () =>
   };
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is handled natively by <dialog> onCancel.
     <dialog
       ref={dialog}
       className="sheet"
-      aria-labelledby="report-title"
+      aria-labelledby={state === "sent" ? "report-sent-title" : "report-title"}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -63,7 +67,7 @@ function ReportSheet({ versionId, onClose }: { versionId: string; onClose: () =>
     >
       {state === "sent" ? (
         <div className="sheet__body">
-          <p className="sheet__thanks" role="status">
+          <p id="report-sent-title" className="sheet__thanks" role="status">
             {t("reportThanks")}
           </p>
           <Button variant="primary" block onClick={onClose}>

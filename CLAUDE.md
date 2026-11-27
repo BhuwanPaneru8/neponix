@@ -10,7 +10,7 @@ The founder is technical and has **delegated product and technical decisions to 
 
 ## Current phase
 
-**Development. M0–M2 are done (M2 minus video, which waits for the video host); next is M3 (practice engine).** See `docs/engineering/roadmap.md`.
+**Development. M0–M3 are done (M2 minus video, which waits for the video host); next is M4 (progress, revision and mocks).** See `docs/engineering/roadmap.md`.
 
 ## Sources of truth (read before significant work)
 

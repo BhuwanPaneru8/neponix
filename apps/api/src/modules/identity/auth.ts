@@ -38,6 +38,7 @@ export function createAuth(options: AuthOptions) {
     advanced: {
       database: { generateId: "uuid" },
       useSecureCookies: environment === "production",
+      ipAddress: { ipAddressHeaders: ["x-client-ip"] },
     },
     emailAndPassword: {
       enabled: true,
@@ -56,6 +57,12 @@ export function createAuth(options: AuthOptions) {
       },
     },
     hooks: {
+      // Enforce revoking other sessions on password change server-side (SR-1).
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/change-password" && ctx.body && typeof ctx.body === "object") {
+          (ctx.body as Record<string, unknown>).revokeOtherSessions = true;
+        }
+      }),
       // Password changes are security events, so they are audited (O-04). Never log the passwords.
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/change-password") return;
@@ -104,12 +111,20 @@ export function createAuth(options: AuthOptions) {
       schema: { hide: true },
       async handler(request, reply) {
         const url = new URL(request.url, options.baseURL);
+        const headers = fromNodeHeaders(request.headers);
+        headers.delete("x-forwarded-for");
+        headers.delete("x-real-ip");
+        headers.delete("content-length");
+        headers.set("x-client-ip", request.ip);
+        const canHaveBody = request.method !== "GET" && request.method !== "HEAD";
         const body =
-          request.body === undefined || request.body === null ? undefined : JSON.stringify(request.body);
+          !canHaveBody || request.body === undefined || request.body === null
+            ? undefined
+            : JSON.stringify(request.body);
         const response = await auth.handler(
           new Request(url, {
             method: request.method,
-            headers: fromNodeHeaders(request.headers),
+            headers,
             ...(body === undefined ? {} : { body }),
           }),
         );

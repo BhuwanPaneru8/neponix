@@ -55,13 +55,15 @@ export type OutlineNode = {
   counts: NodeCounts;
   children: OutlineNode[];
 };
-export const OutlineNode: z.ZodType<OutlineNode> = z.object({
-  ...nodeFields,
-  counts: NodeCounts,
-  get children() {
-    return z.array(OutlineNode);
-  },
-});
+export const OutlineNode: z.ZodType<OutlineNode> = z
+  .object({
+    ...nodeFields,
+    counts: NodeCounts,
+    get children() {
+      return z.array(OutlineNode);
+    },
+  })
+  .meta({ id: "OutlineNode" });
 
 export const Outline = z.object({ program: CatalogProgram, subjects: z.array(OutlineNode) });
 export type Outline = z.infer<typeof Outline>;

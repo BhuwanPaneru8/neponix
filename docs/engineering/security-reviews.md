@@ -77,3 +77,5 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] Report notes are free text from (often minor) students and may contain personal data despite the warning. Agree retention, and show notes only to staff who triage reports (C-10, M6).
 - [ ] Consider a CAPTCHA-free abuse control (for example a per-device token) if reports are spammed.
 - [ ] Public responses are cacheable by shared caches; confirm no personalised data is ever added to these endpoints.
+- [ ] `POST /v1/practice/check` reveals an answer key after any answer, rate-limited to 120 per minute per client. Practice is low-stakes, so this is acceptable for practice; **mock exams (M4) must not reveal keys until the paper is submitted.**
+- [ ] Practice sets never include answer keys (tested in `test/practice.test.ts`).

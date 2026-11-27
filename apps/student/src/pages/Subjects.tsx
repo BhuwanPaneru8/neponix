@@ -1,5 +1,5 @@
 import type { OutlineNode } from "@elearning/contracts";
-import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Circle, PencilLine } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { AppBar } from "../components/Shell.js";
 import { ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
@@ -14,15 +14,15 @@ import { SubjectCard } from "./Home.js";
 export function Subjects() {
   const { t } = useT();
   const prefs = usePrefs();
-  const { outline, catalog } = useOutline();
+  const { outline, catalog, isLoading, retry } = useOutline();
   const done = new Set(prefs.doneTopics);
   return (
     <div className="page">
       <h1 className="page-title">{t("subjectsTitle")}</h1>
       <p className="muted page-sub">{t("subjectsIntro")}</p>
       {catalog.error || outline.error ? (
-        <ErrorState onRetry={() => void outline.refetch()} />
-      ) : outline.isPending ? (
+        <ErrorState onRetry={() => void retry()} />
+      ) : isLoading ? (
         <Skeleton lines={4} />
       ) : (
         <div className="stack">
@@ -39,9 +39,9 @@ export function Subjects() {
 export function SubjectPage() {
   const { id = "" } = useParams();
   const prefs = usePrefs();
-  const { outline } = useOutline();
-  if (outline.error) return <ErrorState onRetry={() => void outline.refetch()} />;
-  if (outline.isPending)
+  const { outline, catalog, isLoading, retry } = useOutline();
+  if (catalog.error || outline.error) return <ErrorState onRetry={() => void retry()} />;
+  if (isLoading)
     return (
       <div className="page">
         <Skeleton lines={6} />
@@ -80,8 +80,10 @@ function Chapter({ chapter, index, done }: { chapter: OutlineNode; index: number
         <span className="chapter__titles">
           <span className="chapter__title">{titleOf(chapter, locale)}</span>
           <span className="chapter__sub">
-            {ready ? t("topics", { n: topics.length }) : t("comingSoon")}
-            {chapter.counts.practice > 0 ? ` · ${t("practiceCount", { n: chapter.counts.practice })}` : ""}
+            {ready ? t(topics.length === 1 ? "topic1" : "topics", { n: topics.length }) : t("comingSoon")}
+            {chapter.counts.practice > 0
+              ? ` · ${t(chapter.counts.practice === 1 ? "practiceCount1" : "practiceCount", { n: chapter.counts.practice })}`
+              : ""}
           </span>
         </span>
       </div>
@@ -114,6 +116,13 @@ function Chapter({ chapter, index, done }: { chapter: OutlineNode; index: number
           })}
         </ul>
       ) : null}
+      {chapter.counts.practice > 0 ? (
+        <Link to={`/practice/${chapter.id}`} className="chapter__practice">
+          <PencilLine size={18} aria-hidden />
+          <span>{t("practiceChapter")}</span>
+          <span className="chapter__practice-count">{n(Math.min(chapter.counts.practice, 20))}</span>
+        </Link>
+      ) : null}
     </li>
   );
 }
@@ -128,7 +137,9 @@ function SubjectHeader({ subject, done, total }: { subject: OutlineNode; done: n
         <Icon size={30} strokeWidth={1.75} />
       </span>
       <h1 className="subject-head__title">{titleOf(subject, locale)}</h1>
-      <p className="subject-head__sub">{otherTitleOf(subject, locale)}</p>
+      <p className="subject-head__sub" lang={locale === "ne" ? "en" : "ne"}>
+        {otherTitleOf(subject, locale)}
+      </p>
       {total > 0 ? (
         <div className="subject-head__progress">
           <Progress value={done} max={total} label={label} />

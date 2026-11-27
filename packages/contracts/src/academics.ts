@@ -64,7 +64,7 @@ export const NodeTree: z.ZodType<NodeTree> = Node.extend({
   get children() {
     return z.array(NodeTree);
   },
-});
+}).meta({ id: "NodeTree" });
 
 const isoDate = z.iso.date();
 

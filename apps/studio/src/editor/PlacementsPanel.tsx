@@ -1,4 +1,4 @@
-import { type NodeTree, PlacementRole } from "@elearning/contracts";
+import type { ItemKind, NodeTree, PlacementRole } from "@elearning/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { api } from "../api/studio.js";
@@ -9,13 +9,34 @@ function flatten(nodes: NodeTree[], depth = 0): { node: NodeTree; depth: number 
   return nodes.flatMap((node) => [{ node, depth }, ...flatten(node.children, depth + 1)]);
 }
 
+function rolesFor(kind: ItemKind): PlacementRole[] {
+  if (kind === "lesson") return ["lesson"];
+  if (kind === "note") return ["note"];
+  return ["practice", "example"];
+}
+
 /** Where this item appears in the syllabus; one item can be placed in many places (C-05). */
-export function PlacementsPanel({ itemId, canEdit }: { itemId: string; canEdit: boolean }) {
+export function PlacementsPanel({
+  itemId,
+  itemKind,
+  canEdit,
+}: {
+  itemId: string;
+  itemKind: ItemKind;
+  canEdit: boolean;
+}) {
   const queryClient = useQueryClient();
   const [curriculumId, setCurriculumId] = useSelectedCurriculum();
-  const onPick = useCallback((c: { id: string } | null) => setCurriculumId(c?.id ?? null), [setCurriculumId]);
   const [nodeId, setNodeId] = useState("");
-  const [role, setRole] = useState<PlacementRole>("practice");
+  const allowedRoles = rolesFor(itemKind);
+  const [role, setRole] = useState<PlacementRole>(allowedRoles[0] ?? "practice");
+  const onPick = useCallback(
+    (c: { id: string } | null) => {
+      setCurriculumId(c?.id ?? null);
+      setNodeId("");
+    },
+    [setCurriculumId],
+  );
 
   const placements = useQuery({
     queryKey: ["placements", itemId],
@@ -72,7 +93,7 @@ export function PlacementsPanel({ itemId, canEdit }: { itemId: string; canEdit: 
               ))}
             </select>
             <select aria-label="Role" value={role} onChange={(e) => setRole(e.target.value as PlacementRole)}>
-              {PlacementRole.options.map((r) => (
+              {allowedRoles.map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>

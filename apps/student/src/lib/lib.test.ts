@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { relativeDay } from "./dates.js";
 import { PROVINCES } from "./districts.js";
 import { formatNumber, translate } from "./i18n.js";
 import { topicsInOrder } from "./outline.js";
@@ -37,5 +38,14 @@ describe("outline", () => {
       children: [{ ...leaf("c1", "chapter"), children: [leaf("t1"), leaf("t2")] }, leaf("c2", "chapter")],
     };
     expect(topicsInOrder([subject as never]).map((x) => x.topic.id)).toEqual(["t1", "t2", "c2"]);
+  });
+});
+
+describe("relativeDay", () => {
+  const now = new Date(2026, 10, 27, 10, 0);
+  it("says today, yesterday and days ago in the learner's language", () => {
+    expect(relativeDay(new Date(2026, 10, 27, 8).toISOString(), "ne", now)).toBe("आज");
+    expect(relativeDay(new Date(2026, 10, 26, 23).toISOString(), "en", now)).toBe("Yesterday");
+    expect(relativeDay(new Date(2026, 10, 24).toISOString(), "ne", now)).toBe("३ दिन अघि");
   });
 });

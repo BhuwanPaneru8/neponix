@@ -1,13 +1,15 @@
-import { ChevronRight, HelpCircle, Languages, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronRight, HelpCircle, Languages, ShieldCheck, SunMoon, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { Button } from "../components/ui.js";
 import { useOutline } from "../lib/data.js";
 import { PROVINCES } from "../lib/districts.js";
 import { titleOf, useT } from "../lib/i18n.js";
-import { resetPrefs, updatePrefs, usePrefs } from "../lib/prefs.js";
+import { clearPractice } from "../lib/practice.js";
+import { resetPrefs, type ThemeChoice, updatePrefs, usePrefs } from "../lib/prefs.js";
 
-/** Me / settings (screen 15): language, profile, subjects, help and privacy. */
+/** Me / settings (screen 15): language, appearance, profile, subjects, help and privacy. */
 export function Me() {
   const { t, locale } = useT();
   const prefs = usePrefs();
@@ -16,6 +18,8 @@ export function Me() {
   const [school, setSchool] = useState(prefs.school);
   const [district, setDistrict] = useState(prefs.district);
   const [savedAt, setSavedAt] = useState(0);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const theme = prefs.theme ?? "auto";
 
   return (
     <div className="page">
@@ -31,10 +35,36 @@ export function Me() {
             <button
               key={l}
               type="button"
+              lang={l}
               aria-pressed={locale === l}
               onClick={() => updatePrefs({ locale: l })}
             >
               {l === "ne" ? "नेपाली" : "English"}
+            </button>
+          ))}
+        </fieldset>
+      </section>
+
+      <section className="settings-card">
+        <h2 className="settings-card__title">
+          <SunMoon size={18} aria-hidden /> {t("appearance")}
+        </h2>
+        <fieldset className="lang-switch lang-switch--wide">
+          <legend className="visually-hidden">{t("appearance")}</legend>
+          {(
+            [
+              ["auto", "themeAuto"],
+              ["light", "themeLight"],
+              ["dark", "themeDark"],
+            ] as [ThemeChoice, "themeAuto" | "themeLight" | "themeDark"][]
+          ).map(([value, key]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={theme === value}
+              onClick={() => updatePrefs({ theme: value })}
+            >
+              {t(key)}
             </button>
           ))}
         </fieldset>
@@ -114,19 +144,25 @@ export function Me() {
           <ShieldCheck size={18} aria-hidden /> {t("privacy")}
         </h2>
         <p className="muted">{t("privacyText")}</p>
-        <Button
-          icon={Trash2}
-          className="button--danger"
-          onClick={() => {
-            if (window.confirm(t("resetConfirm"))) {
-              resetPrefs();
-              navigate("/welcome", { replace: true });
-            }
-          }}
-        >
+        <Button icon={Trash2} className="button--danger" onClick={() => setConfirmReset(true)}>
           {t("resetDevice")}
         </Button>
       </section>
+      {confirmReset ? (
+        <ConfirmSheet
+          title={t("resetDevice")}
+          text={t("resetConfirm")}
+          confirm={t("resetDevice")}
+          cancel={t("cancel")}
+          danger
+          onConfirm={() => {
+            resetPrefs();
+            clearPractice();
+            navigate("/welcome", { replace: true });
+          }}
+          onCancel={() => setConfirmReset(false)}
+        />
+      ) : null}
     </div>
   );
 }

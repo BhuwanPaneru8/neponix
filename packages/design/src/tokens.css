@@ -59,7 +59,7 @@
   --violet-50: #f5f3ff;
   --violet-600: #6d4ad8;
   --teal-50: #edfcfa;
-  --teal-600: #0f8a7e;
+  --teal-600: #0b7369;
 
   /* ── Typography ─────────────────────────────────────────────────────────── */
   --font-sans:
@@ -157,12 +157,14 @@
   --color-accent-text: var(--marigold-700);
 
   --color-success: var(--green-600);
+  --color-on-success: var(--gray-0);
   --color-success-soft: var(--green-50);
   --color-success-text: var(--green-700);
   --color-warning: var(--amber-600);
   --color-warning-soft: var(--amber-50);
   --color-warning-text: var(--amber-700);
   --color-danger: var(--red-600);
+  --color-on-danger: var(--gray-0);
   --color-danger-hover: var(--red-700);
   --color-danger-soft: var(--red-50);
   --color-danger-text: var(--red-700);
@@ -213,12 +215,14 @@
   --color-accent-text: var(--marigold-300);
 
   --color-success: #3ccf7f;
+  --color-on-success: var(--gray-950);
   --color-success-soft: rgb(31 164 90 / 0.16);
   --color-success-text: #5fdc96;
   --color-warning: #f3b13d;
   --color-warning-soft: rgb(243 177 61 / 0.14);
   --color-warning-text: #f6c46b;
   --color-danger: #f26b7e;
+  --color-on-danger: var(--gray-950);
   --color-danger-hover: #f58b9a;
   --color-danger-soft: rgb(229 56 79 / 0.16);
   --color-danger-text: #f58b9a;
@@ -268,12 +272,14 @@
     --color-accent-text: var(--marigold-300);
 
     --color-success: #3ccf7f;
+    --color-on-success: var(--gray-950);
     --color-success-soft: rgb(31 164 90 / 0.16);
     --color-success-text: #5fdc96;
     --color-warning: #f3b13d;
     --color-warning-soft: rgb(243 177 61 / 0.14);
     --color-warning-text: #f6c46b;
     --color-danger: #f26b7e;
+    --color-on-danger: var(--gray-950);
     --color-danger-hover: #f58b9a;
     --color-danger-soft: rgb(229 56 79 / 0.16);
     --color-danger-text: #f58b9a;

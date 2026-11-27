@@ -98,12 +98,18 @@ export const normaliseHeader = (header: string): string =>
  * Cells starting with these characters are run as formulas by spreadsheets ("CSV injection").
  * Exports prefix them with an apostrophe so they always open as text.
  */
-const FORMULA_START = /^[=+\-@\t\r]/;
+const FORMULA_START = /^[=+\-@\t\r\n|]/;
+
+function isFormulaCell(text: string): boolean {
+  let i = 0;
+  while (i < text.length && text.charCodeAt(i) <= 32) i += 1;
+  return FORMULA_START.test(text.slice(i));
+}
 
 function escapeCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return "";
   let text = String(value);
-  if (typeof value === "string" && FORMULA_START.test(text)) text = `'${text}`;
+  if (typeof value === "string" && isFormulaCell(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 

@@ -127,3 +127,28 @@
 .el-step__body {
   padding-top: 0.2rem;
 }
+.el-math--nowrap {
+  white-space: nowrap;
+}
+/* Devanagari has no capitals, and spacing breaks its conjuncts apart. */
+.el-callout__label:lang(ne) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.el-blocks:lang(ne) ol.el-list {
+  list-style-type: devanagari;
+}
+:lang(ne) .katex .mtext {
+  font-family: var(--font-sans);
+}
+/* Keep black-line geometry and Venn diagrams legible in dark mode. */
+:root[data-theme="dark"] .el-figure img {
+  background: var(--gray-0);
+  padding: var(--space-2);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .el-figure img {
+    background: var(--gray-0);
+    padding: var(--space-2);
+  }
+}

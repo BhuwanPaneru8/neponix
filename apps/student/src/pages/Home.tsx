@@ -1,11 +1,12 @@
 import type { OutlineNode } from "@elearning/contracts";
-import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, PlayCircle } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, PlayCircle, RotateCcw } from "lucide-react";
 import { Link } from "react-router";
 import { Logo } from "../components/Logo.js";
 import { EmptyState, ErrorState, Progress } from "../components/ui.js";
 import { useOutline } from "../lib/data.js";
 import { otherTitleOf, titleOf, useT } from "../lib/i18n.js";
 import { hasLearning, type TopicRef, topicsInOrder } from "../lib/outline.js";
+import { mistakesOf, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { subjectStyle } from "../lib/subjects.js";
 
@@ -19,6 +20,8 @@ export function Home() {
   const { t, locale } = useT();
   const prefs = usePrefs();
   const { outline, catalog } = useOutline();
+  const { sessions } = usePractice();
+  const mistakeCount = mistakesOf(sessions).length;
 
   if (catalog.error || outline.error)
     return (
@@ -89,6 +92,18 @@ export function Home() {
               <CheckCircle2 size={20} aria-hidden />
               <p>{t("allTopicsDone")}</p>
             </div>
+          ) : null}
+          {mistakeCount > 0 ? (
+            <Link to="/practice/mistakes" className="home-mistakes">
+              <span className="home-mistakes__icon" aria-hidden>
+                <RotateCcw size={18} />
+              </span>
+              <span className="home-mistakes__text">
+                <strong>{t("mistakesTitle")}</strong>
+                <span>{t(mistakeCount === 1 ? "mistakesCount1" : "mistakesCount", { n: mistakeCount })}</span>
+              </span>
+              <ChevronRight size={18} aria-hidden className="home-mistakes__chevron" />
+            </Link>
           ) : null}
 
           {upNext.length > 0 ? (
@@ -161,7 +176,9 @@ export function SubjectCard({ subject, done }: { subject: OutlineNode; done: Set
       </span>
       <span className="subject-card__body">
         <span className="subject-card__title">{titleOf(subject, locale)}</span>
-        <span className="subject-card__sub">{otherTitleOf(subject, locale)}</span>
+        <span className="subject-card__sub" lang={locale === "ne" ? "en" : "ne"}>
+          {otherTitleOf(subject, locale)}
+        </span>
         {topics.length > 0 ? (
           <span className="subject-card__progress">
             <Progress value={finished} max={topics.length} label={label} />

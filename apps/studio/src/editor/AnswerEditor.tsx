@@ -5,7 +5,7 @@ import {
   parseInlineText,
   serializeInlines,
 } from "@elearning/contracts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Field } from "../components/ui.js";
 
 type Lang = "ne" | "en";
@@ -75,6 +75,16 @@ export function AnswerEditor({
   onBody: (b: ItemBody) => void;
 }) {
   const a = answer ?? emptyAnswer(questionType);
+  const nextStepId = useRef(1);
+  const stepIdsRef = useRef<number[]>([]);
+  if ("scheme" in a) {
+    while (stepIdsRef.current.length < a.scheme.length) {
+      stepIdsRef.current.push(nextStepId.current++);
+    }
+    if (stepIdsRef.current.length > a.scheme.length) {
+      stepIdsRef.current.length = a.scheme.length;
+    }
+  }
 
   return (
     <div className="stack">
@@ -88,7 +98,7 @@ export function AnswerEditor({
                   type="radio"
                   name="correct"
                   aria-label={`Option ${opt.id} is correct`}
-                  checked={a.correct === opt.id}
+                  checked={answer?.type === "mcq" && answer.correct === opt.id}
                   onChange={() => onAnswer({ ...a, correct: opt.id })}
                 />
                 <strong>{opt.id}.</strong>
@@ -149,8 +159,12 @@ export function AnswerEditor({
             <input
               type="number"
               step="any"
-              value={a.value}
-              onChange={(e) => onAnswer({ ...a, value: Number(e.target.value) })}
+              value={answer?.type === "numeric" ? a.value : ""}
+              onChange={(e) => {
+                if (e.target.value !== "" && Number.isFinite(Number(e.target.value))) {
+                  onAnswer({ ...a, value: Number(e.target.value) });
+                }
+              }}
             />
           </Field>
           <Field label="Allowed difference" hint="0 for exact">
@@ -206,8 +220,7 @@ export function AnswerEditor({
           <fieldset className="stack">
             <legend>Marking scheme (students tick each step they got)</legend>
             {a.scheme.map((step, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: scheme steps are identified by their order.
-              <div className="row" key={`${i}-${lang}`}>
+              <div className="row" key={`${stepIdsRef.current[i] ?? i}-${lang}`}>
                 <SchemeStepText
                   lang={lang}
                   initial={blocksToParagraphs(step.step[lang])}
@@ -235,7 +248,10 @@ export function AnswerEditor({
                   type="button"
                   disabled={a.scheme.length === 1}
                   aria-label={`Remove step ${i + 1}`}
-                  onClick={() => onAnswer({ ...a, scheme: a.scheme.filter((_, j) => j !== i) })}
+                  onClick={() => {
+                    stepIdsRef.current.splice(i, 1);
+                    onAnswer({ ...a, scheme: a.scheme.filter((_, j) => j !== i) });
+                  }}
                 >
                   ✕
                 </button>
@@ -244,7 +260,10 @@ export function AnswerEditor({
             <button
               className="btn btn--sm"
               type="button"
-              onClick={() => onAnswer({ ...a, scheme: [...a.scheme, { step: {}, marks: 1 }] })}
+              onClick={() => {
+                stepIdsRef.current.push(nextStepId.current++);
+                onAnswer({ ...a, scheme: [...a.scheme, { step: {}, marks: 1 }] });
+              }}
             >
               Add step
             </button>

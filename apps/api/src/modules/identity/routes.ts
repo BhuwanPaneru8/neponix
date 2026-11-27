@@ -16,7 +16,7 @@ export function identityRoutes(
   auth: AuthResolver,
 ): FastifyPluginAsyncZod {
   return async (app) => {
-    const staff = { preHandler: requireStaff(auth, ANY_STAFF) };
+    const staff = { onRequest: requireStaff(auth, ANY_STAFF) };
 
     app.get("/me", { ...staff, schema: { tags, response: { 200: StaffMe } } }, async (request) => {
       const user = request.user;

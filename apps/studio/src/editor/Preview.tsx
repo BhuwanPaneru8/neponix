@@ -1,4 +1,4 @@
-import type { ItemBody, ItemMeta, Locale, QuestionAnswer } from "@elearning/contracts";
+import type { Block, ItemBody, ItemMeta, Locale, QuestionAnswer } from "@elearning/contracts";
 import { BlocksView, InlinesView } from "@elearning/renderer";
 import { KeyRound } from "lucide-react";
 
@@ -7,7 +7,16 @@ const LETTERS = {
   en: ["A", "B", "C", "D", "E", "F", "G", "H"],
 };
 
-/** Shows the item as a student will see it, followed by the answer key for staff. */
+function imageAlts(blocks: readonly Block[]): string[] {
+  const alts: string[] = [];
+  for (const b of blocks) {
+    if (b.type === "image") alts.push(b.alt);
+    if (b.type === "callout" || b.type === "workedStep") alts.push(...imageAlts(b.blocks));
+  }
+  return alts;
+}
+
+/** Shows the item as a student will see it, followed by the answer key and metadata for staff. */
 export function Preview({
   body,
   answer,
@@ -20,6 +29,7 @@ export function Preview({
   locale: Locale;
 }) {
   const blocks = body[locale] ?? [];
+  const alts = imageAlts(blocks);
   return (
     <div className="preview">
       {blocks.length === 0 ? (
@@ -28,19 +38,31 @@ export function Preview({
       <BlocksView blocks={blocks} locale={locale} />
       {body.options && body.options.length > 0 ? (
         <ol className="preview__options">
-          {body.options.map((o, i) => (
-            <li
-              key={o.id}
-              className={answer?.type === "mcq" && answer.correct === o.id ? "is-correct" : undefined}
-            >
-              <span className="preview__letter" aria-hidden>
-                {LETTERS[locale][i]}
-              </span>
-              <span lang={locale}>
-                <InlinesView inlines={o[locale] ?? []} />
-              </span>
-            </li>
-          ))}
+          {body.options.map((o, i) => {
+            const isCorrect = answer?.type === "mcq" && answer.correct === o.id;
+            const whyWrong =
+              answer?.type === "mcq" && !isCorrect ? answer.whyWrong?.[o.id]?.[locale] : undefined;
+            return (
+              <li key={o.id} className={isCorrect ? "is-correct" : undefined}>
+                <span className="preview__letter" aria-hidden>
+                  {LETTERS[locale][i]}
+                </span>
+                <div className="grow">
+                  <span lang={locale}>
+                    <InlinesView inlines={o[locale] ?? []} />
+                  </span>
+                  {whyWrong?.length ? (
+                    <div
+                      className="muted"
+                      style={{ marginTop: "var(--space-1)", fontSize: "var(--text-sm)" }}
+                    >
+                      Why wrong: <BlocksView blocks={whyWrong} locale={locale} />
+                    </div>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ol>
       ) : null}
       {answer ? (
@@ -56,7 +78,12 @@ export function Preview({
               {answer.tolerance ? ` (± ${answer.tolerance})` : ""}
             </p>
           ) : null}
-          {answer.type === "short_exact" ? <p>{answer.accepted.join(" · ")}</p> : null}
+          {answer.type === "short_exact" ? (
+            <p>
+              {answer.accepted.join(" · ")}
+              {answer.caseSensitive ? <span className="muted"> (case-sensitive)</span> : null}
+            </p>
+          ) : null}
           {"scheme" in answer ? (
             <>
               <BlocksView blocks={answer.modelAnswer[locale] ?? []} locale={locale} />
@@ -79,6 +106,14 @@ export function Preview({
               <BlocksView blocks={answer.explanation[locale] ?? []} locale={locale} />
             </>
           ) : null}
+        </div>
+      ) : null}
+      {meta.difficulty || meta.pastPaperRef || meta.tags?.length || alts.length ? (
+        <div className="muted" style={{ marginTop: "var(--space-3)", fontSize: "var(--text-xs)" }}>
+          {meta.difficulty ? <span>Difficulty {meta.difficulty}/5 · </span> : null}
+          {meta.pastPaperRef ? <span>Source: {meta.pastPaperRef} · </span> : null}
+          {meta.tags?.length ? <span>Tags: {meta.tags.join(", ")}</span> : null}
+          {alts.length ? <div>Image alt text: {alts.join(" | ")}</div> : null}
         </div>
       ) : null}
     </div>

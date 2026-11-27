@@ -1,12 +1,16 @@
-import type {
-  Catalog,
-  CreateContentReport,
-  Node,
-  NodeCounts,
-  NodePage,
-  Outline,
-  OutlineNode,
-  PathNode,
+import {
+  type Catalog,
+  type CheckAnswer,
+  type CreateContentReport,
+  type Node,
+  type NodeCounts,
+  type NodePage,
+  type Outline,
+  type OutlineNode,
+  type PathNode,
+  PRACTICE_SET_MAX,
+  type PracticeQuestion,
+  type PracticeSet,
 } from "@elearning/contracts";
 import { notFound } from "../../lib/errors.js";
 import type { AcademicsService } from "../academics/service.js";
@@ -73,11 +77,13 @@ export function createLearnService(academics: AcademicsService, content: Content
       if (!node) throw notFound("Topic");
       const counts = await rolledUpCounts(nodes);
       const path: PathNode[] = [];
+      const visited = new Set<string>([node.id]);
       for (
         let p = node.parentId ? byId.get(node.parentId) : undefined;
-        p;
+        p && !visited.has(p.id);
         p = p.parentId ? byId.get(p.parentId) : undefined
       ) {
+        visited.add(p.id);
         path.unshift(pathNode(p));
       }
       return {
@@ -92,6 +98,65 @@ export function createLearnService(academics: AcademicsService, content: Content
     },
 
     report: (input: CreateContentReport) => content.createReport(input, null),
+
+    /**
+     * A practice set for a node (P-01): its own questions and those of every topic beneath it, in
+     * syllabus order, capped so a session stays short enough to finish on a phone.
+     */
+    practiceSet: async (nodeId: string): Promise<PracticeSet> => {
+      const curriculumId = await academics.curriculumOfNode(nodeId);
+      if (!curriculumId) throw notFound("Topic");
+      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+      if (!nodes.some((n) => n.id === nodeId)) throw notFound("Topic");
+      const order: string[] = [];
+      const visit = (id: string) => {
+        order.push(id);
+        for (const child of nodes.filter((n) => n.parentId === id).sort(byPosition)) visit(child.id);
+      };
+      visit(nodeId);
+      const rank = new Map(order.map((id, i) => [id, i]));
+      const questions = await content.practiceOnNodes(order);
+      questions.sort((a, b) => (rank.get(a.nodeId) ?? 0) - (rank.get(b.nodeId) ?? 0));
+      const seen = new Set<string>();
+      const unique = questions.filter((q) => {
+        if (seen.has(q.itemId)) return false;
+        seen.add(q.itemId);
+        return true;
+      });
+      if (unique.length <= PRACTICE_SET_MAX) return { questions: unique };
+      // Distribute across descendant topics so chapter practice reaches beyond the first topic.
+      const buckets: PracticeQuestion[][] = [];
+      const byNode = new Map<string, PracticeQuestion[]>();
+      for (const q of unique) {
+        let list = byNode.get(q.nodeId);
+        if (!list) {
+          list = [];
+          byNode.set(q.nodeId, list);
+          buckets.push(list);
+        }
+        list.push(q);
+      }
+      const picked: PracticeQuestion[] = [];
+      for (let round = 0; picked.length < PRACTICE_SET_MAX; round++) {
+        let added = false;
+        for (const bucket of buckets) {
+          const item = bucket[round];
+          if (item) {
+            picked.push(item);
+            added = true;
+            if (picked.length >= PRACTICE_SET_MAX) break;
+          }
+        }
+        if (!added) break;
+      }
+      return { questions: picked };
+    },
+
+    practiceItems: async (itemIds: readonly string[]) => ({
+      questions: await content.practiceByItems(itemIds),
+    }),
+
+    check: (input: CheckAnswer) => content.checkAnswer(input),
   };
 }
 

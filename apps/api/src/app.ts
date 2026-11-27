@@ -6,6 +6,7 @@ import type { FastifyPluginAsync } from "fastify";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import {
   jsonSchemaTransform,
+  jsonSchemaTransformObject,
   serializerCompiler,
   validatorCompiler,
   type ZodTypeProvider,
@@ -13,7 +14,7 @@ import {
 import type { AppConfig } from "./config/env.js";
 import type { Database } from "./db/client.js";
 import type { AuthResolver } from "./lib/auth.js";
-import { AppError } from "./lib/errors.js";
+import { AppError, forbidden } from "./lib/errors.js";
 import { academicsRoutes } from "./modules/academics/routes.js";
 import { createAcademicsService } from "./modules/academics/service.js";
 import { contentRoutes } from "./modules/content/routes.js";
@@ -28,7 +29,9 @@ import { createMediaService } from "./modules/media/service.js";
 import type { MediaStorage } from "./modules/media/storage.js";
 
 export interface AppDeps {
-  config: Pick<AppConfig, "LOG_LEVEL" | "CORS_ORIGINS" | "APP_VERSION" | "NODE_ENV">;
+  config: Pick<AppConfig, "LOG_LEVEL" | "CORS_ORIGINS" | "APP_VERSION" | "NODE_ENV"> & {
+    TRUST_PROXY?: boolean | string;
+  };
   db: Database;
   auth: AuthResolver;
   /** Where processed media files are stored (local disk in development and tests). */
@@ -45,6 +48,7 @@ export async function buildApp({
   mediaStorage,
 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
+    trustProxy: config.TRUST_PROXY ?? false,
     logger: {
       level: config.LOG_LEVEL,
       // Never log credentials or personal data (engineering standards §9).
@@ -60,6 +64,7 @@ export async function buildApp({
   await app.register(swagger, {
     openapi: { info: { title: "E-Learning Platform API", version: config.APP_VERSION } },
     transform: jsonSchemaTransform,
+    transformObject: jsonSchemaTransformObject,
   });
 
   app.setErrorHandler((error: FastifyError | AppError, request, reply) => {
@@ -75,7 +80,13 @@ export async function buildApp({
     }
     const isValidation = error.validation !== undefined;
     const status = isValidation ? 400 : (error.statusCode ?? 500);
-    if (status >= 500) request.log.error(error);
+    // Log only structured error fields so Drizzle query parameters (report notes, staff PII) never reach logs.
+    if (status >= 500) {
+      request.log.error(
+        { err: { name: error.name, message: error.message, code: error.code, stack: error.stack } },
+        "Unhandled error",
+      );
+    }
     const problem: ProblemDetails = {
       type: "about:blank",
       title: isValidation ? "Invalid request" : status >= 500 ? "Internal error" : error.message,
@@ -112,10 +123,32 @@ export async function buildApp({
 
       await v1.register(mediaPublicRoutes(media));
       await v1.register(learnRoutes(createLearnService(academics, content)));
-      await v1.register(identityRoutes(db, identity, auth), { prefix: "/studio" });
-      await v1.register(academicsRoutes(academics, auth), { prefix: "/studio" });
-      await v1.register(contentRoutes(content, auth), { prefix: "/studio" });
-      await v1.register(mediaStudioRoutes(media, auth), { prefix: "/studio" });
+      await v1.register(
+        async (studio) => {
+          studio.addHook("onRequest", async (request) => {
+            if (
+              (request.method === "POST" ||
+                request.method === "PATCH" ||
+                request.method === "PUT" ||
+                request.method === "DELETE") &&
+              request.headers.origin &&
+              config.CORS_ORIGINS.length > 0 &&
+              !config.CORS_ORIGINS.includes(request.headers.origin)
+            ) {
+              throw forbidden();
+            }
+          });
+          studio.addHook("onSend", async (_request, reply, payload) => {
+            if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
+            return payload;
+          });
+          await studio.register(identityRoutes(db, identity, auth));
+          await studio.register(academicsRoutes(academics, auth));
+          await studio.register(contentRoutes(content, auth));
+          await studio.register(mediaStudioRoutes(media, auth));
+        },
+        { prefix: "/studio" },
+      );
     },
     { prefix: "/v1" },
   );

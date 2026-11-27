@@ -1,0 +1,151 @@
+import type { Inline, QuestionType } from "@elearning/contracts";
+import { useSyncExternalStore } from "react";
+
+/**
+ * Practice history on the device (P-05) until accounts and sync arrive (M6). Records carry client
+ * UUIDv7 ids and the exact item version, matching the server's response table, so they can be
+ * uploaded later without duplicates (D-027).
+ */
+export interface PracticeResponse {
+  id: string;
+  itemId: string;
+  versionId: string;
+  questionType: QuestionType;
+  score: number;
+  maxScore: number;
+  /** Objective items are marked by the server; written items by the student (labelled as such). */
+  marking: "auto" | "self";
+  answeredAt: string;
+  /** The question's first paragraph, for the mistakes list (maths stays as maths). */
+  preview: { ne?: Inline[] | undefined; en?: Inline[] | undefined };
+  nodeId: string | null;
+}
+
+export interface PracticeSession {
+  id: string;
+  kind: "topic" | "retry";
+  nodeId: string | null;
+  title: { ne: string; en: string };
+  startedAt: string;
+  finishedAt: string | null;
+  responses: PracticeResponse[];
+}
+
+interface Store {
+  version: 1;
+  sessions: PracticeSession[];
+}
+
+const KEY = "learn.practice.v1";
+const MAX_SESSIONS = 100;
+const EMPTY: Store = { version: 1, sessions: [] };
+
+function load(): Store {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(KEY) ?? "null") as Store | null;
+    return parsed?.version === 1 ? parsed : EMPTY;
+  } catch {
+    return EMPTY;
+  }
+}
+
+let store: Store = typeof localStorage === "undefined" ? EMPTY : load();
+const listeners = new Set<() => void>();
+
+function save(next: Store) {
+  store = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // Storage full: keep working in memory for this visit.
+  }
+  for (const l of listeners) l();
+}
+
+export function startSession(session: Omit<PracticeSession, "responses" | "finishedAt">): void {
+  save({
+    ...store,
+    sessions: [{ ...session, responses: [], finishedAt: null }, ...store.sessions].slice(0, MAX_SESSIONS),
+  });
+}
+
+/** Adds or replaces a response (by item) in a session. */
+export function recordResponse(sessionId: string, response: PracticeResponse): void {
+  save({
+    ...store,
+    sessions: store.sessions.map((s) =>
+      s.id === sessionId
+        ? { ...s, responses: [...s.responses.filter((r) => r.itemId !== response.itemId), response] }
+        : s,
+    ),
+  });
+}
+
+export function finishSession(sessionId: string): void {
+  save({
+    ...store,
+    sessions: store.sessions.map((s) =>
+      s.id === sessionId ? { ...s, finishedAt: new Date().toISOString() } : s,
+    ),
+  });
+}
+
+export function clearPractice(): void {
+  store = EMPTY;
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage unavailable: in-memory store is still cleared.
+  }
+  for (const l of listeners) l();
+}
+
+export function reloadPractice(): void {
+  store = load();
+  for (const l of listeners) l();
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+
+export function usePractice(): Store {
+  return useSyncExternalStore(
+    subscribe,
+    () => store,
+    () => store,
+  );
+}
+
+/**
+ * Mistakes (P-05): items whose most recent answer scored below full marks. Answering an item
+ * correctly later removes it, so the list shrinks as the learner improves.
+ */
+export function mistakesOf(sessions: PracticeSession[]): PracticeResponse[] {
+  const latest = new Map<string, PracticeResponse>();
+  for (const s of sessions) {
+    for (const r of s.responses) {
+      const seen = latest.get(r.itemId);
+      if (!seen || r.answeredAt > seen.answeredAt) latest.set(r.itemId, r);
+    }
+  }
+  return [...latest.values()]
+    .filter((r) => r.score < r.maxScore)
+    .sort((a, b) => b.answeredAt.localeCompare(a.answeredAt));
+}
+
+/** Scores kept apart by who marked them (product rule: self-marked is always labelled). */
+export function sessionScore(responses: PracticeResponse[]) {
+  const sum = (marking: "auto" | "self") => {
+    const rs = responses.filter((r) => r.marking === marking);
+    return {
+      score: rs.reduce((n, r) => n + r.score, 0),
+      max: rs.reduce((n, r) => n + r.maxScore, 0),
+      count: rs.length,
+    };
+  };
+  return { auto: sum("auto"), self: sum("self") };
+}

@@ -10,10 +10,19 @@ describe("inline text with $maths$", () => {
     ]);
   });
 
-  it("keeps escaped and unclosed dollars as text", () => {
+  it("keeps escaped and unclosed dollars as text, and closes math after \\\\", () => {
     expect(parseInlineText("costs \\$5")).toEqual([{ t: "text", v: "costs $5" }]);
     expect(parseInlineText("typing $x")).toEqual([{ t: "text", v: "typing $x" }]);
     expect(parseInlineText("$$")).toEqual([{ t: "text", v: "$$" }]);
+    expect(parseInlineText("$a \\\\$ end")).toEqual([
+      { t: "math", v: "a \\\\" },
+      { t: "text", v: " end" },
+    ]);
+  });
+
+  it("does not merge consecutive display math blocks inside one paragraph", () => {
+    expect(paragraphsToBlocks("$$a=1$$\n$$b=2$$")).toHaveLength(1);
+    expect(paragraphsToBlocks("$$a=1$$\n$$b=2$$")[0]).toMatchObject({ type: "paragraph" });
   });
 
   it("round-trips", () => {

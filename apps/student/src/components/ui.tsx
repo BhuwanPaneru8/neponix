@@ -1,12 +1,13 @@
 import { AlertCircle, type LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { Link } from "react-router";
 import { useT } from "../lib/i18n.js";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "ghost";
-  icon?: LucideIcon;
-  block?: boolean;
+  icon?: LucideIcon | undefined;
+  block?: boolean | undefined;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({
@@ -35,7 +36,7 @@ export function Skeleton({ lines = 3 }: { lines?: number }) {
     <div className="skeleton-group" aria-busy="true" aria-live="polite">
       {Array.from({ length: lines }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows have no identity.
-        <div key={i} className="skeleton" style={{ width: `${92 - i * 14}%` }} />
+        <div key={i} className="skeleton" style={{ width: `${Math.max(40, 92 - i * 12)}%` }} />
       ))}
     </div>
   );
@@ -101,6 +102,33 @@ export function Progress({ value, max, label }: { value: number; max: number; la
       aria-label={label}
     >
       <div className="progress__bar" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** A ring that fills to show a score from 0 to 1, with the score in words for screen readers. */
+export function ScoreRing({ value, label }: { value: number; label: string }) {
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, value));
+  const { n } = useT();
+  return (
+    <div className="score-ring" role="img" aria-label={label}>
+      <svg viewBox="0 0 120 120" width="132" height="132" aria-hidden>
+        <circle cx="60" cy="60" r={r} className="score-ring__track" />
+        <circle
+          cx="60"
+          cy="60"
+          r={r}
+          className="score-ring__value"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+          transform="rotate(-90 60 60)"
+        />
+      </svg>
+      <span className="score-ring__text" aria-hidden>
+        {n(Math.round(pct * 100))}%
+      </span>
     </div>
   );
 }

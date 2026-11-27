@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isSelfMarked, QuestionType } from "./content.js";
+import { hasContent } from "./blocks.js";
+import { isSelfMarked, QuestionType, submitProblems } from "./content.js";
 
 describe("QuestionType", () => {
   it("treats only written formats as self-marked", () => {
@@ -12,16 +13,23 @@ describe("QuestionType", () => {
   });
 });
 
-import { submitProblems } from "./content.js";
-
 const p = (inlines: string) => [
   { type: "paragraph" as const, inlines: [{ t: "text" as const, v: inlines }] },
 ];
 
-describe("submitProblems", () => {
+describe("submitProblems and hasContent", () => {
+  it("treats whitespace-only or empty-inline blocks as empty", () => {
+    expect(hasContent({ en: [{ type: "paragraph", inlines: [] }] })).toBe(false);
+    expect(hasContent({ en: [{ type: "paragraph", inlines: [{ t: "text", v: "   " }] }] })).toBe(false);
+    expect(hasContent({ en: [{ type: "callout", variant: "note", blocks: [] }] })).toBe(false);
+  });
+
   it("accepts a complete lesson and rejects an empty one", () => {
     expect(submitProblems("lesson", null, { ne: p("नमस्ते") }, null, {})).toEqual([]);
     expect(submitProblems("lesson", null, {}, null, {})).toContain("Add content in Nepali or English");
+    expect(submitProblems("lesson", null, { en: [{ type: "paragraph", inlines: [] }] }, null, {})).toContain(
+      "Add content in Nepali or English",
+    );
   });
 
   it("checks MCQ options against the answer key", () => {
@@ -50,6 +58,10 @@ describe("submitProblems", () => {
     expect(submitProblems("question", "written_saq", { en: p("Find x") }, answer, { marks: 2 })).toEqual([]);
     expect(submitProblems("question", "written_saq", { en: p("Find x") }, answer, { marks: 3 })[0]).toMatch(
       /adds up to 2/,
+    );
+    const emptyStep = { ...answer, scheme: [{ step: {}, marks: 2 }] };
+    expect(submitProblems("question", "written_saq", { en: p("Find x") }, emptyStep, { marks: 2 })).toContain(
+      "Describe every marking scheme step",
     );
   });
 });

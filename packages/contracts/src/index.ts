@@ -8,5 +8,6 @@ export * from "./identity.js";
 export * from "./import.js";
 export * from "./learn.js";
 export * from "./media.js";
+export * from "./practice.js";
 export * from "./reports.js";
 export * from "./text.js";

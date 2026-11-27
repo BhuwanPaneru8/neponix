@@ -56,7 +56,17 @@ If M1–M3 are ready by February 2027, the pilot may use the real platform inste
 | 4. Playwright end-to-end tests in CI with accessibility gates (D-052); installable PWA with offline copies of opened pages (D-050); brand mark and subject identity (D-051) | ✅ Done |
 | 5. Video playback (L-05) | Blocked on the video host (ADR-0002) |
 
-**M2 is complete except video playback**, which waits for the video host. Next: **M3, the practice engine** (practice sets, auto-marking, written self-marking, results, mistakes, retry).
+**M2 is complete except video playback**, which waits for the video host.
+
+## M3 progress
+
+| Slice | Status |
+|---|---|
+| 1. Practice API: topic and chapter sets (P-01), server-side marking with keys revealed only after an answer (P-02, P-04), retry by item | ✅ Done |
+| 2. Practice session in focus mode: multiple choice with “why it's wrong”, numeric and short answers (Nepali digits accepted), written answers self-marked against the scheme (P-03) | ✅ Done |
+| 3. Results (auto-marked and self-marked kept apart), mistakes list and “try again” sets (P-05), practice history; attempts stored on the device with UUIDv7 ids for later sync | ✅ Done, verified on a phone-sized screen and in end-to-end tests |
+
+**M3 is complete.** Responses reach the server with accounts and sync (M6). Next: **M4, progress, revision and mocks** (topic mastery, weak topics, spaced revision, mock builder and timed mocks).
 
 The Studio queue for mistake reports (C-10) stays in M6 as planned; reports are already stored against the exact version.
 

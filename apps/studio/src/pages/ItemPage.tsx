@@ -1,6 +1,8 @@
 import {
+  hasContent,
   type ItemBody,
   type ItemDetail,
+  type ItemKind,
   type ItemMeta,
   type ItemVersion,
   type Locale,
@@ -24,7 +26,7 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useBlocker, useParams } from "react-router";
 import { api } from "../api/studio.js";
 import { useMe } from "../auth/useMe.js";
 import { useConfirm, useToast } from "../components/feedback.js";
@@ -165,13 +167,31 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
     return () => window.removeEventListener("keydown", onKey);
   }, [editable, dirty, save]);
 
-  // Warn before leaving with unsaved edits.
+  // Warn before leaving with unsaved edits (both browser reload and in-app navigation).
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+  const blocker = useBlocker(dirty);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    let active = true;
+    void confirm({
+      title: "Discard unsaved changes?",
+      message: "You have unsaved edits on this version.",
+      confirmLabel: "Discard",
+      danger: true,
+    }).then((ok) => {
+      if (!active) return;
+      if (ok) blocker.proceed();
+      else blocker.reset();
+    });
+    return () => {
+      active = false;
+    };
+  }, [blocker, confirm]);
 
   const problems = useMemo(
     () => submitProblems(item.kind, item.questionType, draft.body, draft.answer, draft.meta),
@@ -332,13 +352,20 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
           ) : (
             <ReadOnlyNote state={version.state} isAuthor={version.authorId === me.id} />
           )}
-          {can.review(me, version) ? <ReviewPanel versionId={version.id} onDone={refresh} /> : null}
+          {can.review(me, version) ? (
+            <ReviewPanel
+              versionId={version.id}
+              kind={item.kind}
+              isBilingual={hasContent({ ne: version.body.ne }) && hasContent({ en: version.body.en })}
+              onDone={refresh}
+            />
+          ) : null}
           <ReviewHistory versionId={version.id} />
           <Card
             title="Where it appears"
             description="One item can be used in many places and is edited once."
           >
-            <PlacementsPanel itemId={item.id} canEdit={can.createContent(me)} />
+            <PlacementsPanel itemId={item.id} itemKind={item.kind} canEdit={can.createContent(me)} />
           </Card>
           <VersionList detail={detail} />
         </div>
@@ -429,18 +456,31 @@ function ReadOnlyNote({ state, isAuthor }: { state: VersionState; isAuthor: bool
   return <Alert title="Read-only">{text[state]}</Alert>;
 }
 
-const CHECKLIST: { key: string; label: string }[] = [
+const CHECKLIST: { key: string; label: string; questionOnly?: boolean; bilingualOnly?: boolean }[] = [
   { key: "accurate", label: "Content and answer are accurate" },
   { key: "aligned", label: "Matches the official syllabus" },
   { key: "clear", label: "Clear language, suitable for Grade 10" },
-  { key: "solutionVerified", label: "Solution and marking scheme verified" },
-  { key: "bilingual", label: "Nepali and English versions match" },
+  { key: "solutionVerified", label: "Solution and marking scheme verified", questionOnly: true },
+  { key: "bilingual", label: "Nepali and English versions match", bilingualOnly: true },
 ];
 
-function ReviewPanel({ versionId, onDone }: { versionId: string; onDone: () => Promise<void> }) {
+function ReviewPanel({
+  versionId,
+  kind,
+  isBilingual,
+  onDone,
+}: {
+  versionId: string;
+  kind: ItemKind;
+  isBilingual: boolean;
+  onDone: () => Promise<void>;
+}) {
   const toast = useToast();
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [comment, setComment] = useState("");
+  const visibleChecklist = CHECKLIST.filter(
+    (c) => (!c.questionOnly || kind === "question") && (!c.bilingualOnly || isBilingual),
+  );
   const review = useMutation({
     mutationFn: (decision: "approve" | "changes_requested") =>
       api.review(versionId, {
@@ -456,7 +496,7 @@ function ReviewPanel({ versionId, onDone }: { versionId: string; onDone: () => P
       await onDone();
     },
   });
-  const allChecked = CHECKLIST.every((c) => checks[c.key]);
+  const allChecked = visibleChecklist.every((c) => checks[c.key]);
   return (
     <Card
       title="Your review"
@@ -485,7 +525,7 @@ function ReviewPanel({ versionId, onDone }: { versionId: string; onDone: () => P
     >
       <div className="stack">
         <div className="stack stack--sm">
-          {CHECKLIST.map((c) => (
+          {visibleChecklist.map((c) => (
             <label key={c.key} className="check">
               <input
                 type="checkbox"

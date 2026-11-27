@@ -1,4 +1,4 @@
-import { BookOpen, Home, UserRound, WifiOff } from "lucide-react";
+import { BookOpen, Home, NotebookPen, UserRound, WifiOff } from "lucide-react";
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useOnline } from "../lib/data.js";
@@ -6,18 +6,15 @@ import { useT } from "../lib/i18n.js";
 
 /** App frame: content, an offline banner, and bottom navigation sized for thumbs. */
 export function Shell() {
-  const { t, locale } = useT();
+  const { t } = useT();
   const online = useOnline();
   const { pathname } = useLocation();
 
-  // New page, new reading position; keep the document language in sync for screen readers and fonts.
+  // New page, new reading position.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every navigation by design.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
 
   return (
     <div className="shell">
@@ -37,6 +34,10 @@ export function Shell() {
         <NavLink to="/subjects" className="tabbar__item">
           <BookOpen size={22} aria-hidden />
           <span>{t("navSubjects")}</span>
+        </NavLink>
+        <NavLink to="/practice" className="tabbar__item">
+          <NotebookPen size={22} aria-hidden />
+          <span>{t("navPractice")}</span>
         </NavLink>
         <NavLink to="/me" className="tabbar__item">
           <UserRound size={22} aria-hidden />

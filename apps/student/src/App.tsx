@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createBrowserRouter,
   createMemoryRouter,
+  Link,
   Navigate,
   Outlet,
   type RouteObject,
@@ -10,12 +11,42 @@ import {
 } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { Shell } from "./components/Shell.js";
-import { NotFound, Skeleton } from "./components/ui.js";
+import { ErrorState, NotFound, Skeleton } from "./components/ui.js";
+import { useT } from "./lib/i18n.js";
 import { usePrefs } from "./lib/prefs.js";
 import { Home } from "./pages/Home.js";
 import { Help, Me } from "./pages/Me.js";
 import { Onboarding } from "./pages/Onboarding.js";
 import { SubjectPage, Subjects } from "./pages/Subjects.js";
+
+/** Keeps `<html lang>` and explicit theme in sync across every route. */
+function RootLayout() {
+  const { locale } = useT();
+  const { theme = "auto" } = usePrefs();
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+  useEffect(() => {
+    if (theme === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = theme;
+  }, [theme]);
+  return <Outlet />;
+}
+
+/** Bilingual fallback when a lazy route chunk fails to load (e.g. offline or after a deploy). */
+function RouteError() {
+  const { t } = useT();
+  return (
+    <div className="page">
+      <ErrorState onRetry={() => window.location.reload()} />
+      <p className="center" style={{ marginTop: "var(--space-4)" }}>
+        <Link to="/" className="button button--ghost">
+          {t("goHome")}
+        </Link>
+      </p>
+    </div>
+  );
+}
 
 /** First-time visitors go through onboarding; there is never a forced sign-in (S-01). */
 function OnboardingGate() {
@@ -26,25 +57,42 @@ function OnboardingGate() {
 }
 
 export const routes: RouteObject[] = [
-  { path: "/welcome", element: <Onboarding /> },
   {
-    element: <OnboardingGate />,
+    element: <RootLayout />,
+    errorElement: <RouteError />,
     children: [
+      { path: "/welcome", element: <Onboarding /> },
       {
-        element: <Shell />,
+        element: <OnboardingGate />,
         children: [
-          { path: "/", element: <Home /> },
-          { path: "/subjects", element: <Subjects /> },
-          { path: "/subjects/:id", element: <SubjectPage /> },
           {
-            path: "/learn/:id",
-            // Lessons carry the maths renderer and its fonts, so they load only when opened.
-            lazy: async () => ({ Component: (await import("./pages/Topic.js")).Topic }),
-            hydrateFallbackElement: <Skeleton lines={8} />,
+            // Practice runs in focus mode, outside the tab bar.
+            path: "/practice/:nodeId",
+            lazy: async () => ({ Component: (await import("./pages/Practice.js")).PracticeSession }),
+            hydrateFallbackElement: <Skeleton lines={6} />,
           },
-          { path: "/me", element: <Me /> },
-          { path: "/help", element: <Help /> },
-          { path: "*", element: <NotFound /> },
+          {
+            element: <Shell />,
+            children: [
+              { path: "/", element: <Home /> },
+              { path: "/subjects", element: <Subjects /> },
+              { path: "/subjects/:id", element: <SubjectPage /> },
+              {
+                path: "/learn/:id",
+                // Lessons carry the maths renderer and its fonts, so they load only when opened.
+                lazy: async () => ({ Component: (await import("./pages/Topic.js")).Topic }),
+                hydrateFallbackElement: <Skeleton lines={8} />,
+              },
+              {
+                path: "/practice",
+                lazy: async () => ({ Component: (await import("./pages/PracticeHome.js")).PracticeHome }),
+                hydrateFallbackElement: <Skeleton lines={6} />,
+              },
+              { path: "/me", element: <Me /> },
+              { path: "/help", element: <Help /> },
+              { path: "*", element: <NotFound /> },
+            ],
+          },
         ],
       },
     ],

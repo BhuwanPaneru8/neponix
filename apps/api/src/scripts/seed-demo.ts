@@ -316,6 +316,95 @@ const practice = (title: string, ne: string, en: string, value: number): CreateI
   answer: { type: "numeric", value, tolerance: 0 },
 });
 
+const inl = (text: string) => parseInlineText(text);
+
+const vennMcq: CreateItem = {
+  kind: "question",
+  questionType: "mcq",
+  meta: { title: "Cardinality of a union", marks: 1, difficulty: 2, tags: ["sets"] },
+  body: {
+    ne: [p("यदि $n(A)=12$, $n(B)=9$ र $n(A\\cap B)=4$ भए $n(A\\cup B)$ कति हुन्छ?")],
+    en: [p("If $n(A)=12$, $n(B)=9$ and $n(A\\cap B)=4$, what is $n(A\\cup B)$?")],
+    options: [
+      { id: "a", ne: inl("२१"), en: inl("21") },
+      { id: "b", ne: inl("१७"), en: inl("17") },
+      { id: "c", ne: inl("२५"), en: inl("25") },
+      { id: "d", ne: inl("८"), en: inl("8") },
+    ],
+  },
+  answer: {
+    type: "mcq",
+    correct: "b",
+    whyWrong: {
+      a: {
+        ne: [p("यो $n(A)+n(B)$ मात्र हो। दुवैमा पर्ने ४ जना दुई पटक गनिए।")],
+        en: [p("That is only $n(A)+n(B)$. The 4 in both were counted twice.")],
+      },
+      c: {
+        ne: [p("साझा सदस्य घटाउनुपर्छ, जोड्ने होइन।")],
+        en: [p("Subtract the elements in both sets; don't add them.")],
+      },
+      d: {
+        ne: [p("यो $n(A)-n(A\\cap B)$, अर्थात् $A$ मात्र हो।")],
+        en: [p("That is $n(A)-n(A\\cap B)$: only $A$.")],
+      },
+    },
+    explanation: {
+      ne: [p("$n(A\\cup B)=n(A)+n(B)-n(A\\cap B)=12+9-4=17$")],
+      en: [p("$n(A\\cup B)=n(A)+n(B)-n(A\\cap B)=12+9-4=17$")],
+    },
+  },
+};
+
+const vennShort: CreateItem = {
+  kind: "question",
+  questionType: "short_exact",
+  meta: { title: "Name of the empty set", marks: 1, difficulty: 1 },
+  body: {
+    ne: [p("कुनै पनि सदस्य नभएको समूहलाई के भनिन्छ? (अंग्रेजीमा लेख्न सकिन्छ)")],
+    en: [p("What is a set with no elements called?")],
+  },
+  answer: {
+    type: "short_exact",
+    accepted: ["empty set", "null set", "void set", "रिक्त समूह", "खाली समूह"],
+    caseSensitive: false,
+    explanation: {
+      ne: [p("यसलाई $\\emptyset$ वा $\\{\\}$ ले जनाइन्छ।")],
+      en: [p("It is written $\\emptyset$ or $\\{\\}$.")],
+    },
+  },
+};
+
+const vennWritten: CreateItem = {
+  kind: "question",
+  questionType: "written_saq",
+  meta: { title: "Students who like only one subject", marks: 2, difficulty: 3 },
+  body: {
+    ne: [
+      p(
+        "६० जना विद्यार्थीमध्ये ३५ जनालाई फुटबल, ३० जनालाई क्रिकेट र १२ जनालाई दुवै मन पर्छ। फुटबल मात्र मन पराउने कति जना छन्?",
+      ),
+    ],
+    en: [
+      p("Of 60 students, 35 like football, 30 like cricket and 12 like both. How many like only football?"),
+    ],
+  },
+  answer: {
+    type: "written_saq",
+    modelAnswer: {
+      ne: [step(1, "$n(F)=35$, $n(F\\cap C)=12$"), step(2, "$n_o(F)=n(F)-n(F\\cap C)=35-12=23$ जना")],
+      en: [step(1, "$n(F)=35$, $n(F\\cap C)=12$"), step(2, "$n_o(F)=n(F)-n(F\\cap C)=35-12=23$ students")],
+    },
+    scheme: [
+      {
+        step: { ne: [p("$n_o(F)=n(F)-n(F\\cap C)$ सूत्र लेखेको")], en: [p("Writes $n_o(F)=n(F)-n(F\\cap C)$")] },
+        marks: 1,
+      },
+      { step: { ne: [p("सही उत्तर २३ जना")], en: [p("Correct answer: 23 students")] }, marks: 1 },
+    ],
+  },
+};
+
 // ── Run ───────────────────────────────────────────────────────────────────────
 
 try {
@@ -342,6 +431,9 @@ try {
       ),
     ),
     await publish(people, nodes.three, "lesson", threeSetsLesson),
+    await publish(people, nodes.venn, "practice", vennMcq),
+    await publish(people, nodes.venn, "practice", vennShort),
+    await publish(people, nodes.venn, "practice", vennWritten),
   ].filter(Boolean).length;
   console.log(`demo content ready (${created} new items published)`);
 } finally {

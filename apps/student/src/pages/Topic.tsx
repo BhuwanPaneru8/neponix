@@ -6,11 +6,11 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
+  Clock,
   Eye,
   EyeOff,
-  Lightbulb,
+  PencilLine,
   Printer,
-  Sparkles,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -18,24 +18,11 @@ import { ReportButton } from "../components/ReportSheet.js";
 import { AppBar } from "../components/Shell.js";
 import { Button, ErrorState, NotFound } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
+import { pick } from "../lib/content.js";
 import { useNodePage, useOutline } from "../lib/data.js";
 import { otherTitleOf, titleOf, translate, useT } from "../lib/i18n.js";
 import { hasLearning, topicsInOrder } from "../lib/outline.js";
 import { toggleTopicDone, updatePrefs, usePrefs } from "../lib/prefs.js";
-
-/** Content in the chosen language, or the other one when it is missing (product rule: visible fallback). */
-function pick<T>(
-  value: { ne?: T | undefined; en?: T | undefined },
-  locale: Locale,
-): { content: T | undefined; shown: Locale } {
-  const other: Locale = locale === "ne" ? "en" : "ne";
-  if (
-    value[locale] !== undefined &&
-    !(Array.isArray(value[locale]) && (value[locale] as unknown[]).length === 0)
-  )
-    return { content: value[locale], shown: locale };
-  return { content: value[other], shown: other };
-}
 
 /** Topic / lesson (screen 5): lessons, worked examples and key points, then the next topic. */
 export function Topic() {
@@ -46,13 +33,18 @@ export function Topic() {
   const { outline } = useOutline();
   const [readIn, setReadIn] = useState<Locale>(locale);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset language choice when navigating to another topic.
   useEffect(() => {
     setReadIn(locale);
-  }, [locale]);
+  }, [locale, id]);
   useEffect(() => {
-    const node = page.data?.node;
-    if (node) updatePrefs({ lastTopic: { id: node.id, titleNe: node.titleNe, titleEn: node.titleEn } });
-  }, [page.data?.node]);
+    const data = page.data;
+    if (data && data.children.length === 0 && data.items.length > 0) {
+      updatePrefs({
+        lastTopic: { id: data.node.id, titleNe: data.node.titleNe, titleEn: data.node.titleEn },
+      });
+    }
+  }, [page.data]);
 
   if (page.error)
     return page.error instanceof HttpError && page.error.status === 404 ? (
@@ -107,7 +99,7 @@ export function Topic() {
           <fieldset className="lang-switch">
             <legend className="visually-hidden">{t("readIn")}</legend>
             {(["ne", "en"] as const).map((l) => (
-              <button key={l} type="button" aria-pressed={readIn === l} onClick={() => setReadIn(l)}>
+              <button key={l} type="button" lang={l} aria-pressed={readIn === l} onClick={() => setReadIn(l)}>
                 {l === "ne" ? "नेपाली" : "English"}
               </button>
             ))}
@@ -130,7 +122,7 @@ export function Topic() {
 
       {items.length === 0 && children.length === 0 ? (
         <div className="notice">
-          <Sparkles size={20} aria-hidden />
+          <Clock size={20} aria-hidden />
           <p>{t("noLessonYet")}</p>
         </div>
       ) : null}
@@ -144,10 +136,24 @@ export function Topic() {
       )}
 
       {node.counts.practice > 0 ? (
-        <div className="notice notice--soft">
-          <Lightbulb size={20} aria-hidden />
-          <p>{t("practiceSoon", { n: node.counts.practice })}</p>
-        </div>
+        <Link to={`/practice/${node.id}`} className="practice-cta no-print">
+          <span className="practice-cta__icon" aria-hidden>
+            <PencilLine size={22} />
+          </span>
+          <span className="practice-cta__text">
+            <span className="practice-cta__title">{t("practiceTopic")}</span>
+            <span className="practice-cta__sub">
+              {(() => {
+                const count = Math.min(node.counts.practice, 20);
+                return t(count === 1 ? "practiceTopicSub1" : "practiceTopicSub", {
+                  n: count,
+                  m: Math.max(2, Math.ceil(count * 1.5)),
+                });
+              })()}
+            </span>
+          </span>
+          <ArrowRight size={20} aria-hidden />
+        </Link>
       ) : null}
 
       {items.length > 0 ? (
@@ -251,15 +257,17 @@ function WorkedExample({ item, readIn }: { item: PublishedItem; readIn: Locale }
           ))}
         </ol>
       ) : null}
-      {!open ? <p className="try-first">{t("tryFirst")}</p> : null}
-      <Button
-        variant={open ? "ghost" : "secondary"}
-        icon={open ? EyeOff : Eye}
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-      >
-        {open ? t("hideSolution") : t("showSolution")}
-      </Button>
+      {answer && !open ? <p className="try-first">{t("tryFirst")}</p> : null}
+      {answer ? (
+        <Button
+          variant={open ? "ghost" : "secondary"}
+          icon={open ? EyeOff : Eye}
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+        >
+          {open ? t("hideSolution") : t("showSolution")}
+        </Button>
+      ) : null}
       {open && answer ? (
         <div className="solution">
           {answer.type === "numeric" ? (

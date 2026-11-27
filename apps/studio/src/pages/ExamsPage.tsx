@@ -232,8 +232,8 @@ function SpecGridEditor({
     },
   });
 
-  if (grid.isPending || tree.isPending || rows === null) return <Loading rows={6} />;
   if (grid.error || tree.error) return <ErrorNote error={grid.error ?? tree.error} />;
+  if (grid.isPending || tree.isPending || rows === null) return <Loading rows={6} />;
 
   const update = (key: number, patch: Partial<SpecRow>) => {
     setRows(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));

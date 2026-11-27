@@ -24,7 +24,13 @@ export function useOutline() {
     enabled: curriculumId !== null,
     staleTime: 5 * 60_000,
   });
-  return { catalog, program, outline };
+  return {
+    catalog,
+    program,
+    outline,
+    isLoading: catalog.isPending || (curriculumId !== null && outline.isPending),
+    retry: () => (catalog.error ? catalog.refetch() : outline.refetch()),
+  };
 }
 
 export function useNodePage(id: string) {
@@ -32,6 +38,7 @@ export function useNodePage(id: string) {
     queryKey: ["node", id],
     queryFn: ({ signal }) => api.node(id, signal),
     staleTime: 5 * 60_000,
+    enabled: id !== "",
   });
 }
 

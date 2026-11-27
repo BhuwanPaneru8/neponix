@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
+  answerFits,
+  type CheckAnswer,
+  type CheckResult,
   type ContributionLine,
   type ContributionQuery,
   type ContributionReport,
@@ -17,10 +20,12 @@ import {
   type ItemMeta,
   type ItemSummary,
   type ItemVersion,
+  markAnswer,
   type NodeCounts,
   type NodePlacement,
   type Placement,
   type PlacementRole,
+  type PracticeQuestion,
   type PublishedItem,
   periodBounds,
   type QuestionAnswer,
@@ -31,6 +36,7 @@ import {
   type UpdateVersion,
   VersionState,
 } from "@elearning/contracts";
+import { z } from "zod";
 import type { Database, Tx } from "../../db/client.js";
 import type { AuthUser, StaffRole } from "../../lib/auth.js";
 import {
@@ -86,7 +92,9 @@ const encodeCursor = (row: ItemWithLatest) =>
 function decodeCursor(cursor: string): { createdAt: Date; id: string } {
   const [time, id] = Buffer.from(cursor, "base64url").toString().split("|");
   const createdAt = new Date(time ?? "");
-  if (!id || Number.isNaN(createdAt.getTime())) throw badRequest("invalid_cursor", "Invalid cursor");
+  if (!id || !z.uuid().safeParse(id).success || Number.isNaN(createdAt.getTime())) {
+    throw badRequest("invalid_cursor", "Invalid cursor");
+  }
   return { createdAt, id };
 }
 
@@ -644,6 +652,65 @@ export function createContentService(db: Database, deps: ContentDeps) {
           note: input.note ? input.note : null,
         });
         return { id };
+      }),
+
+    // ── Practice (P-01–P-04) ───────────────────────────────────────────────────
+
+    /** Published practice questions on the given nodes, without answer keys. */
+    practiceOnNodes: (nodeIds: readonly string[]): Promise<PracticeQuestion[]> =>
+      tx(async (t) =>
+        (await repo.publishedPractice(t, nodeIds)).flatMap((r) =>
+          r.questionType
+            ? [
+                {
+                  itemId: r.itemId,
+                  versionId: r.versionId,
+                  questionType: r.questionType,
+                  body: r.body as ItemBody,
+                  meta: r.meta as ItemMeta,
+                  nodeId: r.nodeId,
+                },
+              ]
+            : [],
+        ),
+      ),
+
+    /** Current versions of specific questions (retrying mistakes), keeping the requested order. */
+    practiceByItems: (itemIds: readonly string[]): Promise<Omit<PracticeQuestion, "nodeId">[]> =>
+      tx(async (t) => {
+        const rows = await repo.publishedQuestions(t, itemIds);
+        const byId = new Map(rows.map((r) => [r.itemId, r]));
+        return itemIds.flatMap((id) => {
+          const r = byId.get(id);
+          return r?.questionType
+            ? [
+                {
+                  itemId: r.itemId,
+                  versionId: r.versionId,
+                  questionType: r.questionType,
+                  body: r.body as ItemBody,
+                  meta: r.meta as ItemMeta,
+                },
+              ]
+            : [];
+        });
+      }),
+
+    /** Marks one answer and reveals the key with its explanations (P-02, P-04). */
+    checkAnswer: (input: CheckAnswer): Promise<CheckResult> =>
+      tx(async (t) => {
+        const v = await repo.answerableVersion(t, input.versionId);
+        // Only versions of non-archived items that were ever shown to students; drafts and reviews stay private.
+        const seen =
+          v &&
+          v.archivedAt === null &&
+          (v.state === "published" || (v.state === "archived" && v.publishedAt !== null));
+        if (!v || !seen || !v.questionType || !v.answer) throw notFound("Question");
+        if (!answerFits(v.questionType, input.answer)) {
+          throw badRequest("answer_type_mismatch", `This question needs a ${v.questionType} answer`);
+        }
+        const key = v.answer as QuestionAnswer;
+        return { ...markAnswer(key, input.answer, (v.meta as ItemMeta).marks), answer: key };
       }),
   };
 }

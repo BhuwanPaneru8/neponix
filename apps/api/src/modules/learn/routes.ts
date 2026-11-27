@@ -1,7 +1,17 @@
 import { createHash } from "node:crypto";
-import { Catalog, ContentReportCreated, CreateContentReport, NodePage, Outline } from "@elearning/contracts";
+import {
+  Catalog,
+  CheckAnswer,
+  CheckResult,
+  ContentReportCreated,
+  CreateContentReport,
+  NodePage,
+  Outline,
+  PracticeItemsQuery,
+  PracticeQuestion,
+  PracticeSet,
+} from "@elearning/contracts";
 import rateLimit from "@fastify/rate-limit";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { LearnService } from "./service.js";
@@ -9,19 +19,11 @@ import type { LearnService } from "./service.js";
 const tags = ["learn"];
 const IdParam = z.object({ id: z.uuid() });
 
-/**
- * Sends JSON with an ETag and short public caching, answering 304 when the client already has it.
- * Students on weak connections then re-download a page only when its content has changed.
- */
-function cached(request: FastifyRequest, reply: FastifyReply, body: unknown) {
-  const json = JSON.stringify(body);
-  const etag = `W/"${createHash("sha256").update(json).digest("base64url").slice(0, 27)}"`;
-  reply
-    .header("etag", etag)
-    .header("cache-control", "public, max-age=60, stale-while-revalidate=86400")
-    .header("vary", "accept-encoding");
-  if (request.headers["if-none-match"] === etag) return reply.code(304).send();
-  return reply.type("application/json; charset=utf-8").send(json);
+function matchesIfNoneMatch(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  const norm = (value: string) => value.trim().replace(/^W\//, "");
+  const target = norm(etag);
+  return header.split(",").some((part) => part.trim() === "*" || norm(part) === target);
 }
 
 /** Public, read-only learning routes for students, mounted under /v1. No sign-in is needed (S-01). */
@@ -29,18 +31,55 @@ export function learnRoutes(service: LearnService): FastifyPluginAsyncZod {
   return async (app) => {
     await app.register(rateLimit, { global: false });
 
-    app.get("/catalog", { schema: { tags, response: { 200: Catalog } } }, async (req, reply) =>
-      cached(req, reply, await service.catalog()),
-    );
+    // Compute ETags after Fastify's Zod serializer runs, so unmodeled fields (like keys) stay stripped.
+    app.addHook("onSend", async (request, reply, payload) => {
+      if (request.method !== "GET" || reply.statusCode !== 200 || typeof payload !== "string") return payload;
+      const etag = `W/"${createHash("sha256").update(payload).digest("base64url").slice(0, 27)}"`;
+      reply
+        .header("etag", etag)
+        .header("cache-control", "public, max-age=60, stale-while-revalidate=86400")
+        .header("vary", "accept-encoding");
+      if (matchesIfNoneMatch(request.headers["if-none-match"], etag)) {
+        reply.code(304);
+        return "";
+      }
+      return payload;
+    });
+
+    app.get("/catalog", { schema: { tags, response: { 200: Catalog } } }, () => service.catalog());
     app.get(
       "/curricula/:id/outline",
       { schema: { tags, params: IdParam, response: { 200: Outline } } },
-      async (req, reply) => cached(req, reply, await service.outline(req.params.id)),
+      (req) => service.outline(req.params.id),
+    );
+    app.get("/nodes/:id", { schema: { tags, params: IdParam, response: { 200: NodePage } } }, (req) =>
+      service.nodePage(req.params.id),
+    );
+
+    app.get(
+      "/nodes/:id/practice",
+      { schema: { tags, params: IdParam, response: { 200: PracticeSet } } },
+      (req) => service.practiceSet(req.params.id),
     );
     app.get(
-      "/nodes/:id",
-      { schema: { tags, params: IdParam, response: { 200: NodePage } } },
-      async (req, reply) => cached(req, reply, await service.nodePage(req.params.id)),
+      "/practice/items",
+      {
+        schema: {
+          tags,
+          querystring: PracticeItemsQuery,
+          response: { 200: z.object({ questions: z.array(PracticeQuestion.omit({ nodeId: true })) }) },
+        },
+      },
+      (req) => service.practiceItems(req.query.ids),
+    );
+    app.post(
+      "/practice/check",
+      {
+        // Generous enough for a fast student, low enough to stop scripted key harvesting.
+        config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
+        schema: { tags, body: CheckAnswer, response: { 200: CheckResult } },
+      },
+      (req) => service.check(req.body),
     );
 
     app.post(

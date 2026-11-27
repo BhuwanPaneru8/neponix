@@ -57,7 +57,7 @@ export function Onboarding() {
                 ["en", "English", "अंग्रेजी"],
               ] as [Locale, string, string][]
             ).map(([value, label, sub]) => (
-              <label key={value} className="choice choice--card">
+              <label key={value} className={`choice choice--card${locale === value ? " is-selected" : ""}`}>
                 <input
                   type="radio"
                   name="locale"
@@ -92,7 +92,10 @@ export function Onboarding() {
           ) : (
             <div className="choices choices--big">
               {outline.data?.subjects.map((s) => (
-                <label key={s.id} className="choice choice--card">
+                <label
+                  key={s.id}
+                  className={`choice choice--card${subjects.includes(s.id) ? " is-selected" : ""}`}
+                >
                   <input
                     type="checkbox"
                     checked={subjects.includes(s.id)}

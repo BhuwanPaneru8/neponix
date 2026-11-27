@@ -43,30 +43,51 @@ async function trim(cacheName) {
   for (const key of keys.slice(0, Math.max(0, keys.length - limit))) await cache.delete(key);
 }
 
-async function networkFirst(request, cacheName, fallbackUrl) {
-  const cache = await caches.open(cacheName);
+async function safePut(cache, key, response) {
   try {
-    const response = await fetch(request);
+    await cache.put(key, response);
+  } catch {
+    // Storage quota exceeded: keep serving the network response without crashing the fetch.
+  }
+}
+
+async function fetchWithTimeout(request, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(request, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function networkFirst(event, request, cacheName, fallbackUrl) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(fallbackUrl ?? request);
+  try {
+    // On slow 3G "lie-fi", avoid stalling forever when a cached copy is already available.
+    const response = cached ? await fetchWithTimeout(request, 4000) : await fetch(request);
     if (response.ok) {
-      await cache.put(fallbackUrl ?? request, response.clone());
-      trim(cacheName);
+      await safePut(cache, fallbackUrl ?? request, response.clone());
+      event.waitUntil(trim(cacheName));
+    } else if (response.status >= 500 && cached) {
+      return cached;
     }
     return response;
   } catch (error) {
-    const cached = await cache.match(fallbackUrl ?? request);
     if (cached) return cached;
     throw error;
   }
 }
 
-async function cacheFirst(request, cacheName) {
+async function cacheFirst(event, request, cacheName) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
   if (response.ok) {
-    await cache.put(request, response.clone());
-    trim(cacheName);
+    await safePut(cache, request, response.clone());
+    event.waitUntil(trim(cacheName));
   }
   return response;
 }
@@ -80,12 +101,12 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(networkFirst(request, SHELL, "/"));
+    event.respondWith(networkFirst(event, request, SHELL, "/"));
   } else if (url.pathname.startsWith("/assets/")) {
-    event.respondWith(cacheFirst(request, ASSETS));
+    event.respondWith(cacheFirst(event, request, ASSETS));
   } else if (url.pathname.startsWith("/v1/media/images/")) {
-    event.respondWith(cacheFirst(request, IMAGES));
+    event.respondWith(cacheFirst(event, request, IMAGES));
   } else if (LEARNING_API.test(url.pathname)) {
-    event.respondWith(networkFirst(request, DATA));
+    event.respondWith(networkFirst(event, request, DATA));
   }
 });
