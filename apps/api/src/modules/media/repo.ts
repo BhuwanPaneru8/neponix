@@ -1,0 +1,55 @@
+import { and, desc, eq } from "drizzle-orm";
+import type { Tx } from "../../db/client.js";
+import { mediaAssets } from "../../db/schema/index.js";
+import { firstOrThrow } from "../../lib/db.js";
+
+// Data access for the media module. Only this module reads or writes media_assets.
+
+export interface ImageRenditions {
+  width: number;
+  height: number;
+  bytes: number;
+  format: "webp";
+  widths: number[];
+}
+
+const columns = {
+  id: mediaAssets.id,
+  kind: mediaAssets.kind,
+  status: mediaAssets.status,
+  renditions: mediaAssets.renditions,
+  createdBy: mediaAssets.createdBy,
+  createdAt: mediaAssets.createdAt,
+};
+
+export type MediaRow = Omit<
+  typeof mediaAssets.$inferSelect,
+  "provider" | "providerRef" | "durationSec" | "updatedAt"
+>;
+
+export const mediaRepo = {
+  async insert(
+    t: Tx,
+    values: { id: string; provider: string; kind: "image"; renditions: ImageRenditions; createdBy: string },
+  ): Promise<MediaRow> {
+    return firstOrThrow(
+      await t
+        .insert(mediaAssets)
+        .values({ ...values, providerRef: values.id, status: "ready", renditions: { ...values.renditions } })
+        .returning(columns),
+    );
+  },
+
+  async get(t: Tx, id: string): Promise<MediaRow | undefined> {
+    const [row] = await t.select(columns).from(mediaAssets).where(eq(mediaAssets.id, id));
+    return row;
+  },
+
+  listImages: (t: Tx, limit: number) =>
+    t
+      .select(columns)
+      .from(mediaAssets)
+      .where(and(eq(mediaAssets.kind, "image"), eq(mediaAssets.status, "ready")))
+      .orderBy(desc(mediaAssets.createdAt))
+      .limit(limit),
+};

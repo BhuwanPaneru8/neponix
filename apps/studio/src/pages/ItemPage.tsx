@@ -1,0 +1,565 @@
+import {
+  type ItemBody,
+  type ItemDetail,
+  type ItemMeta,
+  type ItemVersion,
+  type Locale,
+  type QuestionAnswer,
+  submitProblems,
+  type VersionState,
+} from "@elearning/contracts";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Archive,
+  Check,
+  ChevronRight,
+  GitBranchPlus,
+  History,
+  MessageSquare,
+  Monitor,
+  Rocket,
+  Save,
+  Send,
+  Smartphone,
+  ThumbsUp,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router";
+import { api } from "../api/studio.js";
+import { useMe } from "../auth/useMe.js";
+import { useConfirm, useToast } from "../components/feedback.js";
+import {
+  Alert,
+  Avatar,
+  Button,
+  Card,
+  ErrorNote,
+  Field,
+  Loading,
+  PageHeader,
+  Segmented,
+  StateBadge,
+  TimeAgo,
+  typeLabel,
+} from "../components/ui.js";
+import { AnswerEditor } from "../editor/AnswerEditor.js";
+import { BlockEditor } from "../editor/BlockEditor.js";
+import { MetaEditor } from "../editor/MetaEditor.js";
+import { PlacementsPanel } from "../editor/PlacementsPanel.js";
+import { Preview } from "../editor/Preview.js";
+import { can } from "../lib/permissions.js";
+
+interface Draft {
+  body: ItemBody;
+  answer: QuestionAnswer | null;
+  meta: ItemMeta;
+}
+
+const draftOf = (v: ItemVersion): Draft => ({ body: v.body, answer: v.answer, meta: v.meta });
+const LANGS = [
+  { value: "ne" as const, label: "नेपाली" },
+  { value: "en" as const, label: "English" },
+];
+
+/** One item: edit its latest version, review it, publish it, correct it, and place it in the syllabus. */
+export function ItemPage() {
+  const { id = "" } = useParams();
+  const detail = useQuery({ queryKey: ["item", id], queryFn: () => api.item(id) });
+  const latestId = detail.data?.item.latest.id;
+  const version = useQuery({
+    queryKey: ["version", latestId],
+    queryFn: () => api.version(latestId as string),
+    enabled: latestId !== undefined,
+  });
+
+  if (detail.isPending || (latestId && version.isPending))
+    return (
+      <div className="page">
+        <Loading rows={8} />
+      </div>
+    );
+  if (detail.error || version.error)
+    return (
+      <div className="page">
+        <ErrorNote error={detail.error ?? version.error} />
+      </div>
+    );
+  if (!detail.data || !version.data) return null;
+  return <ItemView key={version.data.id} detail={detail.data} version={version.data} />;
+}
+
+function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersion }) {
+  const me = useMe();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const queryClient = useQueryClient();
+  const { item } = detail;
+  const [draft, setDraft] = useState<Draft>(() => draftOf(version));
+  const [dirty, setDirty] = useState(false);
+  const [lang, setLang] = useState<Locale>(() => (version.body.ne || !version.body.en ? "ne" : "en"));
+  const [previewLang, setPreviewLang] = useState<Locale>(lang);
+  const [device, setDevice] = useState<"phone" | "wide">("phone");
+  const editable = can.edit(me, version);
+
+  const change = (patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    setDirty(true);
+  };
+  const refresh = async () => {
+    for (const key of ["item", "version", "items", "review-queue", "reviews", "counts"]) {
+      await queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
+
+  const save = useMutation({
+    mutationFn: () => api.updateVersion(version.id, draft),
+    onSuccess: (v) => {
+      queryClient.setQueryData(["version", v.id], v);
+      setDirty(false);
+      toast("Draft saved");
+    },
+  });
+  const submit = useMutation({
+    mutationFn: async () => {
+      if (dirty) await api.updateVersion(version.id, draft);
+      return api.submit(version.id);
+    },
+    onSuccess: async () => {
+      setDirty(false);
+      toast("Submitted for review");
+      await refresh();
+    },
+  });
+  const publish = useMutation({
+    mutationFn: () => api.publish(version.id),
+    onSuccess: async () => {
+      toast("Published. Students can see it now.");
+      await refresh();
+    },
+  });
+  const archive = useMutation({
+    mutationFn: () => api.archive(item.id),
+    onSuccess: async () => {
+      toast("Archived. Students no longer see it.", "info");
+      await refresh();
+    },
+  });
+  const correct = useMutation({
+    mutationFn: () => api.newVersion(item.id),
+    onSuccess: async () => {
+      toast("New draft started from the published version", "info");
+      await refresh();
+    },
+  });
+
+  // Save with Ctrl/Cmd+S while editing.
+  useEffect(() => {
+    if (!editable) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (dirty && !save.isPending) save.mutate();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editable, dirty, save]);
+
+  // Warn before leaving with unsaved edits.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const problems = useMemo(
+    () => submitProblems(item.kind, item.questionType, draft.body, draft.answer, draft.meta),
+    [item.kind, item.questionType, draft],
+  );
+  const actionError = save.error ?? submit.error ?? publish.error ?? archive.error ?? correct.error;
+
+  return (
+    <div className="page">
+      <PageHeader
+        crumbs={
+          <>
+            <Link to="/content">Content</Link>
+            <ChevronRight size={14} aria-hidden />
+            <span>{typeLabel(item)}</span>
+          </>
+        }
+        title={draft.meta.title || "Untitled"}
+        subtitle={
+          <span className="row row--wrap" style={{ gap: "var(--space-3)" }}>
+            <StateBadge state={version.state} />
+            <span className="subtle">Version {version.versionNo}</span>
+            {dirty ? <span className="badge badge--amber">Unsaved changes</span> : null}
+          </span>
+        }
+        actions={
+          <>
+            {editable ? (
+              <>
+                <Button
+                  icon={Save}
+                  disabled={!dirty}
+                  loading={save.isPending}
+                  onClick={() => save.mutate()}
+                  title="Save (Ctrl+S)"
+                >
+                  {dirty ? "Save draft" : "Saved"}
+                </Button>
+                <Button
+                  variant="primary"
+                  icon={Send}
+                  disabled={problems.length > 0}
+                  loading={submit.isPending}
+                  onClick={() => submit.mutate()}
+                  title={problems.length > 0 ? "Fix the items under “Before submitting” first" : undefined}
+                >
+                  Submit for review
+                </Button>
+              </>
+            ) : null}
+            {can.publish(me, version) ? (
+              <Button
+                variant="primary"
+                icon={Rocket}
+                loading={publish.isPending}
+                onClick={() => publish.mutate()}
+              >
+                Publish
+              </Button>
+            ) : null}
+            {can.correct(me, version) ? (
+              <Button icon={GitBranchPlus} loading={correct.isPending} onClick={() => correct.mutate()}>
+                Start a correction
+              </Button>
+            ) : null}
+            {can.archive(me, version) ? (
+              <Button
+                variant="danger-ghost"
+                icon={Archive}
+                loading={archive.isPending}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: "Archive this item?",
+                    message: "Students will stop seeing it immediately. You can publish a correction later.",
+                    confirmLabel: "Archive",
+                    danger: true,
+                  });
+                  if (ok) archive.mutate();
+                }}
+              >
+                Archive
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+
+      <div
+        className="card card--pad"
+        style={{ marginBottom: "var(--space-6)", paddingBlock: "var(--space-3)" }}
+      >
+        <WorkflowStepper state={version.state} />
+      </div>
+      {actionError ? (
+        <div style={{ marginBottom: "var(--space-4)" }}>
+          <ErrorNote error={actionError} />
+        </div>
+      ) : null}
+
+      <div className="split">
+        <div className="stack stack--lg">
+          {editable ? (
+            <>
+              <Card
+                title={item.kind === "question" ? "Question" : "Content"}
+                description="Write in Nepali, English or both. Put maths between dollar signs: $x^2$."
+                actions={
+                  <Segmented label="Editing language" value={lang} onChange={setLang} options={LANGS} />
+                }
+              >
+                <BlockEditor
+                  key={`body-${lang}`}
+                  lang={lang}
+                  blocks={draft.body[lang] ?? []}
+                  onChange={(blocks) => change({ body: { ...draft.body, [lang]: blocks } })}
+                />
+              </Card>
+              {item.questionType ? (
+                <Card
+                  title="Answer and marking"
+                  description="Students never see this until they answer."
+                  actions={
+                    <Segmented label="Answer language" value={lang} onChange={setLang} options={LANGS} />
+                  }
+                >
+                  <AnswerEditor
+                    key={`answer-${lang}`}
+                    questionType={item.questionType}
+                    answer={draft.answer}
+                    body={draft.body}
+                    lang={lang}
+                    onAnswer={(answer) => change({ answer })}
+                    onBody={(body) => change({ body })}
+                  />
+                </Card>
+              ) : null}
+              <Card title="Details">
+                <MetaEditor
+                  meta={draft.meta}
+                  isQuestion={item.kind === "question"}
+                  onChange={(meta) => change({ meta })}
+                />
+              </Card>
+              {problems.length > 0 ? (
+                <Alert tone="warning" title="Before submitting">
+                  <ul>
+                    {problems.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                </Alert>
+              ) : (
+                <Alert tone="success" title="Ready for review">
+                  Everything required is filled in. Submit when you are happy with it.
+                </Alert>
+              )}
+            </>
+          ) : (
+            <ReadOnlyNote state={version.state} isAuthor={version.authorId === me.id} />
+          )}
+          {can.review(me, version) ? <ReviewPanel versionId={version.id} onDone={refresh} /> : null}
+          <ReviewHistory versionId={version.id} />
+          <Card
+            title="Where it appears"
+            description="One item can be used in many places and is edited once."
+          >
+            <PlacementsPanel itemId={item.id} canEdit={can.createContent(me)} />
+          </Card>
+          <VersionList detail={detail} />
+        </div>
+
+        <aside className="sticky stack stack--sm">
+          <div className="row row--between">
+            <Segmented
+              label="Preview language"
+              value={previewLang}
+              onChange={setPreviewLang}
+              options={LANGS}
+            />
+            <Segmented
+              label="Preview size"
+              value={device}
+              onChange={setDevice}
+              options={[
+                { value: "phone", label: <Smartphone size={14} aria-label="Phone" /> },
+                { value: "wide", label: <Monitor size={14} aria-label="Wide" /> },
+              ]}
+            />
+          </div>
+          <div className={`preview-frame${device === "phone" ? " preview-frame--phone" : ""}`}>
+            <div className="preview-frame__bar">
+              <span>Student view</span>
+              <span>{previewLang === "ne" ? "नेपाली" : "English"}</span>
+            </div>
+            <div className="preview-frame__body">
+              <Preview body={draft.body} answer={draft.answer} meta={draft.meta} locale={previewLang} />
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+const FLOW: { state: VersionState; label: string }[] = [
+  { state: "draft", label: "Draft" },
+  { state: "in_review", label: "In review" },
+  { state: "approved", label: "Approved" },
+  { state: "published", label: "Published" },
+];
+
+/** Where this version is in the editorial workflow (product architecture §3). */
+function WorkflowStepper({ state }: { state: VersionState }) {
+  const position =
+    state === "changes_requested" ? 0 : state === "archived" ? 4 : FLOW.findIndex((f) => f.state === state);
+  return (
+    <ol className="stepper" aria-label="Workflow">
+      {FLOW.map((step, i) => {
+        const done = i < position || (state === "archived" && i <= 3);
+        const current = i === position;
+        const warn = current && state === "changes_requested";
+        return (
+          <li key={step.state} className="row" style={{ gap: "var(--space-2)" }}>
+            {i > 0 ? (
+              <span className={`stepper__line${done || current ? " stepper__line--done" : ""}`} />
+            ) : null}
+            <span
+              className={`stepper__step${done ? " stepper__step--done" : ""}${current ? " stepper__step--current" : ""}${warn ? " stepper__step--warn" : ""}`}
+              aria-current={current ? "step" : undefined}
+            >
+              <span className="stepper__dot">
+                {done ? <Check size={12} strokeWidth={3} aria-hidden /> : null}
+              </span>
+              {warn ? "Changes requested" : step.label}
+            </span>
+          </li>
+        );
+      })}
+      {state === "archived" ? <li className="badge">Archived</li> : null}
+    </ol>
+  );
+}
+
+function ReadOnlyNote({ state, isAuthor }: { state: VersionState; isAuthor: boolean }) {
+  const text: Partial<Record<VersionState, string>> = {
+    in_review: isAuthor
+      ? "Submitted. A reviewer will approve it or ask for changes; you will see their comments here."
+      : "Waiting for review. Reviewers check accuracy, syllabus alignment and language.",
+    approved: "Approved by a reviewer. An academic admin publishes it to students.",
+    published: "Live for students. To fix something, start a correction; it goes through review again.",
+    archived: "Archived: students do not see it. Start a correction to bring it back.",
+    draft: "Only the author or an academic admin can edit this draft.",
+    changes_requested: "Only the author or an academic admin can make the requested changes.",
+  };
+  return <Alert title="Read-only">{text[state]}</Alert>;
+}
+
+const CHECKLIST: { key: string; label: string }[] = [
+  { key: "accurate", label: "Content and answer are accurate" },
+  { key: "aligned", label: "Matches the official syllabus" },
+  { key: "clear", label: "Clear language, suitable for Grade 10" },
+  { key: "solutionVerified", label: "Solution and marking scheme verified" },
+  { key: "bilingual", label: "Nepali and English versions match" },
+];
+
+function ReviewPanel({ versionId, onDone }: { versionId: string; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [comment, setComment] = useState("");
+  const review = useMutation({
+    mutationFn: (decision: "approve" | "changes_requested") =>
+      api.review(versionId, {
+        decision,
+        checklist: checks,
+        ...(comment.trim() ? { comment: comment.trim() } : {}),
+      }),
+    onSuccess: async (_v, decision) => {
+      toast(
+        decision === "approve" ? "Approved" : "Changes requested",
+        decision === "approve" ? "success" : "info",
+      );
+      await onDone();
+    },
+  });
+  const allChecked = CHECKLIST.every((c) => checks[c.key]);
+  return (
+    <Card
+      title="Your review"
+      description="Approve only when every check is true. Explain any change you ask for."
+      footer={
+        <>
+          <Button
+            icon={MessageSquare}
+            disabled={!comment.trim()}
+            loading={review.isPending && review.variables === "changes_requested"}
+            onClick={() => review.mutate("changes_requested")}
+          >
+            Request changes
+          </Button>
+          <Button
+            variant="primary"
+            icon={ThumbsUp}
+            disabled={!allChecked}
+            loading={review.isPending && review.variables === "approve"}
+            onClick={() => review.mutate("approve")}
+          >
+            Approve
+          </Button>
+        </>
+      }
+    >
+      <div className="stack">
+        <div className="stack stack--sm">
+          {CHECKLIST.map((c) => (
+            <label key={c.key} className="check">
+              <input
+                type="checkbox"
+                checked={checks[c.key] ?? false}
+                onChange={(e) => setChecks({ ...checks, [c.key]: e.target.checked })}
+              />
+              {c.label}
+            </label>
+          ))}
+        </div>
+        <Field label="Comment" hint="Required when requesting changes">
+          <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
+        </Field>
+        <ErrorNote error={review.error} />
+      </div>
+    </Card>
+  );
+}
+
+function ReviewHistory({ versionId }: { versionId: string }) {
+  const reviews = useQuery({ queryKey: ["reviews", versionId], queryFn: () => api.reviews(versionId) });
+  const staff = useQuery({ queryKey: ["staff"], queryFn: api.staff, staleTime: 5 * 60_000 });
+  if (!reviews.data || reviews.data.length === 0) return null;
+  const nameOf = (id: string) => staff.data?.find((s) => s.id === id)?.name ?? "Reviewer";
+  return (
+    <Card title="Reviews of this version">
+      <div className="stack">
+        {reviews.data.map((r) => (
+          <div key={r.id} className="review row" style={{ alignItems: "flex-start", gap: "var(--space-3)" }}>
+            <Avatar name={nameOf(r.reviewerId)} />
+            <div className="grow">
+              <div className="row row--wrap">
+                <strong>{nameOf(r.reviewerId)}</strong>
+                <span className={`badge ${r.decision === "approve" ? "badge--green" : "badge--red"}`}>
+                  {r.decision === "approve" ? "Approved" : "Changes requested"}
+                </span>
+                <span className="subtle">
+                  <TimeAgo iso={r.createdAt} />
+                </span>
+              </div>
+              {r.comment ? (
+                <p style={{ marginTop: "var(--space-1)", whiteSpace: "pre-wrap" }}>{r.comment}</p>
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function VersionList({ detail }: { detail: ItemDetail }) {
+  if (detail.versions.length < 2) return null;
+  return (
+    <Card
+      title={
+        <span className="row">
+          <History size={16} aria-hidden /> History
+        </span>
+      }
+    >
+      <ul className="plain">
+        {detail.versions.map((v) => (
+          <li key={v.id} className="row">
+            <span className="mono" style={{ width: "2.5rem" }}>
+              v{v.versionNo}
+            </span>
+            <StateBadge state={v.state} />
+            <span className="subtle">
+              <TimeAgo iso={v.createdAt} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

@@ -3,7 +3,7 @@ import { z } from "zod";
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   HOST: z.string().default("0.0.0.0"),
-  PORT: z.coerce.number().int().positive().default(4000),
+  PORT: z.coerce.number().int().positive().default(4010),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DATABASE_URL: z.url(),
   CORS_ORIGINS: z
@@ -16,6 +16,12 @@ const EnvSchema = z.object({
         .filter(Boolean),
     ),
   APP_VERSION: z.string().default("dev"),
+  /** Signs session cookies and tokens. At least 32 random characters; never commit it. */
+  BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+  /** Public base URL of this API, used to build auth callback URLs and check request origins. */
+  BETTER_AUTH_URL: z.url().default("http://localhost:4010"),
+  /** Folder for processed media files when using local storage (development). */
+  MEDIA_DIR: z.string().min(1).default(".media"),
 });
 
 export type AppConfig = z.infer<typeof EnvSchema>;

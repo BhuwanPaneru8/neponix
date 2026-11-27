@@ -1,0 +1,590 @@
+import { randomUUID } from "node:crypto";
+import {
+  type ContributionLine,
+  type ContributionQuery,
+  type ContributionReport,
+  type ContributorSummary,
+  type CreateItem,
+  type CreatePlacement,
+  type ImportQuestionsRequest,
+  type ImportQuestionsResult,
+  type ItemCounts,
+  type ItemDetail,
+  type ItemList,
+  type ItemListQuery,
+  type ItemSummary,
+  type ItemVersion,
+  type NodePlacement,
+  type Placement,
+  type PlacementRole,
+  periodBounds,
+  REPORT_TIMEZONE,
+  type Review,
+  type SubmitReview,
+  submitProblems,
+  type UpdateVersion,
+  VersionState,
+} from "@elearning/contracts";
+import type { Database, Tx } from "../../db/client.js";
+import type { AuthUser, StaffRole } from "../../lib/auth.js";
+import {
+  AppError,
+  badRequest,
+  conflict,
+  forbidden,
+  isForeignKeyViolation,
+  isUniqueViolation,
+  notFound,
+} from "../../lib/errors.js";
+import type { UserRef } from "../identity/service.js";
+import { recordAudit } from "../ops/audit.js";
+import { type ItemWithLatest, contentRepo as repo, type VersionRow } from "./repo.js";
+import { decide, type WorkflowAction } from "./workflow.js";
+
+export const CONTENT_CREATORS: readonly StaffRole[] = ["author", "academic_admin", "owner"];
+
+const iso = (d: Date) => d.toISOString();
+const isoOrNull = (d: Date | null) => (d ? d.toISOString() : null);
+
+export function toVersion(row: VersionRow): ItemVersion {
+  return {
+    id: row.id,
+    itemId: row.itemId,
+    versionNo: row.versionNo,
+    state: row.state,
+    body: row.body,
+    answer: row.answer,
+    meta: row.meta,
+    authorId: row.authorId,
+    submittedAt: isoOrNull(row.submittedAt),
+    publishedAt: isoOrNull(row.publishedAt),
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+  };
+}
+
+export function toSummary(row: ItemWithLatest): ItemSummary {
+  return {
+    id: row.id,
+    kind: row.kind,
+    questionType: row.questionType,
+    ownerId: row.ownerId,
+    publishedVersionId: row.publishedVersionId,
+    archivedAt: isoOrNull(row.archivedAt),
+    latest: { ...row.latest, createdAt: iso(row.latest.createdAt) },
+  };
+}
+
+const encodeCursor = (row: ItemWithLatest) =>
+  Buffer.from(`${iso(row.createdAt)}|${row.id}`).toString("base64url");
+function decodeCursor(cursor: string): { createdAt: Date; id: string } {
+  const [time, id] = Buffer.from(cursor, "base64url").toString().split("|");
+  const createdAt = new Date(time ?? "");
+  if (!id || Number.isNaN(createdAt.getTime())) throw badRequest("invalid_cursor", "Invalid cursor");
+  return { createdAt, id };
+}
+
+/** Throws the HTTP error that matches a workflow refusal. */
+function enforce(action: WorkflowAction, version: VersionRow, actor: AuthUser) {
+  const decision = decide(action, version, actor);
+  if (decision.ok) return decision.next;
+  if (decision.code === "invalid_transition") throw conflict("invalid_transition", decision.reason);
+  throw new AppError(403, decision.code, decision.reason);
+}
+
+function requireRole(actor: AuthUser, roles: readonly StaffRole[]) {
+  if (!actor.roles.some((r) => roles.includes(r))) throw forbidden();
+}
+
+/** Content module: items, versions, the editorial workflow and placements (C-02–C-06). */
+export interface ContentDeps {
+  /** Academics: node codes to ids within a curriculum. */
+  resolveNodeCodes: (curriculumId: string, codes: readonly string[]) => Promise<Map<string, string>>;
+  /** Identity: names and emails of people. */
+  usersByIds: (ids: readonly string[]) => Promise<UserRef[]>;
+}
+
+export const REPORT_VIEWERS: readonly StaffRole[] = ["academic_admin", "owner"];
+
+export function createContentService(db: Database, deps: ContentDeps) {
+  const tx = <T>(work: (t: Tx) => Promise<T>): Promise<T> => db.orm.transaction(work);
+
+  async function requireVersion(t: Tx, id: string, lock = false) {
+    const version = await repo.getVersion(t, id, lock);
+    if (!version) throw notFound("Version");
+    return version;
+  }
+
+  async function requireItem(t: Tx, id: string) {
+    const item = await repo.getItem(t, id);
+    if (!item) throw notFound("Item");
+    return item;
+  }
+
+  function checkAnswerMatches(questionType: string | null, answer: CreateItem["answer"] | undefined) {
+    if (answer === undefined || answer === null) return;
+    if (questionType === null) throw badRequest("answer_not_allowed", "Only questions have answers");
+    if (answer.type !== questionType)
+      throw badRequest("answer_type_mismatch", `Answer must be of type ${questionType}`);
+  }
+
+  return {
+    /** Creates an item with its first draft version, authored by the actor. */
+    createItem: (actor: AuthUser, input: CreateItem): Promise<ItemVersion> =>
+      tx(async (t) => {
+        requireRole(actor, CONTENT_CREATORS);
+        checkAnswerMatches(input.questionType, input.answer);
+        const itemId = await repo.insertItem(t, {
+          kind: input.kind,
+          questionType: input.questionType,
+          ownerId: actor.id,
+        });
+        const version = await repo.insertVersion(t, {
+          itemId,
+          versionNo: 1,
+          authorId: actor.id,
+          body: input.body,
+          answer: input.answer,
+          meta: input.meta,
+        });
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "item.create",
+          targetType: "item",
+          targetId: itemId,
+        });
+        return toVersion(version);
+      }),
+
+    listItems: (query: ItemListQuery): Promise<ItemList> =>
+      tx(async (t) => {
+        const rows = await repo.listItems(t, query, query.cursor ? decodeCursor(query.cursor) : undefined);
+        const page = rows.slice(0, query.limit);
+        const last = page.at(-1);
+        return {
+          items: page.map(toSummary),
+          nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null,
+        };
+      }),
+
+    getItem: (id: string): Promise<ItemDetail> =>
+      tx(async (t) => {
+        const item = await repo.getItemWithLatest(t, id);
+        if (!item) throw notFound("Item");
+        const versions = await repo.listVersions(t, id);
+        return {
+          item: toSummary(item),
+          versions: versions.map((v) => ({ ...v, createdAt: iso(v.createdAt) })),
+        };
+      }),
+
+    getVersion: (id: string): Promise<ItemVersion> => tx(async (t) => toVersion(await requireVersion(t, id))),
+
+    updateVersion: (actor: AuthUser, id: string, input: UpdateVersion): Promise<ItemVersion> =>
+      tx(async (t) => {
+        const version = await requireVersion(t, id, true);
+        enforce("edit", version, actor);
+        const item = await requireItem(t, version.itemId);
+        checkAnswerMatches(item.questionType, input.answer);
+        const patch = {
+          ...(input.body !== undefined ? { body: input.body } : {}),
+          ...(input.answer !== undefined ? { answer: input.answer } : {}),
+          ...(input.meta !== undefined ? { meta: input.meta } : {}),
+        };
+        const updated = await repo.updateVersion(t, id, patch);
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "version.edit",
+          targetType: "item_version",
+          targetId: id,
+          metadata: { fields: Object.keys(patch) },
+        });
+        return toVersion(updated);
+      }),
+
+    /** Submits a complete version for review; incomplete versions are refused with the list of problems. */
+    submit: (actor: AuthUser, id: string): Promise<ItemVersion> =>
+      tx(async (t) => {
+        const version = await requireVersion(t, id, true);
+        const next = enforce("submit", version, actor);
+        const item = await requireItem(t, version.itemId);
+        const problems = submitProblems(
+          item.kind,
+          item.questionType,
+          version.body,
+          version.answer,
+          version.meta,
+        );
+        if (problems.length > 0) throw badRequest("incomplete_item", problems.join("; "));
+        const updated = await repo.updateVersion(t, id, { state: next, submittedAt: new Date() });
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "version.submit",
+          targetType: "item_version",
+          targetId: id,
+        });
+        return toVersion(updated);
+      }),
+
+    /** Records a review decision; the database also refuses self-review (two-person rule). */
+    review: (actor: AuthUser, id: string, input: SubmitReview): Promise<ItemVersion> =>
+      tx(async (t) => {
+        const version = await requireVersion(t, id, true);
+        const action = input.decision === "approve" ? "approve" : "request_changes";
+        const next = enforce(action, version, actor);
+        if (action === "request_changes" && !input.comment) {
+          throw badRequest("comment_required", "Explain what needs to change");
+        }
+        await repo.insertReview(t, {
+          itemVersionId: id,
+          reviewerId: actor.id,
+          decision: input.decision,
+          checklist: input.checklist,
+          comment: input.comment ?? null,
+        });
+        const updated = await repo.updateVersion(t, id, { state: next });
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: `version.${action}`,
+          targetType: "item_version",
+          targetId: id,
+        });
+        return toVersion(updated);
+      }),
+
+    listReviews: (id: string): Promise<Review[]> =>
+      tx(async (t) => {
+        await requireVersion(t, id);
+        const rows = await repo.listReviews(t, id);
+        return rows.map((r) => ({ ...r, createdAt: iso(r.createdAt) }));
+      }),
+
+    reviewQueue: (actor: AuthUser): Promise<ItemSummary[]> =>
+      tx(async (t) => (await repo.reviewQueue(t, actor.id)).map(toSummary)),
+
+    /** Publishes an approved version; the previously published version is archived. Students always see one. */
+    publish: (actor: AuthUser, id: string): Promise<ItemVersion> =>
+      tx(async (t) => {
+        const version = await requireVersion(t, id, true);
+        const next = enforce("publish", version, actor);
+        await repo.lockItem(t, version.itemId);
+        await repo.archivePublished(t, version.itemId, id);
+        const updated = await repo.updateVersion(t, id, { state: next, publishedAt: new Date() });
+        await repo.setItemPublication(t, version.itemId, id, null);
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "version.publish",
+          targetType: "item_version",
+          targetId: id,
+        });
+        return toVersion(updated);
+      }),
+
+    /** Withdraws an item from students by archiving its published version. */
+    archiveItem: (actor: AuthUser, itemId: string): Promise<ItemSummary> =>
+      tx(async (t) => {
+        await repo.lockItem(t, itemId);
+        const item = await requireItem(t, itemId);
+        if (!item.publishedVersionId)
+          throw conflict("not_published", "Only a published item can be archived");
+        const version = await requireVersion(t, item.publishedVersionId, true);
+        const next = enforce("archive", version, actor);
+        await repo.updateVersion(t, version.id, { state: next });
+        await repo.setItemPublication(t, itemId, null, new Date());
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "item.archive",
+          targetType: "item",
+          targetId: itemId,
+        });
+        const summary = await repo.getItemWithLatest(t, itemId);
+        if (!summary) throw notFound("Item");
+        return toSummary(summary);
+      }),
+
+    /** Starts a new draft from the item's latest version (for corrections after publishing). */
+    newVersion: (actor: AuthUser, itemId: string): Promise<ItemVersion> =>
+      tx(async (t) => {
+        requireRole(actor, CONTENT_CREATORS);
+        await repo.lockItem(t, itemId);
+        await requireItem(t, itemId);
+        const latestNo = await repo.latestVersionNo(t, itemId);
+        const versions = await repo.listVersions(t, itemId);
+        const latest = versions.find((v) => v.versionNo === latestNo);
+        if (!latest) throw notFound("Version");
+        if (latest.state !== "published" && latest.state !== "archived") {
+          throw conflict("version_in_progress", "This item already has a version in progress");
+        }
+        const source = await requireVersion(t, latest.id);
+        try {
+          const created = await repo.insertVersion(t, {
+            itemId,
+            versionNo: latestNo + 1,
+            authorId: actor.id,
+            body: source.body,
+            answer: source.answer,
+            meta: source.meta,
+          });
+          await recordAudit(t, {
+            actorUserId: actor.id,
+            action: "version.create",
+            targetType: "item_version",
+            targetId: created.id,
+            metadata: { from: source.id },
+          });
+          return toVersion(created);
+        } catch (error) {
+          if (isUniqueViolation(error))
+            throw conflict("version_in_progress", "This item already has a version in progress");
+          throw error;
+        }
+      }),
+
+    /** Places an item under a syllabus node (reuse without copying). */
+    place: (actor: AuthUser, itemId: string, input: CreatePlacement): Promise<Placement> =>
+      tx(async (t) => {
+        requireRole(actor, CONTENT_CREATORS);
+        await requireItem(t, itemId);
+        try {
+          const position = input.position ?? (await repo.nextPlacementPosition(t, input.nodeId));
+          const row = await repo.insertPlacement(t, {
+            itemId,
+            nodeId: input.nodeId,
+            role: input.role,
+            position,
+          });
+          await recordAudit(t, {
+            actorUserId: actor.id,
+            action: "placement.create",
+            targetType: "item",
+            targetId: itemId,
+            metadata: { nodeId: input.nodeId, role: input.role },
+          });
+          return row;
+        } catch (error) {
+          if (isUniqueViolation(error))
+            throw conflict("already_placed", "The item is already placed there in that role");
+          if (isForeignKeyViolation(error)) throw badRequest("invalid_node", "Node does not exist");
+          throw error;
+        }
+      }),
+
+    unplace: (actor: AuthUser, itemId: string, nodeId: string, role: PlacementRole): Promise<void> =>
+      tx(async (t) => {
+        requireRole(actor, CONTENT_CREATORS);
+        if (!(await repo.deletePlacement(t, itemId, nodeId, role))) throw notFound("Placement");
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "placement.delete",
+          targetType: "item",
+          targetId: itemId,
+          metadata: { nodeId, role },
+        });
+      }),
+
+    placementsOfItem: (itemId: string): Promise<Placement[]> =>
+      tx(async (t) => {
+        await requireItem(t, itemId);
+        return repo.placementsOfItem(t, itemId);
+      }),
+
+    placementsOfNode: (nodeId: string): Promise<NodePlacement[]> =>
+      tx(async (t) =>
+        (await repo.placementsOfNode(t, nodeId)).map((p) => ({ ...p, item: toSummary(p.item) })),
+      ),
+
+    /** Counts for list tabs and the Studio home. */
+    counts: (actor: AuthUser): Promise<ItemCounts> =>
+      tx(async (t) => {
+        const fill = (partial: Partial<Record<VersionState, number>>) =>
+          Object.fromEntries(VersionState.options.map((s) => [s, partial[s] ?? 0])) as Record<
+            VersionState,
+            number
+          >;
+        const [all, mine, reviewQueue] = await Promise.all([
+          repo.countByState(t),
+          repo.countByState(t, actor.id),
+          repo.countReviewQueue(t, actor.id),
+        ]);
+        return { all: fill(all), mine: fill(mine), reviewQueue };
+      }),
+
+    /**
+     * Imports questions from a spreadsheet (C-11) in one transaction: either every row is created
+     * or none is. Rows become drafts owned by the importer; with `submitForReview`, complete rows
+     * go straight to review (a second person must still approve them). Errors name rows by their
+     * 1-based position in `rows`.
+     */
+    importQuestions: async (
+      actor: AuthUser,
+      input: ImportQuestionsRequest,
+    ): Promise<ImportQuestionsResult> => {
+      requireRole(actor, CONTENT_CREATORS);
+      const codes = [...new Set(input.rows.flatMap((r) => (r.topicCode ? [r.topicCode] : [])))];
+      if (codes.length > 0 && !input.curriculumId) {
+        throw badRequest("curriculum_required", "Choose the curriculum that the topic codes belong to");
+      }
+      const nodeIds =
+        codes.length > 0 && input.curriculumId
+          ? await deps.resolveNodeCodes(input.curriculumId, codes)
+          : new Map<string, string>();
+      const errors: { row: number; message: string }[] = [];
+      input.rows.forEach((r, i) => {
+        if (r.answer.type !== r.questionType)
+          errors.push({ row: i + 1, message: `Answer must be of type ${r.questionType}` });
+        if (r.topicCode && !nodeIds.has(r.topicCode))
+          errors.push({ row: i + 1, message: `No topic with code "${r.topicCode}" in this curriculum` });
+      });
+      if (errors.length > 0) {
+        throw new AppError(400, "invalid_import", `${errors.length} problem(s) in the import`, errors);
+      }
+
+      return tx(async (t) => {
+        const batchId = randomUUID();
+        const now = new Date();
+        const itemIds = await repo.insertItems(
+          t,
+          input.rows.map((r) => ({
+            kind: "question" as const,
+            questionType: r.questionType,
+            ownerId: actor.id,
+          })),
+        );
+        let submitted = 0;
+        await repo.insertVersions(
+          t,
+          input.rows.map((r, i) => {
+            const complete =
+              input.submitForReview &&
+              submitProblems("question", r.questionType, r.body, r.answer, r.meta).length === 0;
+            if (complete) submitted += 1;
+            return {
+              itemId: itemIds[i] as string,
+              versionNo: 1,
+              authorId: actor.id,
+              state: complete ? ("in_review" as const) : ("draft" as const),
+              submittedAt: complete ? now : null,
+              body: r.body,
+              answer: r.answer,
+              meta: r.meta,
+            };
+          }),
+        );
+
+        const positions = await repo.maxPlacementPositions(t, [...nodeIds.values()]);
+        const placementRows = input.rows.flatMap((r, i) => {
+          const nodeId = r.topicCode ? nodeIds.get(r.topicCode) : undefined;
+          if (!nodeId) return [];
+          const position = (positions.get(nodeId) ?? -1) + 1;
+          positions.set(nodeId, position);
+          return [{ nodeId, itemId: itemIds[i] as string, role: "practice" as const, position }];
+        });
+        try {
+          await repo.insertPlacements(t, placementRows);
+        } catch (error) {
+          if (isForeignKeyViolation(error))
+            throw conflict("node_removed", "A topic was deleted during the import; try again");
+          throw error;
+        }
+
+        for (const itemId of itemIds) {
+          await recordAudit(t, {
+            actorUserId: actor.id,
+            action: "item.import",
+            targetType: "item",
+            targetId: itemId,
+            metadata: { batchId },
+          });
+        }
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "import.questions",
+          targetType: "import_batch",
+          targetId: batchId,
+          metadata: { created: itemIds.length, submitted, placed: placementRows.length },
+        });
+        return { batchId, created: itemIds.length, submitted, placed: placementRows.length, itemIds };
+      });
+    },
+
+    /**
+     * Contributor records for payment (C-08). An approved unit is a version a person wrote that a
+     * reviewer approved within the period; corrections (version 2+) are counted separately.
+     */
+    contributions: async (actor: AuthUser, query: ContributionQuery): Promise<ContributionReport> => {
+      requireRole(actor, REPORT_VIEWERS);
+      const { start, end } = periodBounds(query);
+      // The report contains staff names and emails, so every view or export is audited (O-04).
+      const rows = await tx(async (t) => {
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "report.contributions",
+          targetType: "report",
+          targetId: `${query.from}..${query.to}`,
+          metadata: { from: query.from, to: query.to },
+        });
+        return repo.reviewsInPeriod(t, start, end);
+      });
+      const people = await deps.usersByIds([...new Set(rows.flatMap((r) => [r.reviewerId, r.authorId]))]);
+      const byId = new Map(people.map((p) => [p.id, p]));
+      const nameOf = (id: string) => byId.get(id)?.name ?? "Unknown";
+
+      const summaries = new Map<string, ContributorSummary>();
+      const summary = (id: string): ContributorSummary => {
+        let s = summaries.get(id);
+        if (!s) {
+          s = {
+            userId: id,
+            name: nameOf(id),
+            email: byId.get(id)?.email ?? "",
+            approvedUnits: 0,
+            approvedNew: 0,
+            approvedCorrections: 0,
+            approvedQuestions: 0,
+            approvedLessons: 0,
+            approvedNotes: 0,
+            reviewsApproved: 0,
+            reviewsChangesRequested: 0,
+          };
+          summaries.set(id, s);
+        }
+        return s;
+      };
+
+      const lines: ContributionLine[] = [];
+      for (const r of rows) {
+        const base = {
+          at: iso(r.at),
+          itemId: r.itemId,
+          versionId: r.versionId,
+          versionNo: r.versionNo,
+          kind: r.kind,
+          questionType: r.questionType,
+          title: r.title,
+          decision: r.decision,
+        };
+        const reviewer = summary(r.reviewerId);
+        if (r.decision === "approve") reviewer.reviewsApproved += 1;
+        else reviewer.reviewsChangesRequested += 1;
+        lines.push({ ...base, role: "reviewer", userId: r.reviewerId, name: reviewer.name });
+
+        if (r.decision === "approve") {
+          const author = summary(r.authorId);
+          author.approvedUnits += 1;
+          if (r.versionNo === 1) author.approvedNew += 1;
+          else author.approvedCorrections += 1;
+          if (r.kind === "question") author.approvedQuestions += 1;
+          else if (r.kind === "lesson") author.approvedLessons += 1;
+          else author.approvedNotes += 1;
+          lines.push({ ...base, role: "author", userId: r.authorId, name: author.name });
+        }
+      }
+      const contributors = [...summaries.values()].sort(
+        (a, b) => b.approvedUnits - a.approvedUnits || a.name.localeCompare(b.name),
+      );
+      return { from: query.from, to: query.to, timezone: REPORT_TIMEZONE, contributors, lines };
+    },
+  };
+}
+
+export type ContentService = ReturnType<typeof createContentService>;

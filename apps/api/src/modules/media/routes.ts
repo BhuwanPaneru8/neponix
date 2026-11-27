@@ -1,0 +1,85 @@
+import { IMAGE_MIME_TYPES, IMAGE_WIDTHS, MAX_IMAGE_BYTES, MediaAsset, MediaList } from "@elearning/contracts";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { z } from "zod";
+import { ANY_STAFF, type AuthResolver, type AuthUser, requireStaff } from "../../lib/auth.js";
+import { badRequest } from "../../lib/errors.js";
+import type { MediaService } from "./service.js";
+
+const tags = ["studio: media"];
+
+/** Studio media routes, mounted under /v1/studio. Uploads are the raw image bytes. */
+export function mediaStudioRoutes(service: MediaService, auth: AuthResolver): FastifyPluginAsyncZod {
+  return async (app) => {
+    const staff = { preHandler: requireStaff(auth, ANY_STAFF) };
+    const actor = (request: { user?: AuthUser }): AuthUser => {
+      if (!request.user) throw new Error("staff guard did not run");
+      return request.user;
+    };
+
+    // Only this plugin accepts image bodies; everywhere else they are refused with 415.
+    app.addContentTypeParser(
+      [...IMAGE_MIME_TYPES],
+      { parseAs: "buffer", bodyLimit: MAX_IMAGE_BYTES },
+      (_req, body, done) => done(null, body),
+    );
+
+    app.post(
+      "/media/images",
+      { ...staff, bodyLimit: MAX_IMAGE_BYTES, schema: { tags, response: { 201: MediaAsset } } },
+      async (req, reply) => {
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+          throw badRequest("image_required", "Send the image file as the request body");
+        }
+        return reply.code(201).send(await service.uploadImage(actor(req), req.body));
+      },
+    );
+    app.get(
+      "/media/images",
+      {
+        ...staff,
+        schema: {
+          tags,
+          querystring: z.object({ limit: z.coerce.number().int().min(1).max(200).default(60) }),
+          response: { 200: MediaList },
+        },
+      },
+      (req) => service.listImages(req.query.limit),
+    );
+    app.get(
+      "/media/:id",
+      { ...staff, schema: { tags, params: z.object({ id: z.uuid() }), response: { 200: MediaAsset } } },
+      (req) => service.get(req.params.id),
+    );
+  };
+}
+
+const WIDTH_FILES = new Map(IMAGE_WIDTHS.map((w) => [`${w}.webp`, w]));
+
+/** Public image delivery, mounted under /v1. Renditions never change, so caches keep them a year. */
+export function mediaPublicRoutes(service: MediaService): FastifyPluginAsyncZod {
+  return async (app) => {
+    app.get(
+      "/media/images/:id/:file",
+      {
+        schema: {
+          tags: ["media"],
+          params: z.object({ id: z.uuid(), file: z.enum([...WIDTH_FILES.keys()] as [string, ...string[]]) }),
+        },
+      },
+      async (req, reply) => {
+        const width = WIDTH_FILES.get(req.params.file) ?? 0;
+        const data = await service.rendition(req.params.id, width);
+        if (!data) return reply.callNotFound();
+        return (
+          reply
+            .header("content-type", "image/webp")
+            .header("cache-control", "public, max-age=31536000, immutable")
+            // The student app may be served from another origin than the API.
+            .header("cross-origin-resource-policy", "cross-origin")
+            .header("x-content-type-options", "nosniff")
+            .send(data)
+        );
+      },
+    );
+  };
+}

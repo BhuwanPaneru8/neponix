@@ -1,0 +1,21 @@
+{
+  "name": "@elearning/design",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Design tokens, base styles and content typography shared by the student app and the Studio.",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./tokens.css": "./src/tokens.css",
+    "./base.css": "./src/base.css",
+    "./content.css": "./src/content.css"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "vitest run"
+  }
+}

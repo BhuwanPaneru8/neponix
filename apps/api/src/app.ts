@@ -2,6 +2,7 @@ import type { ProblemDetails } from "@elearning/contracts";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import swagger from "@fastify/swagger";
+import type { FastifyPluginAsync } from "fastify";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import {
   jsonSchemaTransform,
@@ -10,14 +11,37 @@ import {
   type ZodTypeProvider,
 } from "fastify-type-provider-zod";
 import type { AppConfig } from "./config/env.js";
+import type { Database } from "./db/client.js";
+import type { AuthResolver } from "./lib/auth.js";
+import { AppError } from "./lib/errors.js";
+import { academicsRoutes } from "./modules/academics/routes.js";
+import { createAcademicsService } from "./modules/academics/service.js";
+import { contentRoutes } from "./modules/content/routes.js";
+import { createContentService } from "./modules/content/service.js";
 import { healthRoutes } from "./modules/health/routes.js";
+import { identityRoutes } from "./modules/identity/routes.js";
+import { createIdentityService } from "./modules/identity/service.js";
+import { mediaPublicRoutes, mediaStudioRoutes } from "./modules/media/routes.js";
+import { createMediaService } from "./modules/media/service.js";
+import type { MediaStorage } from "./modules/media/storage.js";
 
 export interface AppDeps {
   config: Pick<AppConfig, "LOG_LEVEL" | "CORS_ORIGINS" | "APP_VERSION" | "NODE_ENV">;
-  db: { ping(): Promise<boolean> };
+  db: Database;
+  auth: AuthResolver;
+  /** Where processed media files are stored (local disk in development and tests). */
+  mediaStorage: MediaStorage;
+  /** Better Auth endpoints, mounted at /v1/auth/*. Omitted in tests that fake authentication. */
+  authRoutes?: FastifyPluginAsync;
 }
 
-export async function buildApp({ config, db }: AppDeps): Promise<FastifyInstance> {
+export async function buildApp({
+  config,
+  db,
+  auth,
+  authRoutes,
+  mediaStorage,
+}: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
@@ -36,7 +60,17 @@ export async function buildApp({ config, db }: AppDeps): Promise<FastifyInstance
     transform: jsonSchemaTransform,
   });
 
-  app.setErrorHandler((error: FastifyError, request, reply) => {
+  app.setErrorHandler((error: FastifyError | AppError, request, reply) => {
+    if (error instanceof AppError) {
+      const problem: ProblemDetails = {
+        type: "about:blank",
+        title: error.message,
+        status: error.status,
+        code: error.code,
+        ...(error.errors ? { errors: error.errors } : {}),
+      };
+      return reply.code(error.status).type("application/problem+json").send(problem);
+    }
     const isValidation = error.validation !== undefined;
     const status = isValidation ? 400 : (error.statusCode ?? 500);
     if (status >= 500) request.log.error(error);
@@ -64,6 +98,21 @@ export async function buildApp({ config, db }: AppDeps): Promise<FastifyInstance
     async (v1) => {
       await v1.register(healthRoutes({ ping: () => db.ping(), version: config.APP_VERSION }));
       v1.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
+      if (authRoutes) await v1.register(authRoutes);
+      // Modules talk to each other only through their services.
+      const identity = createIdentityService(db);
+      const academics = createAcademicsService(db);
+      const content = createContentService(db, {
+        resolveNodeCodes: academics.resolveNodeCodes,
+        usersByIds: identity.usersByIds,
+      });
+      const media = createMediaService(db, mediaStorage);
+
+      await v1.register(mediaPublicRoutes(media));
+      await v1.register(identityRoutes(db, identity, auth), { prefix: "/studio" });
+      await v1.register(academicsRoutes(academics, auth), { prefix: "/studio" });
+      await v1.register(contentRoutes(content, auth), { prefix: "/studio" });
+      await v1.register(mediaStudioRoutes(media, auth), { prefix: "/studio" });
     },
     { prefix: "/v1" },
   );

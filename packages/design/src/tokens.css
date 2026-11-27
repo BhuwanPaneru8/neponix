@@ -1,0 +1,296 @@
+/*
+ * Design tokens (D-040). Scales are raw values; semantic tokens below are what apps use.
+ * Blue is the brand (trust, focus); marigold is the warm accent for progress and rewards.
+ */
+:root {
+  /* ── Scales ─────────────────────────────────────────────────────────────── */
+  --blue-50: #f0f4ff;
+  --blue-100: #dfe7ff;
+  --blue-200: #c4d2ff;
+  --blue-300: #9cb3fd;
+  --blue-400: #6f8bf8;
+  --blue-500: #4c66ef;
+  --blue-600: #3649d6;
+  --blue-700: #2d3aae;
+  --blue-800: #29348b;
+  --blue-900: #262f6d;
+  --blue-950: #171c40;
+
+  --marigold-50: #fff8eb;
+  --marigold-100: #ffedc7;
+  --marigold-200: #fed98a;
+  --marigold-300: #fdc04d;
+  --marigold-400: #fba825;
+  --marigold-500: #f5860c;
+  --marigold-600: #d86207;
+  --marigold-700: #b3440a;
+  --marigold-800: #91350f;
+  --marigold-900: #772d10;
+
+  --gray-0: #ffffff;
+  --gray-25: #fbfbfd;
+  --gray-50: #f5f6f8;
+  --gray-100: #eceef2;
+  --gray-200: #e0e3e9;
+  --gray-300: #cbd0d9;
+  --gray-400: #98a0af;
+  --gray-500: #697184;
+  --gray-600: #4e5567;
+  --gray-700: #3a4051;
+  --gray-800: #252a37;
+  --gray-850: #1c202b;
+  --gray-900: #151821;
+  --gray-950: #0c0e14;
+
+  --green-50: #edfcf3;
+  --green-100: #d3f8e1;
+  --green-500: #1fa45a;
+  --green-600: #158548;
+  --green-700: #13693c;
+  --red-50: #fef2f3;
+  --red-100: #fde3e5;
+  --red-500: #e5384f;
+  --red-600: #c9213b;
+  --red-700: #a71a31;
+  --amber-50: #fffbeb;
+  --amber-100: #fef0c7;
+  --amber-600: #b25e09;
+  --amber-700: #93470d;
+  --violet-50: #f5f3ff;
+  --violet-600: #6d4ad8;
+  --teal-50: #edfcfa;
+  --teal-600: #0f8a7e;
+
+  /* ── Typography ─────────────────────────────────────────────────────────── */
+  --font-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Helvetica Neue",
+    Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
+
+  --text-2xs: 0.6875rem; /* 11 */
+  --text-xs: 0.75rem; /* 12 */
+  --text-sm: 0.8125rem; /* 13 */
+  --text-md: 0.875rem; /* 14 */
+  --text-base: 1rem; /* 16 */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.25rem; /* 20 */
+  --text-2xl: 1.5rem; /* 24 */
+  --text-3xl: 1.875rem; /* 30 */
+  --text-4xl: 2.25rem; /* 36 */
+
+  --leading-tight: 1.25;
+  --leading-snug: 1.4;
+  --leading-normal: 1.55;
+  /* Devanagari needs extra room for matras above and below the line. */
+  --leading-devanagari: 1.75;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ── Space (4px grid) ───────────────────────────────────────────────────── */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-3-5: 14px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ── Shape, depth, motion ───────────────────────────────────────────────── */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 999px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 320ms;
+
+  --z-sticky: 10;
+  --z-nav: 20;
+  --z-overlay: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+
+  /* Touch targets: at least 44px for students on phones (WCAG 2.5.8 asks for 24px minimum). */
+  --target-min: 44px;
+
+  /* ── Semantic colours: light ────────────────────────────────────────────── */
+  color-scheme: light;
+  --color-bg: var(--gray-50);
+  --color-surface: var(--gray-0);
+  --color-surface-raised: var(--gray-0);
+  --color-surface-sunken: var(--gray-100);
+  --color-surface-hover: var(--gray-50);
+  --color-overlay: rgb(12 14 20 / 0.45);
+  --color-border: var(--gray-200);
+  --color-border-strong: var(--gray-300);
+
+  --color-text: var(--gray-900);
+  --color-text-muted: var(--gray-600);
+  --color-text-subtle: var(--gray-500);
+  --color-text-inverse: var(--gray-0);
+
+  --color-primary: var(--blue-600);
+  --color-primary-hover: var(--blue-700);
+  --color-primary-soft: var(--blue-50);
+  --color-primary-soft-border: var(--blue-200);
+  --color-primary-text: var(--blue-700);
+  --color-on-primary: var(--gray-0);
+
+  --color-accent: var(--marigold-500);
+  --color-accent-soft: var(--marigold-50);
+  --color-accent-text: var(--marigold-700);
+
+  --color-success: var(--green-600);
+  --color-success-soft: var(--green-50);
+  --color-success-text: var(--green-700);
+  --color-warning: var(--amber-600);
+  --color-warning-soft: var(--amber-50);
+  --color-warning-text: var(--amber-700);
+  --color-danger: var(--red-600);
+  --color-danger-hover: var(--red-700);
+  --color-danger-soft: var(--red-50);
+  --color-danger-text: var(--red-700);
+  --color-info-soft: var(--blue-50);
+  --color-info-text: var(--blue-700);
+  --color-violet-soft: var(--violet-50);
+  --color-violet-text: var(--violet-600);
+  --color-teal-soft: var(--teal-50);
+  --color-teal-text: var(--teal-600);
+
+  --color-focus: var(--blue-500);
+  --focus-ring: 0 0 0 3px rgb(76 102 239 / 0.35);
+
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
+  --shadow-md: 0 4px 10px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.05);
+  --shadow-lg: 0 14px 28px -6px rgb(16 24 40 / 0.14), 0 4px 8px -4px rgb(16 24 40 / 0.06);
+  --shadow-xl: 0 24px 48px -12px rgb(16 24 40 / 0.22);
+}
+
+/* ── Semantic colours: dark ─────────────────────────────────────────────── */
+/* Explicit choice. The block below repeats it for the device setting; keep both identical (tested). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: var(--gray-950);
+  --color-surface: var(--gray-900);
+  --color-surface-raised: var(--gray-850);
+  --color-surface-sunken: #10131a;
+  --color-surface-hover: var(--gray-850);
+  --color-overlay: rgb(0 0 0 / 0.6);
+  --color-border: #262b38;
+  --color-border-strong: #353b4b;
+
+  --color-text: #eef0f4;
+  --color-text-muted: #a9b0bf;
+  --color-text-subtle: #848c9d;
+  --color-text-inverse: var(--gray-950);
+
+  --color-primary: var(--blue-400);
+  --color-primary-hover: var(--blue-300);
+  --color-primary-soft: rgb(76 102 239 / 0.16);
+  --color-primary-soft-border: rgb(111 139 248 / 0.4);
+  --color-primary-text: var(--blue-300);
+  --color-on-primary: var(--gray-950);
+
+  --color-accent: var(--marigold-400);
+  --color-accent-soft: rgb(251 168 37 / 0.14);
+  --color-accent-text: var(--marigold-300);
+
+  --color-success: #3ccf7f;
+  --color-success-soft: rgb(31 164 90 / 0.16);
+  --color-success-text: #5fdc96;
+  --color-warning: #f3b13d;
+  --color-warning-soft: rgb(243 177 61 / 0.14);
+  --color-warning-text: #f6c46b;
+  --color-danger: #f26b7e;
+  --color-danger-hover: #f58b9a;
+  --color-danger-soft: rgb(229 56 79 / 0.16);
+  --color-danger-text: #f58b9a;
+  --color-info-soft: rgb(76 102 239 / 0.16);
+  --color-info-text: var(--blue-300);
+  --color-violet-soft: rgb(109 74 216 / 0.2);
+  --color-violet-text: #b9a5f7;
+  --color-teal-soft: rgb(15 138 126 / 0.2);
+  --color-teal-text: #5fd5c8;
+
+  --color-focus: var(--blue-400);
+  --focus-ring: 0 0 0 3px rgb(111 139 248 / 0.45);
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
+  --shadow-md: 0 6px 14px -4px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 16px 32px -8px rgb(0 0 0 / 0.6);
+  --shadow-xl: 0 28px 56px -12px rgb(0 0 0 / 0.7);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg: var(--gray-950);
+    --color-surface: var(--gray-900);
+    --color-surface-raised: var(--gray-850);
+    --color-surface-sunken: #10131a;
+    --color-surface-hover: var(--gray-850);
+    --color-overlay: rgb(0 0 0 / 0.6);
+    --color-border: #262b38;
+    --color-border-strong: #353b4b;
+
+    --color-text: #eef0f4;
+    --color-text-muted: #a9b0bf;
+    --color-text-subtle: #848c9d;
+    --color-text-inverse: var(--gray-950);
+
+    --color-primary: var(--blue-400);
+    --color-primary-hover: var(--blue-300);
+    --color-primary-soft: rgb(76 102 239 / 0.16);
+    --color-primary-soft-border: rgb(111 139 248 / 0.4);
+    --color-primary-text: var(--blue-300);
+    --color-on-primary: var(--gray-950);
+
+    --color-accent: var(--marigold-400);
+    --color-accent-soft: rgb(251 168 37 / 0.14);
+    --color-accent-text: var(--marigold-300);
+
+    --color-success: #3ccf7f;
+    --color-success-soft: rgb(31 164 90 / 0.16);
+    --color-success-text: #5fdc96;
+    --color-warning: #f3b13d;
+    --color-warning-soft: rgb(243 177 61 / 0.14);
+    --color-warning-text: #f6c46b;
+    --color-danger: #f26b7e;
+    --color-danger-hover: #f58b9a;
+    --color-danger-soft: rgb(229 56 79 / 0.16);
+    --color-danger-text: #f58b9a;
+    --color-info-soft: rgb(76 102 239 / 0.16);
+    --color-info-text: var(--blue-300);
+    --color-violet-soft: rgb(109 74 216 / 0.2);
+    --color-violet-text: #b9a5f7;
+    --color-teal-soft: rgb(15 138 126 / 0.2);
+    --color-teal-text: #5fd5c8;
+
+    --color-focus: var(--blue-400);
+    --focus-ring: 0 0 0 3px rgb(111 139 248 / 0.45);
+
+    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
+    --shadow-md: 0 6px 14px -4px rgb(0 0 0 / 0.55);
+    --shadow-lg: 0 16px 32px -8px rgb(0 0 0 / 0.6);
+    --shadow-xl: 0 28px 56px -12px rgb(0 0 0 / 0.7);
+  }
+}

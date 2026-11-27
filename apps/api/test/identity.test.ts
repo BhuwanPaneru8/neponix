@@ -1,0 +1,203 @@
+import type { FastifyInstance } from "fastify";
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
+import { auditLog } from "../src/db/schema/index.js";
+import { createAuth } from "../src/modules/identity/auth.js";
+import { createOrUpdateStaff } from "../src/modules/identity/staff.js";
+import { tempMediaStorage } from "./support/app.js";
+import { testDatabaseUrl, useTestDatabase } from "./support/db.js";
+
+const ORIGIN = "http://localhost:5174";
+const PASSWORD = "correct-horse-battery-staple";
+
+describe.skipIf(!testDatabaseUrl)("staff sign-in (Better Auth)", () => {
+  const ctx = useTestDatabase();
+  let app: FastifyInstance;
+
+  beforeEach(async () => {
+    const { resolver, routes } = createAuth({
+      db: ctx.db,
+      secret: "test-secret-that-is-at-least-32-characters-long",
+      baseURL: "http://localhost:4000",
+      trustedOrigins: [ORIGIN],
+      environment: "test",
+    });
+    app = await buildApp({
+      config: { LOG_LEVEL: "silent", CORS_ORIGINS: [ORIGIN], APP_VERSION: "test", NODE_ENV: "test" },
+      db: ctx.db,
+      auth: resolver,
+      authRoutes: routes,
+      mediaStorage: tempMediaStorage(),
+    });
+  });
+
+  async function signIn(email: string, password: string) {
+    return app.inject({
+      method: "POST",
+      url: "/v1/auth/sign-in/email",
+      headers: { origin: ORIGIN, "content-type": "application/json" },
+      payload: { email, password },
+    });
+  }
+
+  const cookieOf = (res: Awaited<ReturnType<typeof signIn>>) => {
+    const raw = res.headers["set-cookie"];
+    const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    return list.map((c) => c.split(";")[0]).join("; ");
+  };
+
+  it("signs a staff member in and exposes their roles at /studio/me", async () => {
+    await createOrUpdateStaff(ctx.db, {
+      email: "Admin@Example.com",
+      name: "Admin",
+      roles: ["academic_admin"],
+      password: PASSWORD,
+    });
+    const res = await signIn("admin@example.com", PASSWORD);
+    expect(res.statusCode).toBe(200);
+    const cookie = cookieOf(res);
+    expect(cookie).toContain("session_token");
+
+    const me = await app.inject({ method: "GET", url: "/v1/studio/me", headers: { cookie } });
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toMatchObject({ email: "admin@example.com", roles: ["academic_admin"] });
+
+    const programs = await app.inject({ method: "GET", url: "/v1/studio/programs", headers: { cookie } });
+    expect(programs.statusCode).toBe(200);
+  });
+
+  it("rejects a wrong password", async () => {
+    await createOrUpdateStaff(ctx.db, {
+      email: "a@example.com",
+      name: "A",
+      roles: ["author"],
+      password: PASSWORD,
+    });
+    const res = await signIn("a@example.com", "wrong-password-123");
+    expect(res.statusCode).toBe(401);
+    expect(cookieOf(res)).not.toContain("session_token");
+  });
+
+  it("has public sign-up disabled", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/auth/sign-up/email",
+      headers: { origin: ORIGIN, "content-type": "application/json" },
+      payload: { email: "new@example.com", password: PASSWORD, name: "New" },
+    });
+    expect(res.statusCode).toBeGreaterThanOrEqual(400);
+    const users = await ctx.db.sql`select 1 from users where email = 'new@example.com'`;
+    expect(users).toHaveLength(0);
+  });
+
+  it("returns 401 without a session and 403 for a user with no staff role", async () => {
+    expect((await app.inject({ method: "GET", url: "/v1/studio/me" })).statusCode).toBe(401);
+
+    await createOrUpdateStaff(ctx.db, {
+      email: "s@example.com",
+      name: "S",
+      roles: ["support"],
+      password: PASSWORD,
+    });
+    await ctx.db.sql`delete from staff_roles`;
+    const cookie = cookieOf(await signIn("s@example.com", PASSWORD));
+    expect((await app.inject({ method: "GET", url: "/v1/studio/me", headers: { cookie } })).statusCode).toBe(
+      403,
+    );
+  });
+
+  it("ends the session on sign-out", async () => {
+    await createOrUpdateStaff(ctx.db, {
+      email: "o@example.com",
+      name: "O",
+      roles: ["owner"],
+      password: PASSWORD,
+    });
+    const cookie = cookieOf(await signIn("o@example.com", PASSWORD));
+    const out = await app.inject({
+      method: "POST",
+      url: "/v1/auth/sign-out",
+      headers: { cookie, origin: ORIGIN },
+    });
+    expect(out.statusCode).toBe(200);
+    expect((await app.inject({ method: "GET", url: "/v1/studio/me", headers: { cookie } })).statusCode).toBe(
+      401,
+    );
+  });
+
+  it("audits staff creation and sign-in", async () => {
+    await createOrUpdateStaff(ctx.db, {
+      email: "x@example.com",
+      name: "X",
+      roles: ["reviewer"],
+      password: PASSWORD,
+    });
+    await signIn("x@example.com", PASSWORD);
+    const actions = (await ctx.db.orm.select({ action: auditLog.action }).from(auditLog)).map(
+      (r) => r.action,
+    );
+    expect(actions).toEqual(expect.arrayContaining(["staff.created", "auth.sign_in"]));
+  });
+
+  it("adds roles to an existing account without changing its password", async () => {
+    await createOrUpdateStaff(ctx.db, {
+      email: "r@example.com",
+      name: "R",
+      roles: ["author"],
+      password: PASSWORD,
+    });
+    const again = await createOrUpdateStaff(ctx.db, {
+      email: "r@example.com",
+      name: "R",
+      roles: ["reviewer"],
+      password: "another-password-456",
+    });
+    expect(again.created).toBe(false);
+    expect((await signIn("r@example.com", PASSWORD)).statusCode).toBe(200);
+    const roles = await ctx.db.sql<{ role: string }[]>`select role from staff_roles order by role`;
+    expect(roles.map((r) => r.role)).toEqual(["author", "reviewer"]);
+  });
+
+  it("changes a password with the current one, ends other sessions, and audits it", async () => {
+    await createOrUpdateStaff(ctx.db, {
+      email: "p@example.com",
+      name: "P",
+      roles: ["author"],
+      password: PASSWORD,
+    });
+    const other = cookieOf(await signIn("p@example.com", PASSWORD));
+    const cookie = cookieOf(await signIn("p@example.com", PASSWORD));
+    const change = (currentPassword: string, newPassword: string) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/auth/change-password",
+        headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+        payload: { currentPassword, newPassword, revokeOtherSessions: true },
+      });
+
+    expect((await change("wrong-password-123", "a-brand-new-password")).statusCode).toBe(400);
+    expect((await change(PASSWORD, "short")).statusCode).toBe(400);
+    expect((await change(PASSWORD, "a-brand-new-password")).statusCode).toBe(200);
+
+    expect((await signIn("p@example.com", PASSWORD)).statusCode).toBe(401);
+    expect((await signIn("p@example.com", "a-brand-new-password")).statusCode).toBe(200);
+    const otherSession = await app.inject({
+      method: "GET",
+      url: "/v1/studio/me",
+      headers: { cookie: other },
+    });
+    expect(otherSession.statusCode).toBe(401);
+    const audits = await ctx.db.orm.select({ action: auditLog.action }).from(auditLog);
+    expect(audits.filter((a) => a.action === "auth.password_change")).toHaveLength(1);
+  });
+
+  it("generates a strong one-time password when none is given", async () => {
+    const result = await createOrUpdateStaff(ctx.db, {
+      email: "g@example.com",
+      name: "G",
+      roles: ["author"],
+    });
+    expect(result.generatedPassword?.length).toBeGreaterThanOrEqual(20);
+    expect((await signIn("g@example.com", result.generatedPassword!)).statusCode).toBe(200);
+  });
+});

@@ -1,0 +1,78 @@
+import { render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { BlocksView } from "./blocks.js";
+
+describe("BlocksView", () => {
+  it("renders Nepali text with inline and display maths", () => {
+    const { container } = render(
+      <BlocksView
+        locale="ne"
+        blocks={[
+          {
+            type: "paragraph",
+            inlines: [
+              { t: "text", v: "बल " },
+              { t: "math", v: "F = ma" },
+            ],
+          },
+          { type: "math", latex: "a = \\frac{v-u}{t}" },
+        ]}
+      />,
+    );
+    expect(container.textContent).toContain("बल");
+    expect(container.querySelectorAll(".katex")).toHaveLength(2);
+    expect(container.querySelector(".el-math--display")).not.toBeNull();
+    expect(container.querySelector(".el-blocks")?.getAttribute("lang")).toBe("ne");
+  });
+
+  it("never turns LaTeX into raw HTML", () => {
+    const { container } = render(
+      <BlocksView
+        locale="en"
+        blocks={[{ type: "math", latex: "\\htmlClass{x}{<img src=x onerror=alert(1)>}" }]}
+      />,
+    );
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("renders callouts with a localized label and worked steps", () => {
+    const { getByText } = render(
+      <BlocksView
+        locale="en"
+        blocks={[
+          {
+            type: "callout",
+            variant: "commonMistake",
+            blocks: [{ type: "paragraph", inlines: [{ t: "text", v: "Units!" }] }],
+          },
+          {
+            type: "workedStep",
+            n: 1,
+            blocks: [{ type: "paragraph", inlines: [{ t: "text", v: "Write the formula" }] }],
+          },
+        ]}
+      />,
+    );
+    expect(getByText("Common mistake")).toBeTruthy();
+    expect(getByText("Write the formula")).toBeTruthy();
+  });
+
+  it("renders images responsively with reserved space and the media origin", () => {
+    const id = "0190d6c4-1d1f-7000-8000-000000000001";
+    const { container } = render(
+      <BlocksView
+        locale="en"
+        options={{ mediaBaseUrl: "https://api.example.com" }}
+        blocks={[{ type: "image", assetId: id, alt: "Venn diagram of A and B", width: 600, height: 400 }]}
+      />,
+    );
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("alt")).toBe("Venn diagram of A and B");
+    expect(img?.getAttribute("width")).toBe("600");
+    expect(img?.getAttribute("loading")).toBe("lazy");
+    expect(img?.getAttribute("src")).toBe(`https://api.example.com/v1/media/images/${id}/960.webp`);
+    expect(img?.getAttribute("srcset")).toBe(
+      `https://api.example.com/v1/media/images/${id}/480.webp 480w, https://api.example.com/v1/media/images/${id}/960.webp 600w`,
+    );
+  });
+});

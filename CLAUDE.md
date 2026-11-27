@@ -10,7 +10,7 @@ The founder is technical and has **delegated product and technical decisions to 
 
 ## Current phase
 
-**Development. M0 Foundation is done; next is M1 (academic and content core + Studio v1).** See `docs/engineering/roadmap.md`.
+**Development. M0 and M1 (content core + Studio v1) are done; next is M2 (student learning v1).** See `docs/engineering/roadmap.md`.
 
 ## Sources of truth (read before significant work)
 
@@ -23,22 +23,24 @@ The founder is technical and has **delegated product and technical decisions to 
 
 ## Stack (ADR-0001)
 
-npm workspaces · TypeScript strict · Fastify API (`apps/api`) · Drizzle + PostgreSQL · Zod contracts shared in `packages/contracts` · React + Vite (`apps/student`, `apps/studio`) · Vitest · Biome · GitHub Actions.
+npm workspaces · TypeScript strict · Fastify API (`apps/api`) · Drizzle + PostgreSQL · Zod contracts shared in `packages/contracts` · block renderer in `packages/renderer` · design tokens and content styles in `packages/design` (D-040) · React + Vite + React Router + TanStack Query (`apps/student`, `apps/studio`) · Vitest · Biome · GitHub Actions.
 
 ## Commands
 
 ```bash
 npm install                 # install all workspaces
 npm run check               # lint + typecheck + test + build (run before every commit)
-npm run dev:api             # API on :4000 (needs apps/api/.env, see .env.example)
-npm run dev:student         # student app on :5173 (proxies /v1 to the API)
-npm run dev:studio          # Studio on :5174
+npm run dev:api             # API on :4010 (needs apps/api/.env, see .env.example)
+npm run dev:student         # student app on :5183 (proxies /v1 to the API)
+npm run dev:studio          # Studio on :5184
 npm run db:up               # Postgres via Docker Compose (or use a local Postgres)
 npm run db:generate         # create a migration from schema changes
 npm run db:migrate          # apply migrations
+npm run staff:create -w apps/api -- --email you@example.com --name "Name" --role owner   # create a staff account
+npm run seed:dev -w apps/api   # local only: admin/author/reviewer accounts (passwords in src/scripts/seed-dev.ts)
 ```
 
-`packages/contracts` is built to `dist/`. The root scripts build it first. Rebuild it after changing contracts.
+`packages/contracts` and `packages/renderer` are built to `dist/`. The root scripts build them first. Rebuild after changing them (`npm run build:packages`).
 
 ## Code rules
 
@@ -48,6 +50,6 @@ npm run db:migrate          # apply migrations
 - **Money** is stored as integer paisa. **Times** are UTC `timestamptz`. Bikram Sambat dates are for display only.
 - **Imports:** in the API and contracts packages, relative imports use `.js` extensions (NodeNext).
 - **Tests** come with every change. A bug fix starts with a failing test.
-- **Sensitive areas** (auth, permissions, entitlements, payments, personal and minors' data, destructive migrations) need tests, a security review, and a note in the PR that senior human review is required.
+- **Sensitive areas** (auth, permissions, entitlements, payments, personal and minors' data, destructive migrations) need tests, a security review, and an entry in `docs/engineering/security-reviews.md` marking that senior human review is required.
 - **Commits:** Conventional Commits (`feat(content): …`). Commit or push only when asked. Never commit secrets (`.env*` is ignored).
 - **Push back** on features that don't clearly improve learning, accessibility, operations or sustainability.

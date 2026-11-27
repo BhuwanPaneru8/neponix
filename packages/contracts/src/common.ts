@@ -11,5 +11,7 @@ export const ProblemDetails = z.object({
   status: z.number().int(),
   detail: z.string().optional(),
   code: z.string(),
+  /** Field- or row-level problems, for example from bulk import. */
+  errors: z.array(z.object({ row: z.number().int().optional(), message: z.string() })).optional(),
 });
 export type ProblemDetails = z.infer<typeof ProblemDetails>;

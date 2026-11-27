@@ -10,7 +10,7 @@ The roadmap builds the MVP (all **E** requirements, D-020) in vertical milestone
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ---------------------- |
 | **M0 Foundation**                            | Monorepo, API skeleton with health check, both apps booting, shared contracts, database migrations wired up, CI                                                                                                     | Engineering standards             | **Done in this setup** |
 | **M1 Academic and content core + Studio v1** | Staff can build the SEE maths tree, author lessons and questions in a block editor with maths, run the review workflow, publish, and bulk import                                                                    | C-01–C-06, C-08, C-11, O-03, O-04 | 3–4 weeks              |
-| **M2 Student learning v1 + design system**   | Guest access, onboarding, browse the syllabus, read lessons (shared block renderer, KaTeX, bilingual), video playback. Design tokens and core components. Playwright end-to-end tests and the bundle budget in CI.  | S-01, S-05, L-01–L-06, H-01, H-02 | 3 weeks                |
+| **M2 Student learning v1**                   | Guest access, onboarding, browse the syllabus, read lessons (shared block renderer, KaTeX, bilingual), video playback. Student components on the design system (tokens done in M1, D-040). Playwright end-to-end tests and the bundle budget in CI.   | S-01, S-05, L-01–L-06, H-01, H-02 | 3 weeks                |
 | **M3 Practice engine**                       | Practice sets, auto-marking, written self-marking against schemes, results, mistakes, retry                                                                                                                         | P-01–P-05                         | 2–3 weeks              |
 | **M4 Progress, revision and mocks**          | Topic mastery, weak topics, spaced revision, mock builder (spec-grid validation) and timed mocks, Home "what next", progress screen                                                                                 | P-06–P-08, C-07, G-01, G-02       | 3 weeks                |
 | **M5 Offline + Android**                     | Content packs, IndexedDB store, sync endpoint, Capacitor Android app with offline video downloads, Downloads screen                                                                                                 | L-07, L-08                        | 3 weeks                |
@@ -31,5 +31,19 @@ The roadmap builds the MVP (all **E** requirements, D-020) in vertical milestone
 - a lawyer for privacy, contributor IP and past papers.
 
 If M1–M3 are ready by February 2027, the pilot may use the real platform instead of forms. That is a bonus, not a dependency.
+
+## M1 progress
+
+| Slice | Status |
+|---|---|
+| 1. Core database schema (identity, academics, content, audit) + migrations, with database-enforced integrity rules | ✅ Done |
+| 2. Academics API: programs, curriculum versions, syllabus tree (create, edit, move, delete), exams and spec grids, audited | ✅ Done |
+| 3. Content workflow rules (state machine, two-person verification) | ✅ Done (domain logic; API in slice 5) |
+| 4. Staff sign-in (Better Auth) and role guard wiring | ✅ Done, **needs senior human security review** before production (see security reviews) |
+| 5. Content API: items, versions, placements, review queue, review, publish, archive, corrections | ✅ Done |
+| 6. Studio UI: sign-in, curriculum tree, block editor with KaTeX preview, answer and marking-scheme editors, placements, review queue, review, publish, corrections, archive | ✅ Done, verified end to end in a browser. Not yet in the UI: exam spec-grid editor, media upload, change-password screen. |
+| 7. Bulk import (C-11), contributor export (C-08), image upload (C-09), exam spec-grid editor, change password; design system (D-040) and Studio redesign (D-041) | ✅ Done, verified end to end in a browser. **Needs senior human security review** (SR-3, SR-4). |
+
+**M1 is complete.** Not in M1 by design: video upload waits for the video host (ADR-0002). Next: **M2, student learning v1**, which starts on the shared design system and renderer.
 
 **Before the first staging deploy (M2):** ADR-0002, choosing the hosting provider, error tracking and the SMS gateway.

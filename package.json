@@ -10,7 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build:packages": "npm run build -w packages/contracts",
+    "build:packages": "npm run build -w packages/contracts && npm run build -w packages/renderer",
     "dev:api": "npm run build:packages && npm run dev -w apps/api",
     "dev:student": "npm run build:packages && npm run dev -w apps/student",
     "dev:studio": "npm run build:packages && npm run dev -w apps/studio",

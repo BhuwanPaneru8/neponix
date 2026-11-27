@@ -83,6 +83,8 @@ erDiagram
 
 ### 2.1 Tables by module
 
+**Naming:** in SQL, tables are plural snake_case (`users`, `item_versions`, `exam_spec_rows`). The names below are the conceptual entities.
+
 **identity**
 
 | Table                                                       | Key columns                                                                                         | Notes                                                               |

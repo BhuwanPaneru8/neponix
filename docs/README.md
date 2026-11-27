@@ -27,6 +27,7 @@ Folders are created when their stage begins. No empty placeholders.
 | [product/01 – PRD v1](product/01-stage2-prd.md)                                  | Draft v0.1              |
 | [engineering/standards.md](engineering/standards.md) | v0.2 |
 | [engineering/roadmap.md](engineering/roadmap.md) | v1.0 |
+| [engineering/security-reviews.md](engineering/security-reviews.md) | Living |
 | [product/02 – Product architecture](product/02-stage3-product-architecture.md) | v1.0 |
 | [architecture/01 – Technical architecture](architecture/01-stage4-technical-architecture.md) | v1.0 |
 | [decisions/ADR-0001 – Technology stack](decisions/ADR-0001-technology-stack.md) | Accepted |

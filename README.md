@@ -2,7 +2,7 @@
 
 A trusted, curriculum-aligned study platform that gives every student in Nepal clear explanations, the right practice, honest feedback, and a plan for what to study next. It is free at its core and built to work on low-end phones and weak connections.
 
-> **Status:** development. **Milestone M0 (foundation) is done; M1 is next.** See the [roadmap](docs/engineering/roadmap.md).
+> **Status:** development. **M0 (foundation) and M1 (content core + Studio) are done; M2 (student learning) is next.** See the [roadmap](docs/engineering/roadmap.md).
 
 ## Quick start
 
@@ -12,9 +12,10 @@ Requirements: Node.js 24+ (see `.nvmrc`) and PostgreSQL 16+ (local, or `npm run 
 npm install
 cp .env.example apps/api/.env      # then adjust DATABASE_URL
 npm run check                      # lint, typecheck, test, build
-npm run dev:api                    # http://localhost:4000/v1/health
-npm run dev:student                # http://localhost:5173
-npm run dev:studio                 # http://localhost:5174
+npm run dev:api                    # http://localhost:4010/v1/health
+npm run dev:student                # http://localhost:5183
+npm run dev:studio                 # http://localhost:5184
+npm run seed:dev -w apps/api       # local only: admin, author and reviewer accounts
 ```
 
 ## Repository
@@ -23,7 +24,9 @@ npm run dev:studio                 # http://localhost:5174
 apps/api             Fastify API (modular monolith)
 apps/student         Student app (web/PWA; Android via Capacitor from M5)
 apps/studio          Internal content Studio
-packages/contracts   Zod schemas shared by API and apps
+packages/contracts   Zod schemas and shared logic used by API and apps
+packages/renderer    Renders content blocks (maths, images) for Studio and students
+packages/design      Design tokens, base styles and content typography
 docs/                Strategy, product, architecture, decisions, engineering
 ```
 

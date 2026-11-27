@@ -92,7 +92,8 @@ A change is done when:
 
 ## 7. Code quality
 
-- **Formatter and linter** run automatically, on commit and in CI. Style is not a review topic (Biome: `npm run lint`, `npm run format`).
+- **Formatter and linter** run automatically, on commit and in CI. Style is not a review topic (Biome: `npm run lint`, `npm run format`). Two lint rules are off for CSS, by design: `noDescendingSpecificity`, because component styles go base → variant → state; and `noImportantStyles` in `packages/design/src/base.css` only, because reduced motion and screen-reader-only text must override everything.
+- **Styles use design tokens** from `@elearning/design` (D-040): semantic colour tokens, never raw hex values, in app CSS. New text colour pairs are added to the contrast test in `packages/design/test`.
 - **Strict typing everywhere** the language allows.
 - **Names are descriptive.** No abbreviations beyond common ones (`id`, `url`).
 - **Errors:** fail loudly at the boundary; never swallow exceptions; give users a helpful message, and send details to error tracking.
