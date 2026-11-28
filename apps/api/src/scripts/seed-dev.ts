@@ -52,6 +52,12 @@ if (config.NODE_ENV === "production") {
   console.error("seed-dev refuses to run with NODE_ENV=production");
   process.exit(1);
 }
+// Its accounts and passwords are public fixtures, so it only ever touches a database on this machine.
+const dbHost = new URL(config.DATABASE_URL).hostname;
+if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(dbHost)) {
+  console.error(`seed-dev only runs against a local database (got host "${dbHost}")`);
+  process.exit(1);
+}
 
 const db = createDatabase(config.DATABASE_URL);
 try {

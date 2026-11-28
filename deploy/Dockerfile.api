@@ -28,6 +28,8 @@ COPY apps/studio/package.json apps/studio/
 RUN npm ci --omit=dev -w apps/api -w packages/contracts && npm cache clean --force
 COPY --from=build /app/packages/contracts/dist packages/contracts/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
+# Development seeds (public fixture passwords) never ship in the production image.
+RUN rm -f apps/api/dist/scripts/seed-*.js apps/api/dist/scripts/seed-*.js.map && rm -rf apps/api/dist/scripts/curriculum
 COPY apps/api/drizzle apps/api/drizzle
 WORKDIR /app/apps/api
 RUN mkdir -p /data/media && chown -R node:node /data

@@ -1,8 +1,10 @@
-# E-Learning Platform (Nepal)
+# Neponix
+
+**Nepal's accessible, trusted digital learning platform.**
 
 A trusted, curriculum-aligned study platform that gives every student in Nepal clear explanations, the right practice, honest feedback, and a plan for what to study next. It is free at its core and built to work on low-end phones and weak connections.
 
-> **Status:** development. **M0 (foundation) and M1 (content core + Studio) are done; M2 (student learning) is next.** See the [roadmap](docs/engineering/roadmap.md).
+> **Status:** development. M0–M4 are done: Studio (content core), student learning, practice, progress, revision and mocks. Next: the first staging deploy on Oracle Cloud, a public website and SEO, and real content. See the [roadmap](docs/engineering/roadmap.md) and the [charter](docs/product/00-neponix-charter.md).
 
 ## Quick start
 
@@ -15,7 +17,7 @@ npm run check                      # lint, typecheck, test, build
 npm run dev:api                    # http://localhost:4010/v1/health
 npm run dev:student                # http://localhost:5183
 npm run dev:studio                 # http://localhost:5184
-npm run seed:dev -w apps/api       # local only: admin, author and reviewer accounts
+npm run seed:dev -w apps/api       # local only: role-based dev accounts (public fixture passwords; refuses non-local databases)
 ```
 
 ## Repository
@@ -44,3 +46,12 @@ docs/                Strategy, product, architecture, decisions, engineering
 ## Principles
 
 Education first. Students first. Simplicity first. Build less, but build it exceptionally well.
+
+## Licence
+
+- **Code:** [GNU AGPL-3.0](LICENSE). You may use, study, change and share it. If you run a modified version as a service, you must publish your changes under the same licence.
+- **Not covered:** the **Neponix name and logo** are reserved and may not be used for other products. Learning content (lessons, questions, explanations) lives in the platform's database, not in this repository, and is not licensed here.
+
+## Security
+
+Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md). Never open a public issue for a security problem.
