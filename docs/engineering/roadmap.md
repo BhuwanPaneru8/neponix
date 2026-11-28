@@ -68,6 +68,32 @@ If M1–M3 are ready by February 2027, the pilot may use the real platform inste
 
 **M3 is complete.** Responses reach the server with accounts and sync (M6). Next: **M4, progress, revision and mocks** (topic mastery, weak topics, spaced revision, mock builder and timed mocks).
 
+## M4 progress
+
+| Slice | Status |
+|---|---|
+| 1. Mastery engine (`@elearning/contracts/mastery`), spaced revision endpoint (`GET /v1/practice/revision`), student Progress screen (`/progress`), Home & Practice revision cards, subject mastery badges, `table` content block & `0.5`-mark SEE rubrics | ✅ Done |
+| 2. Studio mock paper builder with SEE spec-grid validation (C-07), `mock_papers` migration (`0002_mock_papers`), atomic key-withheld mock submission API, and timed student mock runner with SEE grade estimate & topic breakdown (P-08) | ✅ Done |
+
+**M4 is complete.**
+
+## Stabilisation (2026-11-28)
+
+Work done outside the planned sequence (learner accounts and sync, staff governance, classrooms, ops, BS calendar, offline packs) was reviewed and hardened. Decisions D-056 to D-063; security reviews SR-6 to SR-9.
+
+| Status | Item |
+|---|---|
+| ✅ Implemented | Mastery and revision; mocks; offline chapter packs; optional learner accounts with a consent gate; cloud sync; staff governance; audit log page; mistake-report triage page; classrooms; platform notices; BS dates |
+| ⚠️ Partial | Guardian consent is declared, not verified (needs the SMS gateway); BS table verified only at year starts; classroom activity counts are platform-wide |
+| ❌ Not implemented | Public website and SEO layer (charter Part A/H); account deletion and data export (**P0 before launch**); hosting, staging, backups, error tracking (ADR-0002); payments; analytics metric definitions; video (L-05) |
+| 🧾 Debt | Indexes, CHECKs and triggers from migrations 0003–0007 are not modelled in the Drizzle schema (harmless; document them when touched); classrooms SQL belongs in a `repo.ts` (D-062); staff_role enum order differs between the database and the schema |
+
+**Next, in order (charter P0 first):**
+1. **Ship-readiness:** ✅ ADR-0002 hosting decided (Oracle Always Free) and the deploy kit was verified locally (`deploy/`). Still to do: the first deploy on the Oracle VM, the offsite backup remote, uptime alerts and error tracking, account deletion and export. Video host and SMS gateway are still open.
+2. **Public website and SEO (charter Part A/H):** server-rendered public pages for subjects, chapters, lessons and questions that work without an account, with sitemaps and bilingual metadata.
+3. **Real content pipeline:** load the Class 10 Compulsory Maths master sheet and model papers through CSV import and review in Studio.
+4. **M5 Android:** a packaged app (TWA) once staging exists.
+
 The Studio queue for mistake reports (C-10) stays in M6 as planned; reports are already stored against the exact version.
 
 **Before the first staging deploy (M2):** ADR-0002, choosing the hosting provider, error tracking and the SMS gateway.

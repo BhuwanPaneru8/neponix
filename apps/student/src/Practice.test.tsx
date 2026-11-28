@@ -246,6 +246,159 @@ describe("practice session", () => {
     const back = (await screen.findByRole("link", { name: "Back to the subject" })) as HTMLAnchorElement;
     expect(back.getAttribute("href")).toBe(`/subjects/${subject}`);
   });
+
+  it("serves spaced revision for due topics and renders /progress and subject mastery badges", async () => {
+    const curriculum = "00000000-0000-4000-8000-000000000001";
+    const subject = "00000000-0000-4000-8000-000000000010";
+    const chapter = "00000000-0000-4000-8000-000000000011";
+    const strongTopic = "00000000-0000-4000-8000-000000000013";
+    const oldDate = "2026-11-01T10:00:00.000Z";
+    const outlineResponse = {
+      program: { id: "p", code: "see", nameNe: "एसईई", nameEn: "SEE" },
+      subjects: [
+        {
+          id: subject,
+          kind: "subject",
+          code: "maths",
+          titleNe: "गणित",
+          titleEn: "Compulsory Mathematics",
+          counts: { lessons: 2, notes: 0, examples: 0, practice: 2 },
+          children: [
+            {
+              id: chapter,
+              kind: "chapter",
+              code: "sets",
+              titleNe: "समूह",
+              titleEn: "Sets",
+              counts: { lessons: 2, notes: 0, examples: 0, practice: 2 },
+              children: [
+                {
+                  id: topic,
+                  kind: "topic",
+                  code: "venn",
+                  titleNe: "भेन चित्र",
+                  titleEn: "Venn diagrams",
+                  counts: { lessons: 1, notes: 0, examples: 0, practice: 1 },
+                  children: [],
+                },
+                {
+                  id: strongTopic,
+                  kind: "topic",
+                  code: "union",
+                  titleNe: "युनियन",
+                  titleEn: "Union",
+                  counts: { lessons: 1, notes: 0, examples: 0, practice: 1 },
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    localStorage.setItem(
+      "learn.prefs.v1",
+      JSON.stringify({ version: 1, onboarded: true, locale: "en", subjects: [subject], doneTopics: [] }),
+    );
+    localStorage.setItem(
+      "learn.practice.v1",
+      JSON.stringify({
+        version: 1,
+        sessions: [
+          {
+            id: uuidv7(),
+            kind: "topic",
+            nodeId: topic,
+            title: { ne: "भेन चित्र", en: "Venn diagrams" },
+            startedAt: oldDate,
+            finishedAt: oldDate,
+            responses: [
+              {
+                id: uuidv7(),
+                itemId: questions[0]?.itemId,
+                versionId: questions[0]?.versionId,
+                questionType: "mcq",
+                score: 0,
+                maxScore: 1,
+                marking: "auto",
+                answeredAt: oldDate,
+                preview: { en: [{ t: "text", v: "2 + 2 = ?" }] },
+                nodeId: topic,
+              },
+              {
+                id: uuidv7(),
+                itemId: questions[1]?.itemId,
+                versionId: questions[1]?.versionId,
+                questionType: "numeric",
+                score: 1,
+                maxScore: 1,
+                marking: "auto",
+                answeredAt: new Date().toISOString(),
+                preview: { en: [{ t: "text", v: "Find n_o(M)" }] },
+                nodeId: strongTopic,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    reloadPrefs();
+    reloadPractice();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        if (input === "/v1/catalog")
+          return Response.json({
+            programs: [
+              {
+                id: "p",
+                code: "see",
+                nameNe: "एसईई",
+                nameEn: "SEE",
+                curriculumId: curriculum,
+                versionLabel: "2078",
+              },
+            ],
+          });
+        if (input === `/v1/curricula/${curriculum}/outline`) return Response.json(outlineResponse);
+        if (input.startsWith("/v1/practice/revision?nodes="))
+          return Response.json({ questions: [questions[0]] });
+        if (input === "/v1/practice/check")
+          return Response.json({
+            correct: true,
+            score: 1,
+            maxScore: 1,
+            answer: keys[questions[0]?.versionId as string],
+          });
+        return Response.json({}, { status: 404 });
+      }),
+    );
+
+    const user = userEvent.setup();
+    render(<App initialPath="/progress" />);
+    expect(await screen.findByRole("heading", { name: "My progress" })).toBeTruthy();
+    expect(screen.getByText("Topics to focus on")).toBeTruthy();
+    expect(screen.getByText("Strong topics")).toBeTruthy();
+    expect(screen.getByText("1 strong · 0 building · 1 needs work")).toBeTruthy();
+
+    await user.click(screen.getByRole("link", { name: /Start revision/ }));
+    expect(await screen.findByText("Question 1 of 1")).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: /4/ }));
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    await user.click(await screen.findByRole("button", { name: /See results/ }));
+    expect(await screen.findByText("Revision session")).toBeTruthy();
+
+    const stored = JSON.parse(localStorage.getItem("learn.practice.v1") ?? "{}");
+    expect(stored.sessions[0].kind).toBe("revision");
+
+    // Subject syllabus shows updated mastery badges (Union strong, Venn diagrams still needs work after 1 miss + 1 hit).
+    cleanup();
+    render(<App initialPath={`/subjects/${subject}`} />);
+    expect(await screen.findByRole("heading", { name: "Compulsory Mathematics" })).toBeTruthy();
+    expect(screen.getByText("Strong")).toBeTruthy();
+    expect(screen.getByText("Needs work")).toBeTruthy();
+  });
 });
 
 describe("uuidv7", () => {

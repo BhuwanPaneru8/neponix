@@ -40,6 +40,7 @@ export type ReviewDecision = z.infer<typeof ReviewDecision>;
 export const ContentReportReason = z.enum(["wrong_answer", "unclear", "typo", "broken_media", "other"]);
 export type ContentReportReason = z.infer<typeof ContentReportReason>;
 export const ContentReportStatus = z.enum(["open", "confirmed", "rejected", "resolved"]);
+export type ContentReportStatus = z.infer<typeof ContentReportStatus>;
 
 // ── Version content ────────────────────────────────────────────────────────────
 
@@ -77,7 +78,14 @@ export const ShortExactAnswer = z.object({
   caseSensitive: z.boolean().default(false),
   explanation,
 });
-export const SchemeStep = z.object({ step: LocalizedBlocks, marks: z.number().int().min(1).max(20) });
+const halfMark = (min: number, max: number) =>
+  z
+    .number()
+    .min(min)
+    .max(max)
+    .refine((n) => Number.isInteger(n * 2), "must be in 0.5-mark steps");
+
+export const SchemeStep = z.object({ step: LocalizedBlocks, marks: halfMark(0.5, 20) });
 export const WrittenAnswer = z.object({
   type: z.enum(["written_vsaq", "written_saq", "written_laq"]),
   modelAnswer: LocalizedBlocks,
@@ -97,7 +105,7 @@ export type QuestionAnswer = z.infer<typeof QuestionAnswer>;
 
 export const ItemMeta = z.object({
   difficulty: z.number().int().min(1).max(5).optional(),
-  marks: z.number().int().min(1).max(50).optional(),
+  marks: halfMark(0.5, 50).optional(),
   pastPaperRef: z.string().max(100).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   /** Short label shown in Studio lists. */
@@ -143,7 +151,7 @@ export function submitProblems(
       problems.push("Describe every marking scheme step");
     }
     const total = answer.scheme.reduce((sum, s) => sum + s.marks, 0);
-    if (meta.marks !== undefined && total !== meta.marks) {
+    if (meta.marks !== undefined && Math.abs(total - meta.marks) > 1e-9) {
       problems.push(`Marking scheme adds up to ${total}, but the question is worth ${meta.marks}`);
     }
   }
@@ -267,3 +275,38 @@ export const ItemCounts = z.object({
   reviewQueue: z.number().int(),
 });
 export type ItemCounts = z.infer<typeof ItemCounts>;
+
+// ── Mistake reports triage (C-10) ─────────────────────────────────────────────
+
+export const ContentReportQuery = z.object({
+  status: ContentReportStatus.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ContentReportQuery = z.infer<typeof ContentReportQuery>;
+
+export const ContentReportDetail = z.object({
+  id: z.uuid(),
+  itemId: z.uuid(),
+  itemVersionId: z.uuid(),
+  itemKind: ItemKind,
+  itemTitle: z.string().nullable(),
+  versionNo: z.number().int(),
+  reason: ContentReportReason,
+  note: z.string().nullable(),
+  status: ContentReportStatus,
+  resolvedBy: z.uuid().nullable(),
+  resolvedAt: z.iso.datetime().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type ContentReportDetail = z.infer<typeof ContentReportDetail>;
+
+export const UpdateContentReport = z.object({ status: ContentReportStatus });
+export type UpdateContentReport = z.infer<typeof UpdateContentReport>;
+
+export const ContentReportCounts = z.object({
+  open: z.number().int(),
+  confirmed: z.number().int(),
+  rejected: z.number().int(),
+  resolved: z.number().int(),
+});
+export type ContentReportCounts = z.infer<typeof ContentReportCounts>;

@@ -15,22 +15,33 @@ import type { AppConfig } from "./config/env.js";
 import type { Database } from "./db/client.js";
 import type { AuthResolver } from "./lib/auth.js";
 import { AppError, forbidden } from "./lib/errors.js";
+import { registerIdempotency } from "./lib/idempotency.js";
+import { createMetricsCollector, registerRequestMetrics } from "./lib/metrics.js";
+import { createPostgresRateLimitStore } from "./lib/rate-limit-store.js";
 import { academicsRoutes } from "./modules/academics/routes.js";
 import { createAcademicsService } from "./modules/academics/service.js";
+import { assessmentPublicRoutes, assessmentStudioRoutes } from "./modules/assessment/routes.js";
+import { createAssessmentService } from "./modules/assessment/service.js";
+import { classroomStudentRoutes, classroomStudioRoutes } from "./modules/classrooms/routes.js";
+import { createClassroomsService } from "./modules/classrooms/service.js";
 import { contentRoutes } from "./modules/content/routes.js";
 import { createContentService } from "./modules/content/service.js";
 import { healthRoutes } from "./modules/health/routes.js";
-import { identityRoutes } from "./modules/identity/routes.js";
+import { identityRoutes, learnerIdentityRoutes } from "./modules/identity/routes.js";
 import { createIdentityService } from "./modules/identity/service.js";
 import { learnRoutes } from "./modules/learn/routes.js";
 import { createLearnService } from "./modules/learn/service.js";
 import { mediaPublicRoutes, mediaStudioRoutes } from "./modules/media/routes.js";
 import { createMediaService } from "./modules/media/service.js";
 import type { MediaStorage } from "./modules/media/storage.js";
+import { opsRoutes, publicOpsRoutes } from "./modules/ops/routes.js";
+import { syncRoutes } from "./modules/sync/routes.js";
+import { createSyncService } from "./modules/sync/service.js";
 
 export interface AppDeps {
   config: Pick<AppConfig, "LOG_LEVEL" | "CORS_ORIGINS" | "APP_VERSION" | "NODE_ENV"> & {
     TRUST_PROXY?: boolean | string;
+    RATE_LIMIT_STORE?: "memory" | "postgres";
   };
   db: Database;
   auth: AuthResolver;
@@ -49,6 +60,9 @@ export async function buildApp({
 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: config.TRUST_PROXY ?? false,
+    bodyLimit: 2 * 1024 * 1024,
+    requestTimeout: 30_000,
+    keepAliveTimeout: 65_000,
     logger: {
       level: config.LOG_LEVEL,
       // Never log credentials or personal data (engineering standards §9).
@@ -56,8 +70,14 @@ export async function buildApp({
     },
   }).withTypeProvider<ZodTypeProvider>();
 
+  const metrics = createMetricsCollector();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  registerRequestMetrics(app, metrics);
+  app.addHook("onSend", async (request, reply, payload) => {
+    reply.header("x-request-id", request.id);
+    return payload;
+  });
 
   await app.register(helmet);
   await app.register(cors, { origin: config.CORS_ORIGINS, credentials: true });
@@ -113,16 +133,39 @@ export async function buildApp({
       v1.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());
       if (authRoutes) await v1.register(authRoutes);
       // Modules talk to each other only through their services.
+      let contentRef: ReturnType<typeof createContentService> | null = null;
       const identity = createIdentityService(db);
-      const academics = createAcademicsService(db);
+      const academics = createAcademicsService(db, {
+        hasPlacementsInNodes: (nodeIds) =>
+          contentRef ? contentRef.hasPlacementsInNodes(nodeIds) : Promise.resolve(false),
+      });
       const content = createContentService(db, {
         resolveNodeCodes: academics.resolveNodeCodes,
         usersByIds: identity.usersByIds,
       });
+      contentRef = content;
       const media = createMediaService(db, mediaStorage);
+      const assessment = createAssessmentService(db, { academics, content });
+      const classrooms = createClassroomsService(db, {
+        assertMayStoreLearningData: identity.assertMayStoreLearningData,
+      });
+      const rateLimitStore =
+        config.RATE_LIMIT_STORE === "postgres" ? createPostgresRateLimitStore(db) : undefined;
 
+      registerIdempotency(app, db);
       await v1.register(mediaPublicRoutes(media));
-      await v1.register(learnRoutes(createLearnService(academics, content)));
+      await v1.register(publicOpsRoutes(db));
+      await v1.register(learnRoutes(createLearnService(academics, content), rateLimitStore));
+      await v1.register(assessmentPublicRoutes(assessment, rateLimitStore));
+      await v1.register(learnerIdentityRoutes(identity, auth));
+      await v1.register(classroomStudentRoutes(classrooms, auth, rateLimitStore));
+      await v1.register(
+        syncRoutes(
+          createSyncService(db, { assertMayStoreLearningData: identity.assertMayStoreLearningData }),
+          auth,
+          rateLimitStore,
+        ),
+      );
       await v1.register(
         async (studio) => {
           studio.addHook("onRequest", async (request) => {
@@ -142,10 +185,13 @@ export async function buildApp({
             if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
             return payload;
           });
-          await studio.register(identityRoutes(db, identity, auth));
+          await studio.register(identityRoutes(identity, auth));
           await studio.register(academicsRoutes(academics, auth));
+          await studio.register(assessmentStudioRoutes(assessment, auth));
+          await studio.register(classroomStudioRoutes(classrooms, auth));
           await studio.register(contentRoutes(content, auth));
           await studio.register(mediaStudioRoutes(media, auth));
+          await studio.register(opsRoutes({ db, metrics, auth }));
         },
         { prefix: "/studio" },
       );

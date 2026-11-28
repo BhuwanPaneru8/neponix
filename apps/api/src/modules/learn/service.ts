@@ -1,7 +1,10 @@
 import {
   type Catalog,
+  type ChapterPack,
+  type ChapterPackPracticeSet,
   type CheckAnswer,
   type CreateContentReport,
+  extractPackMediaUrls,
   type Node,
   type NodeCounts,
   type NodePage,
@@ -54,6 +57,69 @@ export function createLearnService(academics: AcademicsService, content: Content
 
   const byPosition = (a: Node, b: Node) => a.position - b.position;
 
+  /** Deduplicates by itemId and interleaves across topic buckets up to `limit`. */
+  function interleaveQuestions(questions: PracticeQuestion[], limit = PRACTICE_SET_MAX): PracticeQuestion[] {
+    const seen = new Set<string>();
+    const unique = questions.filter((q) => {
+      if (seen.has(q.itemId)) return false;
+      seen.add(q.itemId);
+      return true;
+    });
+    const buckets: PracticeQuestion[][] = [];
+    const byNode = new Map<string, PracticeQuestion[]>();
+    for (const q of unique) {
+      let list = byNode.get(q.nodeId);
+      if (!list) {
+        list = [];
+        byNode.set(q.nodeId, list);
+        buckets.push(list);
+      }
+      list.push(q);
+    }
+    const picked: PracticeQuestion[] = [];
+    for (let round = 0; picked.length < limit; round++) {
+      let added = false;
+      for (const bucket of buckets) {
+        const item = bucket[round];
+        if (item) {
+          picked.push(item);
+          added = true;
+          if (picked.length >= limit) break;
+        }
+      }
+      if (!added) break;
+    }
+    return picked;
+  }
+
+  async function buildNodePage(
+    node: Node,
+    curriculumId: string,
+    nodes: readonly Node[],
+    byId: ReadonlyMap<string, Node>,
+    counts: ReadonlyMap<string, NodeCounts>,
+  ): Promise<NodePage> {
+    const path: PathNode[] = [];
+    const visited = new Set<string>([node.id]);
+    for (
+      let p = node.parentId ? byId.get(node.parentId) : undefined;
+      p && !visited.has(p.id);
+      p = p.parentId ? byId.get(p.parentId) : undefined
+    ) {
+      visited.add(p.id);
+      path.unshift(pathNode(p));
+    }
+    return {
+      node: { ...pathNode(node), curriculumId, counts: counts.get(node.id) ?? ZERO },
+      path,
+      children: nodes
+        .filter((n) => n.parentId === node.id)
+        .sort(byPosition)
+        .map((n) => ({ ...pathNode(n), counts: counts.get(n.id) ?? ZERO })),
+      items: await content.publishedOnNode(node.id),
+    };
+  }
+
   return {
     catalog: async (): Promise<Catalog> => ({ programs: await academics.catalog() }),
 
@@ -76,24 +142,57 @@ export function createLearnService(academics: AcademicsService, content: Content
       const node = byId.get(nodeId);
       if (!node) throw notFound("Topic");
       const counts = await rolledUpCounts(nodes);
-      const path: PathNode[] = [];
-      const visited = new Set<string>([node.id]);
-      for (
-        let p = node.parentId ? byId.get(node.parentId) : undefined;
-        p && !visited.has(p.id);
-        p = p.parentId ? byId.get(p.parentId) : undefined
-      ) {
-        visited.add(p.id);
-        path.unshift(pathNode(p));
+      return buildNodePage(node, curriculumId, nodes, byId, counts);
+    },
+
+    /** Bundles an entire chapter subtree (lessons, notes, worked examples, practice) for offline storage. */
+    chapterPack: async (chapterId: string): Promise<ChapterPack> => {
+      const curriculumId = await academics.curriculumOfNode(chapterId);
+      if (!curriculumId) throw notFound("Chapter");
+      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const root = byId.get(chapterId);
+      if (!root) throw notFound("Chapter");
+      const counts = await rolledUpCounts(nodes);
+
+      const subtree: Node[] = [];
+      const seen = new Set<string>();
+      const visit = (node: Node) => {
+        if (seen.has(node.id)) return;
+        seen.add(node.id);
+        subtree.push(node);
+        for (const child of nodes.filter((n) => n.parentId === node.id).sort(byPosition)) {
+          visit(child);
+        }
+      };
+      visit(root);
+
+      const nodePages = await Promise.all(
+        subtree.map((n) => buildNodePage(n, curriculumId, nodes, byId, counts)),
+      );
+      const order = subtree.map((n) => n.id);
+      const questions = await content.practiceOnNodes(order);
+      const byNode = new Map<string, PracticeQuestion[]>();
+      for (const q of questions) {
+        const list = byNode.get(q.nodeId) ?? [];
+        list.push(q);
+        byNode.set(q.nodeId, list);
       }
+      const practiceSets: ChapterPackPracticeSet[] = [];
+      for (const id of order) {
+        const list = byNode.get(id);
+        if (list && list.length > 0) practiceSets.push({ nodeId: id, questions: list });
+      }
+
       return {
-        node: { ...pathNode(node), curriculumId, counts: counts.get(node.id) ?? ZERO },
-        path,
-        children: nodes
-          .filter((n) => n.parentId === node.id)
-          .sort(byPosition)
-          .map((n) => ({ ...pathNode(n), counts: counts.get(n.id) ?? ZERO })),
-        items: await content.publishedOnNode(node.id),
+        packVersion: 1,
+        chapterId,
+        generatedAt: new Date().toISOString(),
+        chapter: pathNode(root),
+        nodes: nodePages,
+        practiceSets,
+        mediaUrls: extractPackMediaUrls(nodePages, practiceSets),
+        itemCount: nodePages.reduce((sum, p) => sum + p.items.length, 0),
       };
     },
 
@@ -117,39 +216,31 @@ export function createLearnService(academics: AcademicsService, content: Content
       const rank = new Map(order.map((id, i) => [id, i]));
       const questions = await content.practiceOnNodes(order);
       questions.sort((a, b) => (rank.get(a.nodeId) ?? 0) - (rank.get(b.nodeId) ?? 0));
-      const seen = new Set<string>();
-      const unique = questions.filter((q) => {
-        if (seen.has(q.itemId)) return false;
-        seen.add(q.itemId);
-        return true;
-      });
-      if (unique.length <= PRACTICE_SET_MAX) return { questions: unique };
-      // Distribute across descendant topics so chapter practice reaches beyond the first topic.
-      const buckets: PracticeQuestion[][] = [];
-      const byNode = new Map<string, PracticeQuestion[]>();
-      for (const q of unique) {
-        let list = byNode.get(q.nodeId);
-        if (!list) {
-          list = [];
-          byNode.set(q.nodeId, list);
-          buckets.push(list);
-        }
-        list.push(q);
-      }
-      const picked: PracticeQuestion[] = [];
-      for (let round = 0; picked.length < PRACTICE_SET_MAX; round++) {
-        let added = false;
-        for (const bucket of buckets) {
-          const item = bucket[round];
-          if (item) {
-            picked.push(item);
-            added = true;
-            if (picked.length >= PRACTICE_SET_MAX) break;
+      return { questions: interleaveQuestions(questions) };
+    },
+
+    /** Interleaved revision questions across the learner's weak or due topics (P-06, P-07). */
+    revisionSet: async (nodeIds: readonly string[]): Promise<PracticeSet> => {
+      const curriculumNodes = new Map<string, Set<string> | null>();
+      const activeIds: string[] = [];
+      for (const id of nodeIds) {
+        const curriculumId = await academics.curriculumOfNode(id);
+        if (!curriculumId) continue;
+        if (!curriculumNodes.has(curriculumId)) {
+          try {
+            const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+            curriculumNodes.set(curriculumId, new Set(nodes.map((n) => n.id)));
+          } catch {
+            curriculumNodes.set(curriculumId, null);
           }
         }
-        if (!added) break;
+        if (curriculumNodes.get(curriculumId)?.has(id)) activeIds.push(id);
       }
-      return { questions: picked };
+      if (activeIds.length === 0) return { questions: [] };
+      const rank = new Map(activeIds.map((id, i) => [id, i]));
+      const questions = await content.practiceOnNodes(activeIds);
+      questions.sort((a, b) => (rank.get(a.nodeId) ?? 0) - (rank.get(b.nodeId) ?? 0));
+      return { questions: interleaveQuestions(questions) };
     },
 
     practiceItems: async (itemIds: readonly string[]) => ({

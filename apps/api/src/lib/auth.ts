@@ -23,6 +23,15 @@ declare module "fastify" {
   }
 }
 
+/** Requires any signed-in user (learner or staff); throws 401 when unauthenticated. */
+export function requireUser(auth: AuthResolver) {
+  return async (request: FastifyRequest, _reply: FastifyReply): Promise<void> => {
+    const user = await auth.resolve(request);
+    if (!user) throw unauthorized();
+    request.user = user;
+  };
+}
+
 /** Requires a signed-in user holding at least one of the given staff roles. */
 export function requireStaff(auth: AuthResolver, roles: readonly StaffRole[]) {
   return async (request: FastifyRequest, _reply: FastifyReply): Promise<void> => {
@@ -33,5 +42,21 @@ export function requireStaff(auth: AuthResolver, roles: readonly StaffRole[]) {
   };
 }
 
-export const ANY_STAFF: readonly StaffRole[] = ["author", "reviewer", "academic_admin", "support", "owner"];
+export const ANY_STAFF: readonly StaffRole[] = [
+  "author",
+  "reviewer",
+  "teacher",
+  "academic_admin",
+  "support",
+  "owner",
+];
 export const CURRICULUM_EDITORS: readonly StaffRole[] = ["academic_admin", "owner"];
+export const SUPER_ADMINS: readonly StaffRole[] = ["owner"];
+export const ADMINS: readonly StaffRole[] = ["academic_admin", "owner"];
+/**
+ * Platform-wide learner data (directory, company overview). Teachers are deliberately absent:
+ * they see only learners who joined their own classrooms (D-057, charter Part E).
+ */
+export const LEARNER_VIEWERS: readonly StaffRole[] = ["owner", "academic_admin", "support"];
+export const CREATOR_ROLES: readonly StaffRole[] = ["author", "teacher", "academic_admin", "owner"];
+export const REVIEWER_ROLES: readonly StaffRole[] = ["reviewer", "teacher", "academic_admin", "owner"];

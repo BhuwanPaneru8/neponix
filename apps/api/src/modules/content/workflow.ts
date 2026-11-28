@@ -15,6 +15,7 @@ export type WorkflowAction = "edit" | "submit" | "approve" | "request_changes" |
 export interface VersionFacts {
   state: VersionState;
   authorId: string;
+  lastEditedBy?: string | null;
 }
 
 export type WorkflowDecision =
@@ -22,7 +23,8 @@ export type WorkflowDecision =
   | { ok: false; code: "invalid_transition" | "forbidden" | "self_review"; reason: string };
 
 const ADMINS: readonly StaffRole[] = ["academic_admin", "owner"];
-const REVIEWERS: readonly StaffRole[] = ["reviewer", ...ADMINS];
+const CREATORS: readonly StaffRole[] = ["author", "teacher", ...ADMINS];
+const REVIEWERS: readonly StaffRole[] = ["reviewer", "teacher", ...ADMINS];
 const EDITABLE: readonly VersionState[] = ["draft", "changes_requested"];
 
 const RULES: Record<
@@ -54,7 +56,7 @@ export function decide(action: WorkflowAction, version: VersionFacts, actor: Aut
   switch (action) {
     case "edit":
     case "submit":
-      if (!(isAuthor || hasAny(actor, ADMINS))) {
+      if (!((isAuthor && hasAny(actor, CREATORS)) || hasAny(actor, ADMINS))) {
         return { ok: false, code: "forbidden", reason: "Only the author or an academic admin can do this" };
       }
       break;
@@ -62,7 +64,9 @@ export function decide(action: WorkflowAction, version: VersionFacts, actor: Aut
     case "request_changes":
       if (!hasAny(actor, REVIEWERS))
         return { ok: false, code: "forbidden", reason: "Reviewer role required" };
-      if (isAuthor) return { ok: false, code: "self_review", reason: "You cannot review your own work" };
+      if (isAuthor || (version.lastEditedBy !== null && version.lastEditedBy === actor.id)) {
+        return { ok: false, code: "self_review", reason: "You cannot review work you authored or edited" };
+      }
       break;
     case "publish":
     case "archive":

@@ -47,6 +47,9 @@ export const items = pgTable(
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    latestVersionId: uuid("latest_version_id").references((): AnyPgColumn => itemVersions.id, {
+      onDelete: "set null",
+    }),
     publishedVersionId: uuid("published_version_id").references((): AnyPgColumn => itemVersions.id, {
       onDelete: "set null",
     }),
@@ -75,6 +78,7 @@ export const itemVersions = pgTable(
     authorId: uuid("author_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    lastEditedBy: uuid("last_edited_by").references(() => users.id, { onDelete: "set null" }),
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     ...timestamps,

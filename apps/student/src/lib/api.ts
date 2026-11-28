@@ -1,13 +1,31 @@
 import type {
   Catalog,
+  ChapterPack,
   CheckResult,
+  ConsentRecord,
+  ConsentStatus,
   ContentReportReason,
   NodePage,
   Outline,
   PracticeQuestion,
   PracticeSet,
+  PublicMockDetail,
+  PublicMockPaper,
+  RecordConsentRequest,
   StudentAnswer,
+  SubmitMockAnswer,
+  SubmitMockResult,
+  SyncPullResponse,
+  SyncPushRequest,
+  SyncPushResponse,
 } from "@elearning/contracts";
+import { uuidv7 } from "./uuid.js";
+
+export interface AuthSessionUser {
+  id: string;
+  name: string;
+  email: string;
+}
 
 /**
  * Student API calls. Types come from the shared contracts, but only as types: the student bundle
@@ -23,8 +41,12 @@ export class HttpError extends Error {
   }
 }
 
-async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(path, signal ? { signal } : {});
+async function get<T>(path: string, signal?: AbortSignal, credentials?: RequestCredentials): Promise<T> {
+  const init: RequestInit = {
+    ...(signal ? { signal } : {}),
+    ...(credentials ? { credentials } : {}),
+  };
+  const res = await fetch(path, init);
   if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
   return (await res.json()) as T;
 }
@@ -34,8 +56,12 @@ export const api = {
   outline: (curriculumId: string, signal?: AbortSignal) =>
     get<Outline>(`/v1/curricula/${curriculumId}/outline`, signal),
   node: (id: string, signal?: AbortSignal) => get<NodePage>(`/v1/nodes/${id}`, signal),
+  chapterPack: (chapterId: string, signal?: AbortSignal) =>
+    get<ChapterPack>(`/v1/packs/chapters/${chapterId}`, signal),
   practiceSet: (nodeId: string, signal?: AbortSignal) =>
     get<PracticeSet>(`/v1/nodes/${nodeId}/practice`, signal),
+  revisionSet: (nodeIds: string[], signal?: AbortSignal) =>
+    get<PracticeSet>(`/v1/practice/revision?nodes=${encodeURIComponent(nodeIds.join(","))}`, signal),
   practiceItems: (itemIds: string[], signal?: AbortSignal) =>
     get<{ questions: Omit<PracticeQuestion, "nodeId">[] }>(
       `/v1/practice/items?ids=${itemIds.join(",")}`,
@@ -57,5 +83,84 @@ export const api = {
       body: JSON.stringify({ itemVersionId, reason, ...(note.trim() ? { note: note.trim() } : {}) }),
     });
     if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
+  },
+  mocks: (subjectNodeId?: string, signal?: AbortSignal) =>
+    get<PublicMockPaper[]>(
+      `/v1/mocks${subjectNodeId ? `?subjectNodeId=${encodeURIComponent(subjectNodeId)}` : ""}`,
+      signal,
+    ),
+  mock: (id: string, signal?: AbortSignal) => get<PublicMockDetail>(`/v1/mocks/${id}`, signal),
+  submitMock: async (id: string, answers: SubmitMockAnswer[]): Promise<SubmitMockResult> => {
+    const res = await fetch(`/v1/mocks/${id}/submit`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ answers }),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
+    return (await res.json()) as SubmitMockResult;
+  },
+  authSession: async (signal?: AbortSignal): Promise<{ user: AuthSessionUser } | null> => {
+    try {
+      const res = await fetch("/v1/auth/get-session", {
+        credentials: "include",
+        ...(signal ? { signal } : {}),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { user?: AuthSessionUser | null } | null;
+      return body?.user ? { user: body.user } : null;
+    } catch {
+      return null;
+    }
+  },
+  signIn: async (email: string, password: string): Promise<{ user: AuthSessionUser }> => {
+    const res = await fetch("/v1/auth/sign-in/email", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Sign-in failed (${res.status})`);
+    return (await res.json()) as { user: AuthSessionUser };
+  },
+  signUp: async (name: string, email: string, password: string): Promise<{ user: AuthSessionUser }> => {
+    const res = await fetch("/v1/auth/sign-up/email", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name, email, password }),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Sign-up failed (${res.status})`);
+    return (await res.json()) as { user: AuthSessionUser };
+  },
+  signOut: async (): Promise<void> => {
+    await fetch("/v1/auth/sign-out", {
+      method: "POST",
+      credentials: "include",
+    });
+  },
+  consentStatus: (signal?: AbortSignal) => get<ConsentStatus>("/v1/consents", signal, "include"),
+  recordConsent: async (payload: RecordConsentRequest): Promise<ConsentRecord> => {
+    const res = await fetch("/v1/consents", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Consent save failed (${res.status})`);
+    return (await res.json()) as ConsentRecord;
+  },
+  syncPull: (signal?: AbortSignal) => get<SyncPullResponse>("/v1/sync", signal, "include"),
+  syncPush: async (payload: SyncPushRequest): Promise<SyncPushResponse> => {
+    const res = await fetch("/v1/sync", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": uuidv7(),
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
+    return (await res.json()) as SyncPushResponse;
   },
 };

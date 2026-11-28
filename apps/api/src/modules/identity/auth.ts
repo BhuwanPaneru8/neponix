@@ -1,7 +1,8 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
+import { sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import type { Database } from "../../db/client.js";
 import { accounts, sessions, users, verifications } from "../../db/schema/index.js";
@@ -42,7 +43,7 @@ export function createAuth(options: AuthOptions) {
     },
     emailAndPassword: {
       enabled: true,
-      disableSignUp: true,
+      disableSignUp: false,
       minPasswordLength: 12,
       maxPasswordLength: 128,
     },
@@ -53,14 +54,32 @@ export function createAuth(options: AuthOptions) {
       max: 100,
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 60, max: 10 },
         "/change-password": { window: 60, max: 5 },
       },
     },
     hooks: {
-      // Enforce revoking other sessions on password change server-side (SR-1).
+      // Enforce revoking other sessions on password change server-side (SR-1) and block suspended sign-in.
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path === "/change-password" && ctx.body && typeof ctx.body === "object") {
           (ctx.body as Record<string, unknown>).revokeOtherSessions = true;
+        }
+        if (
+          ctx.path === "/sign-in/email" &&
+          ctx.body &&
+          typeof ctx.body === "object" &&
+          typeof (ctx.body as Record<string, unknown>).email === "string"
+        ) {
+          const email = ((ctx.body as Record<string, unknown>).email as string).trim().toLowerCase();
+          const [row] = await db.orm
+            .select({ suspendedAt: users.suspendedAt })
+            .from(users)
+            .where(sql`lower(${users.email}) = ${email}`);
+          if (row?.suspendedAt) {
+            throw new APIError("FORBIDDEN", {
+              message: "This account has been suspended. Contact an administrator.",
+            });
+          }
         }
       }),
       // Password changes are security events, so they are audited (O-04). Never log the passwords.
@@ -99,7 +118,7 @@ export function createAuth(options: AuthOptions) {
     async resolve(request) {
       const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
       if (!session) return null;
-      return { id: session.user.id, roles: await identityRepo.rolesOf(db.orm, session.user.id) };
+      return identityRepo.activeAuthState(db.orm, session.user.id);
     },
   };
 

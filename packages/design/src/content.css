@@ -26,18 +26,75 @@
 .el-blocks > .el-h3:first-child {
   margin-top: 0;
 }
+.el-blocks:lang(ne) .el-h2,
+.el-blocks:lang(ne) .el-h3 {
+  letter-spacing: 0;
+}
 .el-p {
   margin: 0;
+  max-width: 65ch;
 }
 .el-list {
   margin: 0;
   padding-left: 1.4em;
+  max-width: 65ch;
 }
 .el-list li + li {
   margin-top: var(--space-1);
 }
-/* Display maths scrolls sideways on narrow phones instead of overflowing the page. */
-.el-math--display,
+.el-table-wrap {
+  margin: var(--space-4) 0;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.el-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+.el-table th,
+.el-table td {
+  padding: var(--space-2-5) var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+.el-table th + th,
+.el-table td + td {
+  border-left: 1px solid var(--color-border);
+}
+.el-table thead th {
+  background: var(--color-surface-sunken);
+  font-weight: var(--weight-semibold);
+  color: var(--color-text);
+}
+.el-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.el-table-wrap figcaption {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+/* Display maths uses a quiet textbook frame and scrolls sideways on narrow phones. */
+.el-math--display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+}
+.el-math--display .katex-display {
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
 .el-blocks .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
@@ -73,10 +130,10 @@
   --callout-color: var(--color-primary);
   --callout-text: var(--color-primary-text);
   --callout-bg: var(--color-primary-soft);
-  border-left: 4px solid var(--callout-color);
+  border-left: 3px solid var(--callout-color);
   background: var(--callout-bg);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
 }
 .el-callout--tip {
   --callout-color: var(--color-success);
@@ -123,6 +180,7 @@
   place-items: center;
   font-size: var(--text-sm);
   font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
 }
 .el-step__body {
   padding-top: 0.2rem;
@@ -140,6 +198,7 @@
 }
 :lang(ne) .katex .mtext {
   font-family: var(--font-sans);
+  line-height: 1.4;
 }
 /* Keep black-line geometry and Venn diagrams legible in dark mode. */
 :root[data-theme="dark"] .el-figure img {

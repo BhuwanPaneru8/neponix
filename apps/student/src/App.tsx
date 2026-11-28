@@ -72,6 +72,12 @@ export const routes: RouteObject[] = [
             hydrateFallbackElement: <Skeleton lines={6} />,
           },
           {
+            // Timed mock exam runs in focus mode, outside the tab bar.
+            path: "/mocks/:id",
+            lazy: async () => ({ Component: (await import("./pages/MockRunner.js")).MockRunner }),
+            hydrateFallbackElement: <Skeleton lines={6} />,
+          },
+          {
             element: <Shell />,
             children: [
               { path: "/", element: <Home /> },
@@ -88,7 +94,17 @@ export const routes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import("./pages/PracticeHome.js")).PracticeHome }),
                 hydrateFallbackElement: <Skeleton lines={6} />,
               },
+              {
+                path: "/progress",
+                lazy: async () => ({ Component: (await import("./pages/Progress.js")).Progress }),
+                hydrateFallbackElement: <Skeleton lines={6} />,
+              },
               { path: "/me", element: <Me /> },
+              {
+                path: "/account",
+                lazy: async () => ({ Component: (await import("./pages/Account.js")).Account }),
+                hydrateFallbackElement: <Skeleton lines={6} />,
+              },
               { path: "/help", element: <Help /> },
               { path: "*", element: <NotFound /> },
             ],

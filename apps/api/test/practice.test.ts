@@ -184,4 +184,28 @@ describe.skipIf(!testDatabaseUrl)("practice API (P-01–P-04)", () => {
     expect(res.json().questions.map((q: { meta: { title: string } }) => q.meta.title)).toEqual(["B", "A"]);
     expect((await app.inject({ method: "GET", url: "/v1/practice/items?ids=nope" })).statusCode).toBe(400);
   });
+
+  it("interleaves revision questions across weak/due topics without revealing keys", async () => {
+    const { t1, t2 } = await setup();
+    await published(t1.id, mcq("T1-1"));
+    await published(t1.id, mcq("T1-2"));
+    await published(t2.id, mcq("T2-1"));
+    const unknown = "00000000-0000-4000-8000-000000000999";
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/v1/practice/revision?nodes=${t1.id},${unknown},${t2.id}`,
+    });
+    expect(res.statusCode).toBe(200);
+    const set = res.json();
+    expect(set.questions.map((q: { meta: { title: string } }) => q.meta.title)).toEqual([
+      "T1-1",
+      "T2-1",
+      "T1-2",
+    ]);
+    expect(JSON.stringify(set)).not.toContain("Count again");
+    expect((await app.inject({ method: "GET", url: "/v1/practice/revision?nodes=bad" })).statusCode).toBe(
+      400,
+    );
+  });
 });

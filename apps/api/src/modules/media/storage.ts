@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 
 /**
@@ -11,6 +12,8 @@ export interface MediaStorage {
   put(key: string, data: Buffer): Promise<void>;
   /** The file's bytes, or null when it does not exist. */
   get(key: string): Promise<Buffer | null>;
+  /** Best-effort removal used to roll back files when metadata persistence fails. */
+  delete?(key: string): Promise<void>;
 }
 
 export function createLocalStorage(root: string): MediaStorage {
@@ -26,8 +29,8 @@ export function createLocalStorage(root: string): MediaStorage {
     async put(key, data) {
       const path = pathOf(key);
       await mkdir(dirname(path), { recursive: true });
-      // Write then rename, so a reader never sees a half-written file.
-      const temp = `${path}.${process.pid}.tmp`;
+      // Write then rename with a unique temp name, so concurrent uploads or readers never collide.
+      const temp = `${path}.${randomUUID()}.tmp`;
       await writeFile(temp, data);
       await rename(temp, path);
     },
@@ -38,6 +41,9 @@ export function createLocalStorage(root: string): MediaStorage {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
         throw error;
       }
+    },
+    async delete(key) {
+      await rm(pathOf(key), { force: true });
     },
   };
 }

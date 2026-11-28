@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import {
   Catalog,
+  ChapterPack,
   CheckAnswer,
   CheckResult,
   ContentReportCreated,
@@ -10,41 +10,30 @@ import {
   PracticeItemsQuery,
   PracticeQuestion,
   PracticeSet,
+  RevisionQuery,
 } from "@elearning/contracts";
-import rateLimit from "@fastify/rate-limit";
+import rateLimit, { type FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { registerPublicEtagCache } from "../../lib/http-cache.js";
 import type { LearnService } from "./service.js";
 
 const tags = ["learn"];
 const IdParam = z.object({ id: z.uuid() });
 
-function matchesIfNoneMatch(header: string | undefined, etag: string): boolean {
-  if (!header) return false;
-  const norm = (value: string) => value.trim().replace(/^W\//, "");
-  const target = norm(etag);
-  return header.split(",").some((part) => part.trim() === "*" || norm(part) === target);
-}
-
 /** Public, read-only learning routes for students, mounted under /v1. No sign-in is needed (S-01). */
-export function learnRoutes(service: LearnService): FastifyPluginAsyncZod {
+export function learnRoutes(
+  service: LearnService,
+  rateLimitStore?: FastifyRateLimitStoreCtor,
+): FastifyPluginAsyncZod {
   return async (app) => {
-    await app.register(rateLimit, { global: false });
-
-    // Compute ETags after Fastify's Zod serializer runs, so unmodeled fields (like keys) stay stripped.
-    app.addHook("onSend", async (request, reply, payload) => {
-      if (request.method !== "GET" || reply.statusCode !== 200 || typeof payload !== "string") return payload;
-      const etag = `W/"${createHash("sha256").update(payload).digest("base64url").slice(0, 27)}"`;
-      reply
-        .header("etag", etag)
-        .header("cache-control", "public, max-age=60, stale-while-revalidate=86400")
-        .header("vary", "accept-encoding");
-      if (matchesIfNoneMatch(request.headers["if-none-match"], etag)) {
-        reply.code(304);
-        return "";
-      }
-      return payload;
+    await app.register(rateLimit, {
+      global: false,
+      skipOnError: true,
+      ...(rateLimitStore ? { store: rateLimitStore } : {}),
     });
+
+    registerPublicEtagCache(app);
 
     app.get("/catalog", { schema: { tags, response: { 200: Catalog } } }, () => service.catalog());
     app.get(
@@ -55,11 +44,21 @@ export function learnRoutes(service: LearnService): FastifyPluginAsyncZod {
     app.get("/nodes/:id", { schema: { tags, params: IdParam, response: { 200: NodePage } } }, (req) =>
       service.nodePage(req.params.id),
     );
+    app.get(
+      "/packs/chapters/:id",
+      { schema: { tags, params: IdParam, response: { 200: ChapterPack } } },
+      (req) => service.chapterPack(req.params.id),
+    );
 
     app.get(
       "/nodes/:id/practice",
       { schema: { tags, params: IdParam, response: { 200: PracticeSet } } },
       (req) => service.practiceSet(req.params.id),
+    );
+    app.get(
+      "/practice/revision",
+      { schema: { tags, querystring: RevisionQuery, response: { 200: PracticeSet } } },
+      (req) => service.revisionSet(req.query.nodes),
     );
     app.get(
       "/practice/items",

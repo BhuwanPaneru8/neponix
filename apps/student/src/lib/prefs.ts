@@ -19,6 +19,8 @@ export interface Prefs {
   district: string;
   /** Topic node ids the learner marked as done. */
   doneTopics: string[];
+  /** Timestamps for last-writer-wins cloud sync of doneTopics (M6). */
+  doneTopicLog?: Record<string, { completedAt: string; removedAt?: string | null | undefined }>;
   /** The topic the learner last opened, for "Continue". */
   lastTopic: { id: string; titleNe: string; titleEn: string } | null;
 }
@@ -85,6 +87,10 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+export function getPrefs(): Prefs {
+  return current;
+}
+
 export function usePrefs(): Prefs {
   return useSyncExternalStore(
     subscribe,
@@ -94,7 +100,55 @@ export function usePrefs(): Prefs {
 }
 
 export function toggleTopicDone(id: string, done: boolean): void {
-  updatePrefs((p) => ({
-    doneTopics: done ? [...new Set([...p.doneTopics, id])] : p.doneTopics.filter((t) => t !== id),
-  }));
+  const now = new Date().toISOString();
+  updatePrefs((p) => {
+    const prev = p.doneTopicLog?.[id];
+    const logEntry = done
+      ? { completedAt: now, removedAt: null }
+      : { completedAt: prev?.completedAt ?? now, removedAt: now };
+    return {
+      doneTopics: done ? [...new Set([...p.doneTopics, id])] : p.doneTopics.filter((t) => t !== id),
+      doneTopicLog: { ...(p.doneTopicLog ?? {}), [id]: logEntry },
+    };
+  });
+}
+
+function effectiveCompletionMs(entry: {
+  completedAt: string;
+  removedAt?: string | null | undefined;
+}): number {
+  const completedMs = Date.parse(entry.completedAt);
+  const removedMs = entry.removedAt ? Date.parse(entry.removedAt) : 0;
+  return Math.max(Number.isFinite(completedMs) ? completedMs : 0, Number.isFinite(removedMs) ? removedMs : 0);
+}
+
+/** Merges server topic completion log using LWW timestamps and rebuilds active `doneTopics`. */
+export function applySyncedTopicCompletions(
+  completions: readonly { nodeId: string; completedAt: string; removedAt?: string | null | undefined }[],
+): void {
+  updatePrefs((p) => {
+    const log: Record<string, { completedAt: string; removedAt?: string | null | undefined }> = {
+      ...(p.doneTopicLog ?? {}),
+    };
+    const fallbackNow = new Date(0).toISOString();
+    for (const id of p.doneTopics) {
+      if (!log[id]) log[id] = { completedAt: fallbackNow, removedAt: null };
+    }
+    for (const incoming of completions) {
+      const existing = log[incoming.nodeId];
+      if (!existing || effectiveCompletionMs(incoming) >= effectiveCompletionMs(existing)) {
+        log[incoming.nodeId] = {
+          completedAt: incoming.completedAt,
+          ...(incoming.removedAt !== undefined ? { removedAt: incoming.removedAt } : {}),
+        };
+      }
+    }
+    const doneTopics = Object.entries(log)
+      .filter(([, entry]) => {
+        if (!entry.removedAt) return true;
+        return Date.parse(entry.completedAt) > Date.parse(entry.removedAt);
+      })
+      .map(([nodeId]) => nodeId);
+    return { doneTopics, doneTopicLog: log };
+  });
 }

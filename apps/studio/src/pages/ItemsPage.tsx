@@ -1,11 +1,22 @@
 import { type ItemKind, QuestionType, type VersionState } from "@elearning/contracts";
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { ChevronDown, FileSpreadsheet, Library, NotebookPen, Plus, Search, StickyNote } from "lucide-react";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ChevronDown,
+  FileSpreadsheet,
+  Library,
+  NotebookPen,
+  Plus,
+  Rocket,
+  Search,
+  Send,
+  StickyNote,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/studio.js";
 import { useMe } from "../auth/useMe.js";
-import { useMenu } from "../components/feedback.js";
+import { useConfirm, useMenu, useToast } from "../components/feedback.js";
 import {
   Button,
   EmptyState,
@@ -47,12 +58,17 @@ function useDebounced<T>(value: T, ms = 300): T {
 export function ItemsPage() {
   const me = useMe();
   const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const kind = (params.get("kind") ?? "") as ItemKind | "";
   const state = (params.get("state") ?? "") as VersionState | "";
   const mine = params.get("mine") === "1";
   const [search, setSearch] = useState(params.get("q") ?? "");
   const q = useDebounced(search.trim());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState<"submit" | "publish" | null>(null);
 
   const setParam = (key: string, value: string | null) =>
     setParams(
@@ -90,6 +106,79 @@ export function ItemsPage() {
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   const countSource = mine ? counts.data?.mine : counts.data?.all;
   const filtered = Boolean(kind || state || mine || q);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear selection whenever list filters change.
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [kind, state, mine, q]);
+
+  const selectedItems = useMemo(() => items.filter((item) => selectedIds.has(item.id)), [items, selectedIds]);
+  const submittable = useMemo(
+    () => selectedItems.filter((item) => can.edit(me, item.latest)),
+    [selectedItems, me],
+  );
+  const publishable = useMemo(
+    () => selectedItems.filter((item) => can.publish(me, item.latest)),
+    [selectedItems, me],
+  );
+  const allSelected = items.length > 0 && items.every((item) => selectedIds.has(item.id));
+
+  const toggleAll = () => {
+    setSelectedIds(allSelected ? new Set() : new Set(items.map((item) => item.id)));
+  };
+
+  const toggleOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const refreshAfterBulk = async () => {
+    for (const key of ["items", "counts", "review-queue"]) {
+      await queryClient.invalidateQueries({ queryKey: [key] });
+    }
+    setSelectedIds(new Set());
+  };
+
+  const runBulkSubmit = async () => {
+    if (submittable.length === 0) return;
+    setBulkBusy("submit");
+    try {
+      const results = await Promise.allSettled(submittable.map((item) => api.submit(item.latest.id)));
+      const ok = results.filter((r) => r.status === "fulfilled").length;
+      await refreshAfterBulk();
+      toast(
+        ok === submittable.length
+          ? `Submitted ${ok} item${ok === 1 ? "" : "s"} for review`
+          : `Submitted ${ok} of ${submittable.length} (open incomplete items to fix validation errors)`,
+        ok === submittable.length ? "success" : "info",
+      );
+    } finally {
+      setBulkBusy(null);
+    }
+  };
+
+  const runBulkPublish = async () => {
+    if (publishable.length === 0) return;
+    const confirmed = await confirm({
+      title: `Publish ${publishable.length} item${publishable.length === 1 ? "" : "s"}?`,
+      message: "Published items become visible to students right away.",
+      confirmLabel: "Publish",
+    });
+    if (!confirmed) return;
+    setBulkBusy("publish");
+    try {
+      const results = await Promise.allSettled(publishable.map((item) => api.publish(item.latest.id)));
+      const ok = results.filter((r) => r.status === "fulfilled").length;
+      await refreshAfterBulk();
+      toast(`Published ${ok} of ${publishable.length} item${publishable.length === 1 ? "" : "s"}`);
+    } finally {
+      setBulkBusy(null);
+    }
+  };
 
   return (
     <div className="page">
@@ -175,11 +264,54 @@ export function ItemsPage() {
           </EmptyState>
         )
       ) : null}
+      {selectedIds.size > 0 ? (
+        <section className="bulk-bar" aria-label="Bulk actions">
+          <span>
+            <strong>{selectedIds.size}</strong> selected
+          </span>
+          <span className="row row--wrap" style={{ gap: "var(--space-2)" }}>
+            {submittable.length > 0 ? (
+              <Button
+                size="sm"
+                icon={Send}
+                loading={bulkBusy === "submit"}
+                disabled={bulkBusy !== null}
+                onClick={() => void runBulkSubmit()}
+              >
+                Submit ({submittable.length})
+              </Button>
+            ) : null}
+            {publishable.length > 0 ? (
+              <Button
+                size="sm"
+                variant="primary"
+                icon={Rocket}
+                loading={bulkBusy === "publish"}
+                disabled={bulkBusy !== null}
+                onClick={() => void runBulkPublish()}
+              >
+                Publish ({publishable.length})
+              </Button>
+            ) : null}
+            <Button size="sm" variant="ghost" icon={X} onClick={() => setSelectedIds(new Set())}>
+              Clear
+            </Button>
+          </span>
+        </section>
+      ) : null}
       {items.length > 0 ? (
         <div className="table-wrap">
           <table className="table table--interactive">
             <thead>
               <tr>
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all loaded items"
+                    checked={allSelected}
+                    onChange={toggleAll}
+                  />
+                </th>
                 <th>Title</th>
                 <th>State</th>
                 <th>Author</th>
@@ -190,6 +322,14 @@ export function ItemsPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.id} onClick={() => navigate(`/items/${item.id}`)}>
+                  <td onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${item.latest.title || "Untitled"}`}
+                      checked={selectedIds.has(item.id)}
+                      onChange={() => toggleOne(item.id)}
+                    />
+                  </td>
                   <td>
                     <div className="cell-title">
                       <TypeIcon kind={item.kind} />

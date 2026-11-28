@@ -1,0 +1,46 @@
+# Neponix edge (ADR-0002). Domains come from deploy/.env.production.
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Caddy is the only proxy in front of the API; it sets X-Forwarded-For.
+		trusted_proxies static private_ranges
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	# The API: same origin for each app, so session cookies stay first-party.
+	handle /v1/* {
+		reverse_proxy api:4010 {
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+	handle {
+		# Hashed build assets never change; everything else is revalidated.
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@fresh path / /index.html /sw.js /manifest.webmanifest
+		header @fresh Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$APP_DOMAIN} {
+	root * /srv/student
+	import common
+}
+
+{$STUDIO_DOMAIN} {
+	root * /srv/studio
+	import common
+	# Studio is internal: never indexed by search engines.
+	header X-Robots-Tag "noindex, nofollow"
+}

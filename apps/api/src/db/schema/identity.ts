@@ -14,6 +14,8 @@ export const users = pgTable("users", {
   isAnonymous: boolean("is_anonymous").notNull().default(false),
   phoneNumber: text("phone_number").unique(),
   phoneNumberVerified: boolean("phone_number_verified").notNull().default(false),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspendedReason: text("suspended_reason"),
   ...timestamps,
 });
 

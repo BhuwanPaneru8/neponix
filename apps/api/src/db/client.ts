@@ -5,6 +5,8 @@ import * as schema from "./schema/index.js";
 export type Orm = ReturnType<typeof drizzle<typeof schema>>;
 /** A transaction handle; services run their writes (and related reads) inside one. */
 export type Tx = Parameters<Parameters<Orm["transaction"]>[0]>[0];
+/** Either the root pool handle (for read-only queries) or an active transaction (for writes). */
+export type Queryable = Orm | Tx;
 
 export interface Database {
   /** Drizzle query builder bound to the application schema. */
@@ -16,8 +18,17 @@ export interface Database {
   close(): Promise<void>;
 }
 
-export function createDatabase(url: string): Database {
-  const sql = postgres(url, { max: 10, idle_timeout: 30, connect_timeout: 5, onnotice: () => {} });
+export function createDatabase(
+  url: string,
+  options?: { max?: number; statementTimeoutMs?: number },
+): Database {
+  const sql = postgres(url, {
+    max: options?.max ?? 20,
+    idle_timeout: 30,
+    connect_timeout: 5,
+    connection: { statement_timeout: options?.statementTimeoutMs ?? 10_000 },
+    onnotice: () => {},
+  });
   const orm = drizzle(sql, { schema });
   return {
     orm,

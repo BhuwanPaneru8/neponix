@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("database integrity rules", () => {
         .insert(reviews)
         .values({ itemVersionId: version.id, reviewerId: author, decision: "approve" }),
     );
-    expect(message).toContain("reviewer cannot review their own version");
+    expect(message).toContain("reviewer cannot review their own or edited version");
   });
 
   it("accepts a review by someone else", async () => {

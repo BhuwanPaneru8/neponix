@@ -87,6 +87,7 @@
 .nav__item.active {
   background: var(--color-primary-soft);
   color: var(--color-primary-text);
+  font-weight: var(--weight-semibold);
 }
 .nav__item svg {
   flex: none;
@@ -101,6 +102,7 @@
   place-items: center;
   font-size: var(--text-2xs);
   font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
   background: var(--color-accent);
   color: var(--gray-950);
 }
@@ -353,7 +355,7 @@
 }
 .btn--danger {
   --btn-bg: var(--color-danger);
-  --btn-fg: #fff;
+  --btn-fg: var(--color-on-danger);
   --btn-border: var(--color-danger);
   --btn-hover: var(--color-danger-hover);
 }
@@ -873,8 +875,7 @@
 }
 a.stat:hover {
   border-color: var(--color-primary-soft-border);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 .stat__label {
   display: flex;
@@ -930,7 +931,9 @@ a.stat:hover {
   color: #fff;
   background: linear-gradient(160deg, var(--blue-800) 0%, var(--blue-950) 100%);
   border: 1px solid rgb(255 255 255 / 0.08);
-  box-shadow: var(--shadow-md);
+  box-shadow:
+    var(--shadow-md),
+    inset 0 1px 0 rgb(255 255 255 / 0.1);
   margin-bottom: var(--space-6);
 }
 .hero__title {
@@ -1395,8 +1398,11 @@ a.stat:hover {
   width: 100%;
   max-width: 375px;
   margin: 0 auto;
-  border: 8px solid var(--gray-900);
-  border-radius: 32px;
+  border: 6px solid var(--gray-850);
+  border-radius: 28px;
+  box-shadow:
+    0 0 0 1px var(--color-border-strong),
+    var(--shadow-lg);
 }
 .preview-frame__bar {
   display: flex;
@@ -1449,7 +1455,7 @@ a.stat:hover {
 }
 .is-correct .preview__letter {
   background: var(--color-success);
-  color: #fff;
+  color: var(--color-on-success);
 }
 .preview__answer {
   margin-top: var(--space-5);
@@ -1717,4 +1723,80 @@ button.media-tile:hover {
 .app fieldset .row > textarea,
 .app fieldset .row > input:not([type="radio"], [type="checkbox"]) {
   flex: 1;
+}
+.math-snippets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.math-snippet {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.math-snippet:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-border-strong);
+}
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-primary-soft-border);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  font-size: var(--text-sm);
+}
+
+/* ── Admin OS (RBAC roles, one-time credentials, mono metadata) ─────────── */
+.badge--gray {
+  --badge-fg: var(--color-text-muted);
+  --badge-bg: var(--color-surface-sunken);
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: var(--text-xs);
+}
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+.role-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-hover);
+  cursor: pointer;
+}
+.role-card:has(input:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.credential-box {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-success-text);
+  background: var(--color-success-soft);
+}
+.credential-box__code {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  user-select: all;
 }

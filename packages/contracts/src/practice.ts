@@ -38,6 +38,14 @@ export const PracticeItemsQuery = z.object({
     .pipe(z.array(z.uuid()).min(1).max(PRACTICE_SET_MAX)),
 });
 
+export const RevisionQuery = z.object({
+  /** Prioritized list of topic node ids to build a spaced-revision practice set from. */
+  nodes: z
+    .string()
+    .transform((s) => Array.from(new Set(s.split(",").filter(Boolean))))
+    .pipe(z.array(z.uuid()).min(1).max(10)),
+});
+
 /** What the student answered. Written items are self-marked, so they only ask to reveal. */
 export const StudentAnswer = z.discriminatedUnion("type", [
   z.object({ type: z.literal("mcq"), choice: z.string().trim().min(1).max(8) }),
@@ -50,11 +58,17 @@ export type StudentAnswer = z.infer<typeof StudentAnswer>;
 export const CheckAnswer = z.object({ versionId: z.uuid(), answer: StudentAnswer });
 export type CheckAnswer = z.infer<typeof CheckAnswer>;
 
+const halfStep = (min: number) =>
+  z
+    .number()
+    .min(min)
+    .refine((n) => Number.isInteger(n * 2), "must be in 0.5-mark steps");
+
 export const CheckResult = z.object({
   /** Null for written items, which the student marks against the scheme. */
   correct: z.boolean().nullable(),
-  score: z.number().int().min(0),
-  maxScore: z.number().int().min(1),
+  score: halfStep(0),
+  maxScore: halfStep(0.5),
   /** The full key with explanations, revealed only after an answer. */
   answer: QuestionAnswerSchema,
 });
@@ -127,7 +141,7 @@ export function markAnswer(
       correct: null,
       score: 0,
       maxScore: Math.max(
-        1,
+        0.5,
         key.scheme.reduce((sum, s) => sum + s.marks, 0),
       ),
     };

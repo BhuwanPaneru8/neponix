@@ -1,4 +1,7 @@
 import {
+  ContentReportCounts,
+  ContentReportDetail,
+  ContentReportQuery,
   ContributionCsvQuery,
   ContributionQuery,
   ContributionReport,
@@ -17,6 +20,7 @@ import {
   PlacementRole,
   Review,
   SubmitReview,
+  UpdateContentReport,
   UpdateVersion,
 } from "@elearning/contracts";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -125,6 +129,28 @@ export function contentRoutes(service: ContentService, auth: AuthResolver): Fast
 
     app.get("/items/counts", { ...staff, schema: { tags, response: { 200: ItemCounts } } }, (req) =>
       service.counts(actor(req)),
+    );
+
+    app.get(
+      "/content-reports",
+      {
+        ...staff,
+        schema: { tags, querystring: ContentReportQuery, response: { 200: z.array(ContentReportDetail) } },
+      },
+      (req) => service.listReports(req.query),
+    );
+    app.get(
+      "/content-reports/counts",
+      { ...staff, schema: { tags, response: { 200: ContentReportCounts } } },
+      () => service.reportCounts(),
+    );
+    app.patch(
+      "/content-reports/:id",
+      {
+        ...staff,
+        schema: { tags, params: IdParam, body: UpdateContentReport, response: { 200: ContentReportDetail } },
+      },
+      (req) => service.triageReport(actor(req), req.params.id, req.body),
     );
 
     app.post(

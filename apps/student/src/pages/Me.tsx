@@ -1,25 +1,81 @@
-import { ChevronRight, HelpCircle, Languages, ShieldCheck, SunMoon, Trash2 } from "lucide-react";
+import { formatBsDate } from "@elearning/contracts/calendar";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ChevronRight,
+  Cloud,
+  Download,
+  GraduationCap,
+  HelpCircle,
+  Languages,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+  SunMoon,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { Button } from "../components/ui.js";
-import { useOutline } from "../lib/data.js";
+import { api } from "../lib/api.js";
+import { useOfflinePacks, useOutline } from "../lib/data.js";
 import { PROVINCES } from "../lib/districts.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { clearPractice } from "../lib/practice.js";
 import { resetPrefs, type ThemeChoice, updatePrefs, usePrefs } from "../lib/prefs.js";
+import { clearSyncMeta, getLastSyncedAt, syncNow } from "../lib/sync.js";
 
 /** Me / settings (screen 15): language, appearance, profile, subjects, help and privacy. */
 export function Me() {
   const { t, locale } = useT();
   const prefs = usePrefs();
   const navigate = useNavigate();
-  const { outline } = useOutline();
+  const queryClient = useQueryClient();
+  const { outline, catalog, program } = useOutline();
+  const { packs, removePack, clearAllPacks } = useOfflinePacks();
+  const session = useQuery({
+    queryKey: ["auth-session"],
+    queryFn: ({ signal }) => api.authSession(signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const totalPackKb = packs.reduce((sum, p) => sum + p.sizeKb, 0);
   const [school, setSchool] = useState(prefs.school);
   const [district, setDistrict] = useState(prefs.district);
   const [savedAt, setSavedAt] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const [syncState, setSyncState] = useState<"idle" | "done" | "error">("idle");
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => getLastSyncedAt());
+  const [confirmSwitch, setConfirmSwitch] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const theme = prefs.theme ?? "auto";
+
+  const handleSync = async () => {
+    setSyncing(true);
+    setSyncState("idle");
+    try {
+      const res = await syncNow();
+      setLastSyncedAt(res.syncedAt);
+      setSyncState("done");
+    } catch {
+      setSyncState("error");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleSwitchLearner = async () => {
+    try {
+      await api.signOut();
+    } catch {
+      // Clear local device state even if offline when switching learners on a shared phone.
+    }
+    resetPrefs();
+    clearPractice();
+    clearSyncMeta();
+    await queryClient.invalidateQueries({ queryKey: ["auth-session"] });
+    navigate("/welcome", { replace: true });
+  };
 
   return (
     <div className="page">
@@ -69,6 +125,27 @@ export function Me() {
           ))}
         </fieldset>
       </section>
+
+      {(catalog.data?.programs.length ?? 0) > 1 ? (
+        <section className="settings-card">
+          <h2 className="settings-card__title">
+            <GraduationCap size={18} aria-hidden /> {t("program")}
+          </h2>
+          <fieldset className="lang-switch lang-switch--wide">
+            <legend className="visually-hidden">{t("program")}</legend>
+            {catalog.data?.programs.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={program?.curriculumId === p.curriculumId}
+                onClick={() => updatePrefs({ curriculumId: p.curriculumId, subjects: [], lastTopic: null })}
+              >
+                {locale === "ne" ? p.nameNe : p.nameEn}
+              </button>
+            ))}
+          </fieldset>
+        </section>
+      ) : null}
 
       <section className="settings-card">
         <h2 className="settings-card__title">{t("mySubjects")}</h2>
@@ -133,6 +210,83 @@ export function Me() {
         </div>
       </form>
 
+      <section className="settings-card">
+        <h2 className="settings-card__title">
+          <Download size={18} aria-hidden /> {t("offlineDownloadsTitle")}
+        </h2>
+        {packs.length === 0 ? (
+          <p className="muted">{t("offlineDownloadsEmpty")}</p>
+        ) : (
+          <>
+            <p className="subtle">
+              {t(packs.length === 1 ? "offlineDownloadsTotal1" : "offlineDownloadsTotal", {
+                n: packs.length,
+                kb: totalPackKb,
+              })}
+            </p>
+            <ul className="offline-list">
+              {packs.map((pack) => (
+                <li key={pack.chapterId} className="offline-row">
+                  <Link to={`/learn/${pack.chapterId}`} className="offline-row__link">
+                    <span className="offline-row__title">{titleOf(pack, locale)}</span>
+                    <span className="offline-row__meta">{t("offlineSavedSize", { kb: pack.sizeKb })}</span>
+                  </Link>
+                  <button
+                    type="button"
+                    className="offline-row__remove"
+                    onClick={() => void removePack(pack.chapterId)}
+                  >
+                    {t("offlineRemove")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section className="settings-card">
+        <h2 className="settings-card__title">
+          <Cloud size={18} aria-hidden /> {t("cloudSyncTitle")}
+        </h2>
+        {session.data?.user ? (
+          <>
+            <p className="muted">
+              {t("cloudSyncSignedIn", { name: session.data.user.name || session.data.user.email })}
+            </p>
+            {lastSyncedAt ? (
+              <p className="subtle">
+                {t("lastSyncedOn", { date: formatBsDate(new Date(lastSyncedAt), locale) })}
+              </p>
+            ) : null}
+            <div className="row" style={{ flexWrap: "wrap" }}>
+              <Button icon={RefreshCw} disabled={syncing} onClick={() => void handleSync()}>
+                {syncing ? t("cloudSyncing") : t("cloudSyncNow")}
+              </Button>
+              <Button icon={LogOut} onClick={() => setConfirmSwitch(true)}>
+                {t("switchLearner")}
+              </Button>
+            </div>
+            {syncState === "done" ? (
+              <p className="subtle" role="status">
+                {t("cloudSyncDone")}
+              </p>
+            ) : syncState === "error" ? (
+              <p className="offline-err" role="status">
+                {t("cloudSyncFailed")}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <div className="stack">
+            <p className="muted">{t("cloudSyncGuest")}</p>
+            <Link to="/account" className="button button--primary" style={{ alignSelf: "flex-start" }}>
+              {t("signInOrCreate")}
+            </Link>
+          </div>
+        )}
+      </section>
+
       <nav className="settings-card settings-card--links">
         <Link to="/help" className="settings-link">
           <HelpCircle size={18} aria-hidden /> <span>{t("help")}</span> <ChevronRight size={18} aria-hidden />
@@ -158,9 +312,22 @@ export function Me() {
           onConfirm={() => {
             resetPrefs();
             clearPractice();
+            clearSyncMeta();
+            void clearAllPacks();
             navigate("/welcome", { replace: true });
           }}
           onCancel={() => setConfirmReset(false)}
+        />
+      ) : null}
+      {confirmSwitch ? (
+        <ConfirmSheet
+          title={t("switchLearner")}
+          text={t("switchLearnerConfirm")}
+          confirm={t("switchLearner")}
+          cancel={t("cancel")}
+          danger
+          onConfirm={() => void handleSwitchLearner()}
+          onCancel={() => setConfirmSwitch(false)}
         />
       ) : null}
     </div>

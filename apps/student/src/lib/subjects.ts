@@ -17,11 +17,11 @@ export type SubjectTone = "blue" | "teal" | "violet" | "amber" | "rose" | "green
 const RULES: { match: RegExp; icon: LucideIcon; tone: SubjectTone }[] = [
   { match: /optional.*math|opt-math/, icon: Calculator, tone: "violet" },
   { match: /math|ganit/, icon: Sigma, tone: "blue" },
-  { match: /science|vigyan/, icon: Atom, tone: "teal" },
+  { match: /science|vigyan|physics|chemistry/, icon: Atom, tone: "teal" },
   { match: /english/, icon: Languages, tone: "rose" },
   { match: /nepali/, icon: PenLine, tone: "amber" },
   { match: /social|samajik/, icon: Globe2, tone: "green" },
-  { match: /health|physical/, icon: HeartPulse, tone: "rose" },
+  { match: /health|physical|biology|bio/, icon: HeartPulse, tone: "rose" },
   { match: /computer|ict/, icon: Monitor, tone: "violet" },
   { match: /account|economics|business/, icon: Landmark, tone: "amber" },
 ];

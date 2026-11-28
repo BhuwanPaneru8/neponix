@@ -32,6 +32,9 @@ describe("content workflow", () => {
     });
     const ownerAuthor: AuthUser = { id: "author", roles: ["owner"] };
     expect(decide("approve", v("in_review"), ownerAuthor)).toMatchObject({ ok: false, code: "self_review" });
+    expect(
+      decide("approve", { state: "in_review", authorId: "author", lastEditedBy: "admin" }, admin),
+    ).toMatchObject({ ok: false, code: "self_review" });
   });
 
   it("keeps submitted versions immutable", () => {

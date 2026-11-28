@@ -1,7 +1,39 @@
-import { useQuery } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
-import { api } from "./api.js";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useSyncExternalStore } from "react";
+import { api, HttpError } from "./api.js";
+import {
+  type DownloadedPackMeta,
+  getOfflineNodePage,
+  getOfflinePracticeSet,
+  listDownloadedPacks,
+  removeChapterPack,
+  saveChapterPack,
+} from "./offline-packs.js";
 import { usePrefs } from "./prefs.js";
+
+/** Fetches a node page from the API and falls back to saved offline chapter packs on network failure. */
+export async function fetchNodePageWithOfflineFallback(id: string, signal?: AbortSignal) {
+  try {
+    return await api.node(id, signal);
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) throw err;
+    const offline = await getOfflineNodePage(id);
+    if (offline) return offline;
+    throw err;
+  }
+}
+
+/** Fetches a practice set from the API and falls back to saved offline chapter packs when offline. */
+export async function fetchPracticeSetWithOfflineFallback(nodeId: string, signal?: AbortSignal) {
+  try {
+    return await api.practiceSet(nodeId, signal);
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) throw err;
+    const offline = await getOfflinePracticeSet(nodeId);
+    if (offline) return offline;
+    throw err;
+  }
+}
 
 /** The catalog, and the curriculum the learner uses (their choice, else the first available). */
 export function useCurriculum() {
@@ -36,10 +68,56 @@ export function useOutline() {
 export function useNodePage(id: string) {
   return useQuery({
     queryKey: ["node", id],
-    queryFn: ({ signal }) => api.node(id, signal),
+    queryFn: ({ signal }) => fetchNodePageWithOfflineFallback(id, signal),
     staleTime: 5 * 60_000,
     enabled: id !== "",
   });
+}
+
+/** Manages downloaded offline chapter packs stored in IndexedDB (L-07, M5). */
+export function useOfflinePacks() {
+  const queryClient = useQueryClient();
+  const list = useQuery({
+    queryKey: ["offline-packs"],
+    queryFn: () => listDownloadedPacks(),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const packs = list.data ?? [];
+  const byChapterId = useMemo(
+    () => new Map<string, DownloadedPackMeta>(packs.map((p) => [p.chapterId, p])),
+    [packs],
+  );
+
+  const downloadMutation = useMutation({
+    mutationFn: async (chapterId: string) => {
+      const pack = await api.chapterPack(chapterId);
+      return saveChapterPack(pack);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["offline-packs"] });
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (chapterId: string) => removeChapterPack(chapterId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["offline-packs"] });
+    },
+  });
+
+  const clearAllPacks = async () => {
+    const existing = await listDownloadedPacks();
+    await Promise.all(existing.map((p) => removeChapterPack(p.chapterId)));
+    await queryClient.invalidateQueries({ queryKey: ["offline-packs"] });
+  };
+
+  return {
+    packs,
+    byChapterId,
+    downloadPack: (chapterId: string) => downloadMutation.mutateAsync(chapterId),
+    removePack: (chapterId: string) => removeMutation.mutateAsync(chapterId),
+    clearAllPacks,
+  };
 }
 
 /** Tracks the browser's connection state for the offline banner. */

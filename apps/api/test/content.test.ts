@@ -111,6 +111,14 @@ describe.skipIf(!testDatabaseUrl)("Studio content API", () => {
     expect((await call("reviewer", "POST", `/versions/${v1.id}/publish`)).json().code).toBe(
       "invalid_transition",
     );
+
+    // An admin who edits someone else's draft becomes lastEditedBy and cannot review it themselves.
+    const v2 = (await call("author", "POST", "/items", mcq)).json();
+    expect((await call("admin", "PATCH", `/versions/${v2.id}`, { meta: { marks: 2 } })).statusCode).toBe(200);
+    await call("author", "POST", `/versions/${v2.id}/submit`);
+    const editedReview = await call("admin", "POST", `/versions/${v2.id}/review`, { decision: "approve" });
+    expect(editedReview.statusCode).toBe(403);
+    expect(editedReview.json().code).toBe("self_review");
   });
 
   it("locks submitted versions and requires a comment when requesting changes", async () => {
@@ -262,5 +270,32 @@ describe.skipIf(!testDatabaseUrl)("Studio content API", () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe("validation_failed");
+  });
+
+  it("lets reviewers and support triage student mistake reports while blocking plain authors", async () => {
+    const v1 = await publishedMcq();
+    const reportRes = await app.inject({
+      method: "POST",
+      url: "/v1/reports",
+      payload: { itemVersionId: v1.id, reason: "wrong_answer", note: "Option B is better" },
+    });
+    expect(reportRes.statusCode).toBe(201);
+    const { id: reportId } = reportRes.json();
+
+    const list = await call("reviewer", "GET", "/content-reports?status=open");
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toHaveLength(1);
+    expect(list.json()[0]).toMatchObject({ id: reportId, itemTitle: "Addition basics", status: "open" });
+
+    expect(
+      (await call("author", "PATCH", `/content-reports/${reportId}`, { status: "confirmed" })).statusCode,
+    ).toBe(403);
+    const resolved = await call("support", "PATCH", `/content-reports/${reportId}`, { status: "resolved" });
+    expect(resolved.statusCode).toBe(200);
+    expect(resolved.json()).toMatchObject({ status: "resolved" });
+    expect((await call("reviewer", "GET", "/content-reports/counts")).json()).toMatchObject({
+      open: 0,
+      resolved: 1,
+    });
   });
 });

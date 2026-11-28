@@ -11,6 +11,14 @@
     "./media-urls": {
       "types": "./dist/media-urls.d.ts",
       "default": "./dist/media-urls.js"
+    },
+    "./mastery": {
+      "types": "./dist/mastery.d.ts",
+      "default": "./dist/mastery.js"
+    },
+    "./calendar": {
+      "types": "./dist/calendar.d.ts",
+      "default": "./dist/calendar.js"
     }
   },
   "files": [

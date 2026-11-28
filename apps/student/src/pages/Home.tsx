@@ -1,12 +1,23 @@
 import type { OutlineNode } from "@elearning/contracts";
-import { ArrowRight, BookOpen, CheckCircle2, ChevronRight, PlayCircle, RotateCcw } from "lucide-react";
+import { computeTopicMastery, dueTopics } from "@elearning/contracts/mastery";
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  ChevronRight,
+  Flame,
+  PlayCircle,
+  RefreshCw,
+  RotateCcw,
+} from "lucide-react";
 import { Link } from "react-router";
 import { Logo } from "../components/Logo.js";
 import { EmptyState, ErrorState, Progress } from "../components/ui.js";
+import { computeStudyActivity } from "../lib/activity.js";
 import { useOutline } from "../lib/data.js";
 import { otherTitleOf, titleOf, useT } from "../lib/i18n.js";
 import { hasLearning, type TopicRef, topicsInOrder } from "../lib/outline.js";
-import { mistakesOf, usePractice } from "../lib/practice.js";
+import { allResponses, mistakesOf, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { subjectStyle } from "../lib/subjects.js";
 
@@ -22,6 +33,10 @@ export function Home() {
   const { outline, catalog } = useOutline();
   const { sessions } = usePractice();
   const mistakeCount = mistakesOf(sessions).length;
+  const masteries = computeTopicMastery(allResponses(sessions));
+  const dueCount = dueTopics(masteries).length;
+  const activity = computeStudyActivity(sessions);
+  const weekdayLabels = t("weekdaysShort").split(",");
 
   if (catalog.error || outline.error)
     return (
@@ -61,11 +76,43 @@ export function Home() {
           <Logo size={32} />
           <span className="brand-lockup__name">{t("appName")}</span>
         </span>
+        {masteries.length > 0 ? (
+          <Link to="/progress" className="section__link">
+            {t("seeProgress")}
+          </Link>
+        ) : null}
       </header>
       <div className="home-hero">
         <p className="home-hero__greeting">{t(greetingKey())}</p>
         <h1 className="home-hero__title">{t("homeIntro")}</h1>
       </div>
+
+      {activity.streakDays > 0 || activity.todayQuestions > 0 ? (
+        <Link to="/progress" className="activity-strip">
+          <div className="activity-strip__meta">
+            <span className="activity-strip__streak">
+              <Flame size={16} aria-hidden />
+              {t(activity.streakDays === 1 ? "streakDay1" : "streakDays", { n: activity.streakDays })}
+            </span>
+            <span className="activity-strip__today">
+              {t(activity.todayQuestions === 1 ? "todayQuestion1" : "todayQuestions", {
+                n: activity.todayQuestions,
+              })}
+            </span>
+          </div>
+          <div className="activity-strip__days" aria-hidden>
+            {activity.weekDays.map((day) => (
+              <span
+                key={day.dayKey}
+                className={`activity-day${day.count > 0 ? " activity-day--done" : ""}${day.isToday ? " activity-day--today" : ""}`}
+              >
+                <span className="activity-day__dot" />
+                <span className="activity-day__label">{weekdayLabels[day.weekday] ?? ""}</span>
+              </span>
+            ))}
+          </div>
+        </Link>
+      ) : null}
 
       {outline.isPending || catalog.isPending ? (
         <HomeSkeleton />
@@ -92,6 +139,18 @@ export function Home() {
               <CheckCircle2 size={20} aria-hidden />
               <p>{t("allTopicsDone")}</p>
             </div>
+          ) : null}
+          {dueCount > 0 ? (
+            <Link to="/practice/revision" className="home-mistakes home-revision">
+              <span className="home-mistakes__icon" aria-hidden>
+                <RefreshCw size={18} />
+              </span>
+              <span className="home-mistakes__text">
+                <strong>{t("revisionTitle")}</strong>
+                <span>{t(dueCount === 1 ? "revisionDueCount1" : "revisionDueCount", { n: dueCount })}</span>
+              </span>
+              <ChevronRight size={18} aria-hidden className="home-mistakes__chevron" />
+            </Link>
           ) : null}
           {mistakeCount > 0 ? (
             <Link to="/practice/mistakes" className="home-mistakes">

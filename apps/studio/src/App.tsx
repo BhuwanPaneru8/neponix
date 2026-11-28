@@ -6,15 +6,22 @@ import { SignInPage } from "./auth/SignInPage.js";
 import { ConfirmProvider, ToastProvider } from "./components/feedback.js";
 import { Layout } from "./components/Layout.js";
 import { AccountPage } from "./pages/AccountPage.js";
+import { AuditLogPage } from "./pages/AuditLogPage.js";
+import { ClassroomsPage } from "./pages/ClassroomsPage.js";
 import { CurriculumPage } from "./pages/CurriculumPage.js";
 import { ExamsPage } from "./pages/ExamsPage.js";
 import { HomePage } from "./pages/HomePage.js";
 import { ImportPage } from "./pages/ImportPage.js";
 import { ItemPage } from "./pages/ItemPage.js";
 import { ItemsPage } from "./pages/ItemsPage.js";
+import { LearnersPage } from "./pages/LearnersPage.js";
 import { MediaPage } from "./pages/MediaPage.js";
+import { MistakeReportsPage } from "./pages/MistakeReportsPage.js";
+import { MocksPage } from "./pages/MocksPage.js";
 import { ReportsPage } from "./pages/ReportsPage.js";
 import { ReviewQueuePage } from "./pages/ReviewQueuePage.js";
+import { StaffPage } from "./pages/StaffPage.js";
+import { SystemOpsPage } from "./pages/SystemOpsPage.js";
 
 export const routes = [
   { path: "/sign-in", element: <SignInPage /> },
@@ -29,7 +36,14 @@ export const routes = [
       { path: "/media", element: <MediaPage /> },
       { path: "/curriculum", element: <CurriculumPage /> },
       { path: "/exams", element: <ExamsPage /> },
+      { path: "/mocks", element: <MocksPage /> },
+      { path: "/mistakes", element: <MistakeReportsPage /> },
+      { path: "/staff", element: <StaffPage /> },
+      { path: "/learners", element: <LearnersPage /> },
+      { path: "/classrooms", element: <ClassroomsPage /> },
       { path: "/reports", element: <ReportsPage /> },
+      { path: "/audit", element: <AuditLogPage /> },
+      { path: "/system", element: <SystemOpsPage /> },
       { path: "/account", element: <AccountPage /> },
     ],
   },

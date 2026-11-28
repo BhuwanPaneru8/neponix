@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
   BarChart3,
   ClipboardCheck,
+  FileCheck2,
   FileSpreadsheet,
+  Flag,
+  GraduationCap,
   Home,
   Image,
   Library,
@@ -11,6 +15,9 @@ import {
   Menu,
   Monitor,
   Moon,
+  School,
+  ScrollText,
+  ShieldCheck,
   Sun,
   Table2,
   UserRound,
@@ -19,19 +26,11 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { api } from "../api/studio.js";
 import { MeContext, useMeQuery } from "../auth/useMe.js";
-import { can } from "../lib/permissions.js";
+import { can, ROLE_LABELS } from "../lib/permissions.js";
 import { type ThemeChoice, useTheme } from "../lib/theme.js";
 import { useMenu } from "./feedback.js";
 import { Logo } from "./Logo.js";
 import { Avatar, Button, ErrorNote, Loading } from "./ui.js";
-
-const ROLE_LABELS: Record<string, string> = {
-  author: "Author",
-  reviewer: "Reviewer",
-  academic_admin: "Academic admin",
-  support: "Support",
-  owner: "Owner",
-};
 
 /** Signed-in shell: sidebar navigation plus the current page. Redirects to sign-in when signed out. */
 export function Layout() {
@@ -42,6 +41,12 @@ export function Layout() {
     queryKey: ["counts"],
     queryFn: api.counts,
     enabled: !!me.data,
+    refetchInterval: 60_000,
+  });
+  const reportCounts = useQuery({
+    queryKey: ["content-report-counts"],
+    queryFn: api.contentReportCounts,
+    enabled: !!me.data && can.triageReports(me.data),
     refetchInterval: 60_000,
   });
 
@@ -66,6 +71,7 @@ export function Layout() {
   if (!me.data) return <Navigate to="/sign-in" replace />;
   const user = me.data;
   const queue = counts.data?.reviewQueue ?? 0;
+  const openReports = reportCounts.data?.open ?? 0;
 
   return (
     <MeContext.Provider value={user}>
@@ -74,15 +80,19 @@ export function Layout() {
           <Link to="/" className="brand">
             <Logo size={32} />
             <span>
-              <span className="brand__name">Studio</span>
-              <span className="brand__sub">Content workspace</span>
+              <span className="brand__name">Neponix Studio</span>
+              <span className="brand__sub">Nepal Learning OS</span>
             </span>
           </Link>
           <nav className="nav" aria-label="Main">
-            <NavItem to="/" icon={Home} label="Home" end />
+            <NavItem to="/" icon={Home} label="Overview" end />
+            <div className="nav__section">Academics & Content</div>
             <NavItem to="/content" icon={Library} label="Content" />
             {can.reviewAny(user) ? (
               <NavItem to="/review" icon={ClipboardCheck} label="Review" badge={queue} />
+            ) : null}
+            {can.triageReports(user) ? (
+              <NavItem to="/mistakes" icon={Flag} label="Mistake reports" badge={openReports} />
             ) : null}
             {can.createContent(user) ? (
               <>
@@ -90,13 +100,35 @@ export function Layout() {
                 <NavItem to="/media" icon={Image} label="Media" />
               </>
             ) : null}
-            <div className="nav__section">Syllabus</div>
             <NavItem to="/curriculum" icon={ListTree} label="Curriculum" />
             <NavItem to="/exams" icon={Table2} label="Exam formats" />
-            {can.viewReports(user) ? (
+            <NavItem to="/mocks" icon={FileCheck2} label="Mock papers" />
+
+            {can.manageStaff(user) || can.viewLearners(user) || can.manageClassrooms(user) ? (
               <>
-                <div className="nav__section">Team</div>
-                <NavItem to="/reports" icon={BarChart3} label="Contributions" />
+                <div className="nav__section">People & Access</div>
+                {can.manageClassrooms(user) ? (
+                  <NavItem to="/classrooms" icon={School} label="Classrooms" />
+                ) : null}
+                {can.manageStaff(user) ? (
+                  <NavItem to="/staff" icon={ShieldCheck} label="Staff & Roles" />
+                ) : null}
+                {can.viewLearners(user) ? (
+                  <NavItem to="/learners" icon={GraduationCap} label="Learners" />
+                ) : null}
+              </>
+            ) : null}
+
+            {can.viewReports(user) || can.viewAuditLog(user) || can.viewSystemOps(user) ? (
+              <>
+                <div className="nav__section">Operations & Security</div>
+                {can.viewReports(user) ? (
+                  <NavItem to="/reports" icon={BarChart3} label="Contributions" />
+                ) : null}
+                {can.viewAuditLog(user) ? <NavItem to="/audit" icon={ScrollText} label="Audit Log" /> : null}
+                {can.viewSystemOps(user) ? (
+                  <NavItem to="/system" icon={Activity} label="System & Health" />
+                ) : null}
               </>
             ) : null}
           </nav>
@@ -113,7 +145,7 @@ export function Layout() {
               aria-label="Open navigation"
               onClick={() => setNavOpen(true)}
             />
-            <span className="brand__name">Studio</span>
+            <span className="brand__name">Neponix Studio</span>
           </div>
           <Outlet />
         </div>

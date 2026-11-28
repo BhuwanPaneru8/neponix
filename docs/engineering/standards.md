@@ -105,6 +105,8 @@ A change is done when:
 
 - **PostgreSQL** is the system of record (D-004, finalised in Stage 4).
 - **All schema changes are versioned migrations** in the repository, reviewed like code. A migration that drops or rewrites data needs a written rollback or backup plan.
+- **Migrations are generated, never hand-written** (D-058): `npm run db:generate`; for triggers or functions use `npx drizzle-kit generate --custom` and fill in the SQL. After any schema change, `db:generate` must report no drift.
+- **Module tables:** a module writes only its own tables. Read-only reporting SQL may join other modules' tables (D-062).
 - **Constraints in the database:** foreign keys, uniqueness, not-null and check constraints, not only in application code.
 - **Money is stored as integer paisa** with a currency code. Never floats.
 - **Timestamps are stored in UTC** and displayed in Nepal time (UTC+05:45). Bikram Sambat dates are a display concern, converted at the edge.

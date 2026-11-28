@@ -15,6 +15,55 @@
       "when": 1795578232618,
       "tag": "0001_integrity_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795578241000,
+      "tag": "0002_mock_papers",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795578250000,
+      "tag": "0003_backend_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795578260000,
+      "tag": "0004_scale_and_reliability",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795578270000,
+      "tag": "0005_learner_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795578280000,
+      "tag": "0006_admin_rbac_and_ops",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795578290000,
+      "tag": "0007_classrooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795578300000,
+      "tag": "0008_constraint_names",
+      "breakpoints": true
     }
   ]
 }

@@ -1,14 +1,24 @@
 import type { OutlineNode } from "@elearning/contracts";
-import { CheckCircle2, ChevronRight, Circle, PencilLine } from "lucide-react";
+import { computeTopicMastery, type MasteryStatus, type TopicMastery } from "@elearning/contracts/mastery";
+import { Check, CheckCircle2, ChevronRight, Circle, Download, PencilLine } from "lucide-react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AppBar } from "../components/Shell.js";
 import { ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
-import { useOutline } from "../lib/data.js";
-import { otherTitleOf, titleOf, useT } from "../lib/i18n.js";
+import { useOfflinePacks, useOutline } from "../lib/data.js";
+import { otherTitleOf, type StringKey, titleOf, useT } from "../lib/i18n.js";
+import type { DownloadedPackMeta } from "../lib/offline-packs.js";
 import { hasLearning, topicsInOrder } from "../lib/outline.js";
+import { allResponses, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { subjectStyle } from "../lib/subjects.js";
 import { SubjectCard } from "./Home.js";
+
+const MASTERY_LABEL: Record<MasteryStatus, StringKey> = {
+  weak: "masteryWeak",
+  building: "masteryBuilding",
+  strong: "masteryStrong",
+};
 
 /** Subjects (screen 3). */
 export function Subjects() {
@@ -39,7 +49,11 @@ export function Subjects() {
 export function SubjectPage() {
   const { id = "" } = useParams();
   const prefs = usePrefs();
+  const { sessions } = usePractice();
   const { outline, catalog, isLoading, retry } = useOutline();
+  const { byChapterId, downloadPack } = useOfflinePacks();
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
   if (catalog.error || outline.error) return <ErrorState onRetry={() => void retry()} />;
   if (isLoading)
     return (
@@ -51,6 +65,21 @@ export function SubjectPage() {
   if (!subject) return <NotFound />;
   const done = new Set(prefs.doneTopics);
   const topics = topicsInOrder([subject]).filter(({ topic }) => hasLearning(topic));
+  const masteryByNode = new Map<string, TopicMastery>(
+    computeTopicMastery(allResponses(sessions)).map((m) => [m.nodeId, m]),
+  );
+
+  const handleDownload = async (chapterId: string) => {
+    setFailedId(null);
+    setDownloadingId(chapterId);
+    try {
+      await downloadPack(chapterId);
+    } catch {
+      setFailedId(chapterId);
+    } finally {
+      setDownloadingId((curr) => (curr === chapterId ? null : curr));
+    }
+  };
 
   return (
     <div className="page">
@@ -62,14 +91,42 @@ export function SubjectPage() {
       />
       <ol className="chapters">
         {subject.children.map((chapter, i) => (
-          <Chapter key={chapter.id} chapter={chapter} index={i + 1} done={done} />
+          <Chapter
+            key={chapter.id}
+            chapter={chapter}
+            index={i + 1}
+            done={done}
+            masteryByNode={masteryByNode}
+            downloaded={byChapterId.get(chapter.id)}
+            downloading={downloadingId === chapter.id}
+            downloadFailed={failedId === chapter.id}
+            onDownload={() => void handleDownload(chapter.id)}
+          />
         ))}
       </ol>
     </div>
   );
 }
 
-function Chapter({ chapter, index, done }: { chapter: OutlineNode; index: number; done: Set<string> }) {
+function Chapter({
+  chapter,
+  index,
+  done,
+  masteryByNode,
+  downloaded,
+  downloading,
+  downloadFailed,
+  onDownload,
+}: {
+  chapter: OutlineNode;
+  index: number;
+  done: Set<string>;
+  masteryByNode: Map<string, TopicMastery>;
+  downloaded: DownloadedPackMeta | undefined;
+  downloading: boolean;
+  downloadFailed: boolean;
+  onDownload: () => void;
+}) {
   const { t, locale, n } = useT();
   const topics = chapter.children.length > 0 ? topicsInOrder([chapter]).map((x) => x.topic) : [chapter];
   const ready = hasLearning(chapter);
@@ -86,12 +143,29 @@ function Chapter({ chapter, index, done }: { chapter: OutlineNode; index: number
               : ""}
           </span>
         </span>
+        {ready ? (
+          <div className="chapter__offline">
+            {downloaded ? (
+              <span className="offline-pill">
+                <Check size={14} aria-hidden />
+                {t("offlineSavedSize", { kb: downloaded.sizeKb })}
+              </span>
+            ) : (
+              <button type="button" className="offline-btn" disabled={downloading} onClick={onDownload}>
+                <Download size={14} aria-hidden />
+                {downloading ? t("offlineDownloading") : t("offlineDownload")}
+              </button>
+            )}
+            {downloadFailed ? <span className="offline-err">{t("offlineDownloadFailed")}</span> : null}
+          </div>
+        ) : null}
       </div>
       {ready ? (
         <ul className="topics">
           {topics.map((topic) => {
             const isDone = done.has(topic.id);
             const available = hasLearning(topic);
+            const mastery = masteryByNode.get(topic.id);
             return (
               <li key={topic.id}>
                 {available ? (
@@ -102,6 +176,11 @@ function Chapter({ chapter, index, done }: { chapter: OutlineNode; index: number
                       <Circle size={20} aria-hidden className="topic-row__todo" />
                     )}
                     <span className="topic-row__title">{titleOf(topic, locale)}</span>
+                    {mastery ? (
+                      <span className={`mastery-pill mastery-pill--${mastery.status}`}>
+                        {t(MASTERY_LABEL[mastery.status])}
+                      </span>
+                    ) : null}
                     <ChevronRight size={18} aria-hidden className="topic-row__chevron" />
                   </Link>
                 ) : (

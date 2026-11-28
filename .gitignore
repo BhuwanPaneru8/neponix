@@ -37,3 +37,7 @@ test-results/
 playwright-report/
 e2e/test-results/
 e2e/playwright-report/
+
+# Founder resource library (5+ GB of PDFs); never commit
+Academic_Resources/
+!deploy/.env.production.example

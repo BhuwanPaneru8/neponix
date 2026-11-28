@@ -232,14 +232,18 @@ export function AnswerEditor({
                 />
                 <input
                   type="number"
-                  min={1}
+                  min={0.5}
                   max={20}
+                  step={0.5}
                   aria-label={`Marks for step ${i + 1}`}
                   className="input--narrow"
                   value={step.marks}
                   onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (!Number.isFinite(n)) return;
+                    const marks = Math.max(0.5, Math.min(20, Math.round(n * 2) / 2));
                     const scheme = [...a.scheme];
-                    scheme[i] = { ...step, marks: Math.max(1, Number(e.target.value)) };
+                    scheme[i] = { ...step, marks };
                     onAnswer({ ...a, scheme });
                   }}
                 />

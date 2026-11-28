@@ -140,12 +140,19 @@ function parseScheme(
     .map((l) => l.trim())
     .filter(Boolean)
     .map((line, i) => {
-      const match = /^(.*?)\s*\[\s*([0-9०-९]+)\s*\]$/.exec(line);
+      const match = /^(.*?)\s*\[\s*([0-9०-९]+(?:\.[0-9०-९]+)?)\s*\]$/.exec(line);
       if (!match) {
-        errors.push(`scheme_${lang} line ${i + 1}: end the step with its marks in brackets, like [1]`);
+        errors.push(
+          `scheme_${lang} line ${i + 1}: end the step with its marks in brackets, like [1] or [0.5]`,
+        );
         return { text: line, marks: 0 };
       }
-      return { text: match[1] ?? "", marks: Number(toAsciiDigits(match[2] ?? "0")) };
+      const marks = Number(toAsciiDigits(match[2] ?? "0"));
+      if (!Number.isFinite(marks) || marks < 0.5 || marks > 20 || !Number.isInteger(marks * 2)) {
+        errors.push(`scheme_${lang} line ${i + 1}: marks must be in 0.5-mark steps from 0.5 to 20`);
+        return { text: match[1] ?? "", marks: 0 };
+      }
+      return { text: match[1] ?? "", marks };
     });
 }
 

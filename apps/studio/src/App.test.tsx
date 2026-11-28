@@ -168,4 +168,149 @@ describe("Studio", () => {
       true,
     );
   });
+
+  it("shows mock papers and specification-grid compliance on /mocks", async () => {
+    signedIn = true;
+    const programId = "44444444-4444-4444-8444-444444444444";
+    const curriculumId = "55555555-5555-4555-8555-555555555555";
+    const subjectId = "66666666-6666-4666-8666-666666666666";
+    const examId = "77777777-7777-4777-8777-777777777777";
+    const mockId = "88888888-8888-4888-8888-888888888888";
+    routes["GET /v1/studio/programs"] = () =>
+      Response.json([{ id: programId, code: "see", nameNe: "एसईई", nameEn: "SEE" }]);
+    routes[`GET /v1/studio/programs/${programId}/curricula`] = () =>
+      Response.json([{ id: curriculumId, programId, versionLabel: "2081", status: "active" }]);
+    routes[`GET /v1/studio/curricula/${curriculumId}/tree`] = () =>
+      Response.json([
+        {
+          id: subjectId,
+          curriculumId,
+          parentId: null,
+          kind: "subject",
+          code: "maths",
+          titleNe: "गणित",
+          titleEn: "Maths",
+          position: 0,
+          children: [],
+        },
+      ]);
+    routes[`GET /v1/studio/programs/${programId}/exams`] = () =>
+      Response.json([
+        { id: examId, programId, body: "NEB", name: "SEE Maths", validFrom: "2026-01-01", validTo: null },
+      ]);
+    routes["GET /v1/studio/mocks"] = () =>
+      Response.json([
+        {
+          id: mockId,
+          examId,
+          examName: "SEE Maths",
+          subjectNodeId: subjectId,
+          titleNe: "नमुना १",
+          titleEn: "Model Set 1",
+          durationMin: 180,
+          totalMarks: 75,
+          itemCount: 1,
+          state: "draft",
+          publishedAt: null,
+        },
+      ]);
+    routes[`GET /v1/studio/mocks/${mockId}`] = () =>
+      Response.json({
+        id: mockId,
+        examId,
+        examName: "SEE Maths",
+        subjectNodeId: subjectId,
+        titleNe: "नमुना १",
+        titleEn: "Model Set 1",
+        durationMin: 180,
+        totalMarks: 1,
+        itemCount: 1,
+        state: "draft",
+        publishedAt: null,
+        items: [
+          {
+            itemId: ITEM.id,
+            section: "Group A",
+            position: 0,
+            title: "Sets basics",
+            questionType: "mcq",
+            marks: 1,
+            published: true,
+            nodeIds: [subjectId],
+          },
+        ],
+        specCheck: {
+          valid: true,
+          totalMarks: 1,
+          specTotalMarks: 1,
+          problems: [],
+          rows: [{ areaNodeId: null, itemType: "mcq", marksEach: 1, required: 1, actual: 1, ok: true }],
+        },
+      });
+    render(<App initialPath="/mocks" />);
+    expect(await screen.findByRole("heading", { name: "Mock papers" })).toBeTruthy();
+    expect(await screen.findByText("Matches specification grid · 1 / 1 marks")).toBeTruthy();
+    expect(screen.getByText("Sets basics")).toBeTruthy();
+  });
+
+  it("lets reviewers triage student mistake reports on /mistakes", async () => {
+    signedIn = true;
+    const reportId = "99999999-9999-4999-8999-999999999999";
+    let status: "open" | "resolved" = "open";
+    routes["GET /v1/studio/me"] = () => Response.json({ ...ME, roles: ["reviewer"] });
+    routes["GET /v1/studio/content-reports/counts"] = () =>
+      Response.json({
+        open: status === "open" ? 1 : 0,
+        confirmed: 0,
+        rejected: 0,
+        resolved: status === "resolved" ? 1 : 0,
+      });
+    routes["GET /v1/studio/content-reports"] = () =>
+      Response.json(
+        status === "open"
+          ? [
+              {
+                id: reportId,
+                itemId: ITEM.id,
+                itemVersionId: ITEM.latest.id,
+                itemKind: "question",
+                itemTitle: "Sets basics",
+                versionNo: 1,
+                reason: "wrong_answer",
+                note: "Option B should be 5",
+                status: "open",
+                resolvedBy: null,
+                resolvedAt: null,
+                createdAt: NOW,
+              },
+            ]
+          : [],
+      );
+    routes[`PATCH /v1/studio/content-reports/${reportId}`] = () => {
+      status = "resolved";
+      return Response.json({
+        id: reportId,
+        itemId: ITEM.id,
+        itemVersionId: ITEM.latest.id,
+        itemKind: "question",
+        itemTitle: "Sets basics",
+        versionNo: 1,
+        reason: "wrong_answer",
+        note: "Option B should be 5",
+        status: "resolved",
+        resolvedBy: ME.id,
+        resolvedAt: NOW,
+        createdAt: NOW,
+      });
+    };
+
+    const user = userEvent.setup();
+    render(<App initialPath="/mistakes" />);
+    expect(await screen.findByRole("heading", { name: "Mistake reports" })).toBeTruthy();
+    expect(await screen.findByText("Wrong answer")).toBeTruthy();
+    expect(screen.getByText("Option B should be 5")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Resolve" }));
+    expect(await screen.findByText("No reports in this view")).toBeTruthy();
+  });
 });

@@ -6,6 +6,7 @@ import type {
   QuestionAnswer,
   StudentAnswer,
 } from "@elearning/contracts";
+import { computeTopicMastery, dueTopics } from "@elearning/contracts/mastery";
 import { BlocksView, InlinesView } from "@elearning/renderer";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, CheckCircle2, Eye, Minus, PencilLine, RotateCcw, X, XCircle } from "lucide-react";
@@ -16,9 +17,10 @@ import { ReportButton } from "../components/ReportSheet.js";
 import { Button, EmptyState, ErrorState, ScoreRing } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { firstParagraph, pick } from "../lib/content.js";
-import { useNodePage } from "../lib/data.js";
+import { fetchPracticeSetWithOfflineFallback, useNodePage } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import {
+  allResponses,
   finishSession,
   mistakesOf,
   type PracticeResponse,
@@ -48,24 +50,38 @@ export function PracticeSession() {
 
 function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void }) {
   const retry = nodeId === "mistakes";
+  const revision = nodeId === "revision";
+  const virtual = retry || revision;
   const { t, locale } = useT();
   const navigate = useNavigate();
   const practice = usePractice();
-  // Freeze the retry list when the session starts, so fixing a mistake doesn't reshuffle it.
+  // Freeze retry/revision targets when the session starts so solving one doesn't reshuffle the query.
   const [retryIds] = useState(() =>
-    mistakesOf(practice.sessions)
-      .slice(0, 20)
-      .map((r) => r.itemId),
+    retry
+      ? mistakesOf(practice.sessions)
+          .slice(0, 20)
+          .map((r) => r.itemId)
+      : [],
   );
-  const node = useNodePage(retry ? "" : nodeId);
+  const [revisionNodeIds] = useState(() =>
+    revision
+      ? dueTopics(computeTopicMastery(allResponses(practice.sessions)))
+          .slice(0, 10)
+          .map((m) => m.nodeId)
+      : [],
+  );
+  const node = useNodePage(virtual ? "" : nodeId);
   const set = useQuery({
-    queryKey: ["practice", nodeId, retryIds.join(",")],
-    queryFn: ({ signal }) =>
-      retry
-        ? retryIds.length
-          ? api.practiceItems(retryIds, signal)
-          : Promise.resolve({ questions: [] })
-        : api.practiceSet(nodeId, signal),
+    queryKey: ["practice", nodeId, retry ? retryIds.join(",") : revision ? revisionNodeIds.join(",") : ""],
+    queryFn: ({ signal }) => {
+      if (retry)
+        return retryIds.length ? api.practiceItems(retryIds, signal) : Promise.resolve({ questions: [] });
+      if (revision)
+        return revisionNodeIds.length
+          ? api.revisionSet(revisionNodeIds, signal)
+          : Promise.resolve({ questions: [] });
+      return fetchPracticeSetWithOfflineFallback(nodeId, signal);
+    },
     staleTime: 5 * 60_000,
   });
   const questions: Question[] = set.data?.questions ?? [];
@@ -76,14 +92,16 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   const [leaving, setLeaving] = useState(false);
   const started = useRef(false);
 
-  const title = retry
-    ? { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" }
-    : { ne: node.data?.node.titleNe ?? "", en: node.data?.node.titleEn ?? "" };
+  const title = revision
+    ? { ne: "पुनरावृत्ति अभ्यास", en: "Revision session" }
+    : retry
+      ? { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" }
+      : { ne: node.data?.node.titleNe ?? "", en: node.data?.node.titleEn ?? "" };
 
   const chapterBack =
     node.data?.node.kind === "chapter" && node.data.path[0] ? `/subjects/${node.data.path[0].id}` : null;
-  const backTo = retry ? "/practice" : (chapterBack ?? `/learn/${nodeId}`);
-  const backLabel = retry ? t("backToPractice") : chapterBack ? t("backToSubject") : t("backToTopic");
+  const backTo = virtual ? "/practice" : (chapterBack ?? `/learn/${nodeId}`);
+  const backLabel = virtual ? t("backToPractice") : chapterBack ? t("backToSubject") : t("backToTopic");
   const exit = () => (responses.length > 0 && !finished ? setLeaving(true) : navigate(backTo));
 
   if (set.error)
@@ -93,7 +111,7 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
         <ErrorState onRetry={() => void set.refetch()} />
       </div>
     );
-  if (set.isPending || (!retry && node.isPending))
+  if (set.isPending || (!virtual && node.isPending))
     return (
       <div className="focus" aria-busy="true">
         <FocusBar onClose={() => navigate(backTo)} />
@@ -108,7 +126,7 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
       <div className="focus">
         <FocusBar onClose={() => navigate(backTo)} />
         <EmptyState icon={PencilLine} title={t("practiceTitle")}>
-          <p>{retry ? t("noMistakes") : t("noPracticeYet")}</p>
+          <p>{revision ? t("revisionEmpty") : retry ? t("noMistakes") : t("noPracticeYet")}</p>
         </EmptyState>
       </div>
     );
@@ -149,8 +167,8 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
               started.current = true;
               startSession({
                 id: sessionId,
-                kind: retry ? "retry" : "topic",
-                nodeId: retry ? null : nodeId,
+                kind: revision ? "revision" : retry ? "retry" : "topic",
+                nodeId: virtual ? null : nodeId,
                 title,
                 startedAt: new Date().toISOString(),
               });
@@ -292,6 +310,37 @@ function QuestionCard({
   useEffect(() => {
     if (phase.kind === "checked" && (!written || selfSaved)) nextButton.current?.focus();
   }, [phase.kind, written, selfSaved]);
+
+  // Keyboard flow for desktop/chromebook learners: 1–8 selects MCQ options, Enter advances after check.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (phase.kind === "answering" && question.questionType === "mcq") {
+        const idx = Number.parseInt(e.key, 10) - 1;
+        const opt = Number.isInteger(idx) && idx >= 0 ? question.body.options?.[idx] : undefined;
+        if (opt) {
+          e.preventDefault();
+          setChoice(opt.id);
+        } else if (e.key === "Enter" && choice) {
+          e.preventDefault();
+          void submit();
+        }
+      } else if (
+        phase.kind === "checked" &&
+        (!written || selfSaved) &&
+        e.key === "Enter" &&
+        tag !== "BUTTON" &&
+        tag !== "A"
+      ) {
+        e.preventDefault();
+        onNext();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const checked = phase.kind === "checked" ? phase : null;
   const key = checked?.result.answer;

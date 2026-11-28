@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!.env.example
+.git
+.media
+Academic_Resources
+e2e/test-results
+e2e/playwright-report
+coverage
+*.log
+.DS_Store

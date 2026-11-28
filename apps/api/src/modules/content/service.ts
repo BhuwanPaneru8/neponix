@@ -3,6 +3,9 @@ import {
   answerFits,
   type CheckAnswer,
   type CheckResult,
+  type ContentReportCounts,
+  type ContentReportDetail,
+  type ContentReportQuery,
   type ContributionLine,
   type ContributionQuery,
   type ContributionReport,
@@ -29,15 +32,17 @@ import {
   type PublishedItem,
   periodBounds,
   type QuestionAnswer,
+  type QuestionType,
   REPORT_TIMEZONE,
   type Review,
   type SubmitReview,
   submitProblems,
+  type UpdateContentReport,
   type UpdateVersion,
   VersionState,
 } from "@elearning/contracts";
 import { z } from "zod";
-import type { Database, Tx } from "../../db/client.js";
+import type { Database, Queryable, Tx } from "../../db/client.js";
 import type { AuthUser, StaffRole } from "../../lib/auth.js";
 import {
   AppError,
@@ -49,11 +54,18 @@ import {
   notFound,
 } from "../../lib/errors.js";
 import type { UserRef } from "../identity/service.js";
-import { recordAudit } from "../ops/audit.js";
+import { recordAudit, recordAuditBatch } from "../ops/audit.js";
 import { type ItemWithLatest, contentRepo as repo, type VersionRow } from "./repo.js";
 import { decide, type WorkflowAction } from "./workflow.js";
 
-export const CONTENT_CREATORS: readonly StaffRole[] = ["author", "academic_admin", "owner"];
+export const CONTENT_CREATORS: readonly StaffRole[] = ["author", "teacher", "academic_admin", "owner"];
+export const REPORT_TRIAGERS: readonly StaffRole[] = [
+  "reviewer",
+  "teacher",
+  "academic_admin",
+  "support",
+  "owner",
+];
 
 const iso = (d: Date) => d.toISOString();
 const isoOrNull = (d: Date | null) => (d ? d.toISOString() : null);
@@ -123,13 +135,13 @@ export const REPORT_VIEWERS: readonly StaffRole[] = ["academic_admin", "owner"];
 export function createContentService(db: Database, deps: ContentDeps) {
   const tx = <T>(work: (t: Tx) => Promise<T>): Promise<T> => db.orm.transaction(work);
 
-  async function requireVersion(t: Tx, id: string, lock = false) {
+  async function requireVersion(t: Queryable, id: string, lock = false) {
     const version = await repo.getVersion(t, id, lock);
     if (!version) throw notFound("Version");
     return version;
   }
 
-  async function requireItem(t: Tx, id: string) {
+  async function requireItem(t: Queryable, id: string) {
     const item = await repo.getItem(t, id);
     if (!item) throw notFound("Item");
     return item;
@@ -170,29 +182,27 @@ export function createContentService(db: Database, deps: ContentDeps) {
         return toVersion(version);
       }),
 
-    listItems: (query: ItemListQuery): Promise<ItemList> =>
-      tx(async (t) => {
-        const rows = await repo.listItems(t, query, query.cursor ? decodeCursor(query.cursor) : undefined);
-        const page = rows.slice(0, query.limit);
-        const last = page.at(-1);
-        return {
-          items: page.map(toSummary),
-          nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null,
-        };
-      }),
+    listItems: async (query: ItemListQuery): Promise<ItemList> => {
+      const rows = await repo.listItems(db.orm, query, query.cursor ? decodeCursor(query.cursor) : undefined);
+      const page = rows.slice(0, query.limit);
+      const last = page.at(-1);
+      return {
+        items: page.map(toSummary),
+        nextCursor: rows.length > query.limit && last ? encodeCursor(last) : null,
+      };
+    },
 
-    getItem: (id: string): Promise<ItemDetail> =>
-      tx(async (t) => {
-        const item = await repo.getItemWithLatest(t, id);
-        if (!item) throw notFound("Item");
-        const versions = await repo.listVersions(t, id);
-        return {
-          item: toSummary(item),
-          versions: versions.map((v) => ({ ...v, createdAt: iso(v.createdAt) })),
-        };
-      }),
+    getItem: async (id: string): Promise<ItemDetail> => {
+      const item = await repo.getItemWithLatest(db.orm, id);
+      if (!item) throw notFound("Item");
+      const versions = await repo.listVersions(db.orm, id);
+      return {
+        item: toSummary(item),
+        versions: versions.map((v) => ({ ...v, createdAt: iso(v.createdAt) })),
+      };
+    },
 
-    getVersion: (id: string): Promise<ItemVersion> => tx(async (t) => toVersion(await requireVersion(t, id))),
+    getVersion: async (id: string): Promise<ItemVersion> => toVersion(await requireVersion(db.orm, id)),
 
     updateVersion: (actor: AuthUser, id: string, input: UpdateVersion): Promise<ItemVersion> =>
       tx(async (t) => {
@@ -204,6 +214,7 @@ export function createContentService(db: Database, deps: ContentDeps) {
           ...(input.body !== undefined ? { body: input.body } : {}),
           ...(input.answer !== undefined ? { answer: input.answer } : {}),
           ...(input.meta !== undefined ? { meta: input.meta } : {}),
+          lastEditedBy: actor.id,
         };
         const updated = await repo.updateVersion(t, id, patch);
         await recordAudit(t, {
@@ -266,15 +277,14 @@ export function createContentService(db: Database, deps: ContentDeps) {
         return toVersion(updated);
       }),
 
-    listReviews: (id: string): Promise<Review[]> =>
-      tx(async (t) => {
-        await requireVersion(t, id);
-        const rows = await repo.listReviews(t, id);
-        return rows.map((r) => ({ ...r, createdAt: iso(r.createdAt) }));
-      }),
+    listReviews: async (id: string): Promise<Review[]> => {
+      await requireVersion(db.orm, id);
+      const rows = await repo.listReviews(db.orm, id);
+      return rows.map((r) => ({ ...r, createdAt: iso(r.createdAt) }));
+    },
 
-    reviewQueue: (actor: AuthUser): Promise<ItemSummary[]> =>
-      tx(async (t) => (await repo.reviewQueue(t, actor.id)).map(toSummary)),
+    reviewQueue: async (actor: AuthUser): Promise<ItemSummary[]> =>
+      (await repo.reviewQueue(db.orm, actor.id)).map(toSummary),
 
     /** Publishes an approved version; the previously published version is archived. Students always see one. */
     publish: (actor: AuthUser, id: string): Promise<ItemVersion> =>
@@ -396,32 +406,31 @@ export function createContentService(db: Database, deps: ContentDeps) {
         });
       }),
 
-    placementsOfItem: (itemId: string): Promise<Placement[]> =>
-      tx(async (t) => {
-        await requireItem(t, itemId);
-        return repo.placementsOfItem(t, itemId);
-      }),
+    placementsOfItem: async (itemId: string): Promise<Placement[]> => {
+      await requireItem(db.orm, itemId);
+      return repo.placementsOfItem(db.orm, itemId);
+    },
 
-    placementsOfNode: (nodeId: string): Promise<NodePlacement[]> =>
-      tx(async (t) =>
-        (await repo.placementsOfNode(t, nodeId)).map((p) => ({ ...p, item: toSummary(p.item) })),
-      ),
+    placementsOfNode: async (nodeId: string): Promise<NodePlacement[]> =>
+      (await repo.placementsOfNode(db.orm, nodeId)).map((p) => ({ ...p, item: toSummary(p.item) })),
+
+    hasPlacementsInNodes: (nodeIds: readonly string[]): Promise<boolean> =>
+      repo.hasPlacementsInNodes(db.orm, nodeIds),
 
     /** Counts for list tabs and the Studio home. */
-    counts: (actor: AuthUser): Promise<ItemCounts> =>
-      tx(async (t) => {
-        const fill = (partial: Partial<Record<VersionState, number>>) =>
-          Object.fromEntries(VersionState.options.map((s) => [s, partial[s] ?? 0])) as Record<
-            VersionState,
-            number
-          >;
-        const [all, mine, reviewQueue] = await Promise.all([
-          repo.countByState(t),
-          repo.countByState(t, actor.id),
-          repo.countReviewQueue(t, actor.id),
-        ]);
-        return { all: fill(all), mine: fill(mine), reviewQueue };
-      }),
+    counts: async (actor: AuthUser): Promise<ItemCounts> => {
+      const fill = (partial: Partial<Record<VersionState, number>>) =>
+        Object.fromEntries(VersionState.options.map((s) => [s, partial[s] ?? 0])) as Record<
+          VersionState,
+          number
+        >;
+      const [all, mine, reviewQueue] = await Promise.all([
+        repo.countByState(db.orm),
+        repo.countByState(db.orm, actor.id),
+        repo.countReviewQueue(db.orm, actor.id),
+      ]);
+      return { all: fill(all), mine: fill(mine), reviewQueue };
+    },
 
     /**
      * Imports questions from a spreadsheet (C-11) in one transaction: either every row is created
@@ -501,22 +510,22 @@ export function createContentService(db: Database, deps: ContentDeps) {
           throw error;
         }
 
-        for (const itemId of itemIds) {
-          await recordAudit(t, {
+        await recordAuditBatch(t, [
+          ...itemIds.map((itemId) => ({
             actorUserId: actor.id,
             action: "item.import",
             targetType: "item",
             targetId: itemId,
             metadata: { batchId },
-          });
-        }
-        await recordAudit(t, {
-          actorUserId: actor.id,
-          action: "import.questions",
-          targetType: "import_batch",
-          targetId: batchId,
-          metadata: { created: itemIds.length, submitted, placed: placementRows.length },
-        });
+          })),
+          {
+            actorUserId: actor.id,
+            action: "import.questions",
+            targetType: "import_batch",
+            targetId: batchId,
+            metadata: { created: itemIds.length, submitted, placed: placementRows.length },
+          },
+        ]);
         return { batchId, created: itemIds.length, submitted, placed: placementRows.length, itemIds };
       });
     },
@@ -602,42 +611,40 @@ export function createContentService(db: Database, deps: ContentDeps) {
     // ── Student-facing reads (published content only) ──────────────────────────
 
     /** Direct counts of published material per node, by placement role. */
-    publishedCounts: (nodeIds: readonly string[]): Promise<Map<string, NodeCounts>> =>
-      tx(async (t) => {
-        const counts = new Map<string, NodeCounts>();
-        for (const row of await repo.publishedPlacementCounts(t, nodeIds)) {
-          const c = counts.get(row.nodeId) ?? { lessons: 0, notes: 0, examples: 0, practice: 0 };
-          if (row.role === "lesson") c.lessons += row.n;
-          else if (row.role === "note") c.notes += row.n;
-          else if (row.role === "example") c.examples += row.n;
-          else c.practice += row.n;
-          counts.set(row.nodeId, c);
-        }
-        return counts;
-      }),
+    publishedCounts: async (nodeIds: readonly string[]): Promise<Map<string, NodeCounts>> => {
+      const counts = new Map<string, NodeCounts>();
+      for (const row of await repo.publishedPlacementCounts(db.orm, nodeIds)) {
+        const c = counts.get(row.nodeId) ?? { lessons: 0, notes: 0, examples: 0, practice: 0 };
+        if (row.role === "lesson") c.lessons += row.n;
+        else if (row.role === "note") c.notes += row.n;
+        else if (row.role === "example") c.examples += row.n;
+        else c.practice += row.n;
+        counts.set(row.nodeId, c);
+      }
+      return counts;
+    },
 
     /**
      * Lessons, then worked examples, then notes placed on a node, as students see them. Practice
      * items are left out: their answer keys must never reach the page before an attempt (M3).
      */
-    publishedOnNode: (nodeId: string): Promise<PublishedItem[]> =>
-      tx(async (t) => {
-        const rows = await repo.publishedOnNode(t, nodeId, ["lesson", "example", "note"]);
-        const order: Record<string, number> = { lesson: 0, example: 1, note: 2 };
-        return rows
-          .sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9))
-          .map((r) => ({
-            itemId: r.itemId,
-            versionId: r.versionId,
-            kind: r.kind,
-            questionType: r.questionType,
-            role: r.role,
-            body: r.body as ItemBody,
-            meta: r.meta as ItemMeta,
-            answer: r.role === "example" ? ((r.answer as QuestionAnswer | null) ?? null) : null,
-            publishedAt: (r.publishedAt ?? new Date(0)).toISOString(),
-          }));
-      }),
+    publishedOnNode: async (nodeId: string): Promise<PublishedItem[]> => {
+      const rows = await repo.publishedOnNode(db.orm, nodeId, ["lesson", "example", "note"]);
+      const order: Record<string, number> = { lesson: 0, example: 1, note: 2 };
+      return rows
+        .sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9))
+        .map((r) => ({
+          itemId: r.itemId,
+          versionId: r.versionId,
+          kind: r.kind,
+          questionType: r.questionType,
+          role: r.role,
+          body: r.body as ItemBody,
+          meta: r.meta as ItemMeta,
+          answer: r.role === "example" ? ((r.answer as QuestionAnswer | null) ?? null) : null,
+          publishedAt: (r.publishedAt ?? new Date(0)).toISOString(),
+        }));
+    },
 
     /** Records a student's mistake report against the exact published version they saw (H-01). */
     createReport: (input: CreateContentReport, reporterUserId: string | null): Promise<{ id: string }> =>
@@ -654,64 +661,168 @@ export function createContentService(db: Database, deps: ContentDeps) {
         return { id };
       }),
 
+    /** Lists student mistake reports for Studio triage (C-10). */
+    listReports: async (query: ContentReportQuery): Promise<ContentReportDetail[]> => {
+      const rows = await repo.listReports(db.orm, query.status, query.limit);
+      return rows.map((r) => ({
+        ...r,
+        resolvedAt: isoOrNull(r.resolvedAt),
+        createdAt: iso(r.createdAt),
+      }));
+    },
+
+    reportCounts: async (): Promise<ContentReportCounts> => {
+      const partial = await repo.countReportsByStatus(db.orm);
+      return {
+        open: partial.open ?? 0,
+        confirmed: partial.confirmed ?? 0,
+        rejected: partial.rejected ?? 0,
+        resolved: partial.resolved ?? 0,
+      };
+    },
+
+    triageReport: (actor: AuthUser, id: string, input: UpdateContentReport): Promise<ContentReportDetail> =>
+      tx(async (t) => {
+        requireRole(actor, REPORT_TRIAGERS);
+        const isReopen = input.status === "open";
+        const updated = await repo.updateReportStatus(
+          t,
+          id,
+          input.status,
+          isReopen ? null : actor.id,
+          isReopen ? null : new Date(),
+        );
+        if (!updated) throw notFound("Content report");
+        await recordAudit(t, {
+          actorUserId: actor.id,
+          action: "report.triage",
+          targetType: "content_report",
+          targetId: id,
+          metadata: { status: input.status },
+        });
+        const row = await repo.getReportDetail(t, id);
+        if (!row) throw notFound("Content report");
+        return {
+          ...row,
+          resolvedAt: isoOrNull(row.resolvedAt),
+          createdAt: iso(row.createdAt),
+        };
+      }),
+
     // ── Practice (P-01–P-04) ───────────────────────────────────────────────────
 
     /** Published practice questions on the given nodes, without answer keys. */
-    practiceOnNodes: (nodeIds: readonly string[]): Promise<PracticeQuestion[]> =>
-      tx(async (t) =>
-        (await repo.publishedPractice(t, nodeIds)).flatMap((r) =>
-          r.questionType
-            ? [
-                {
-                  itemId: r.itemId,
-                  versionId: r.versionId,
-                  questionType: r.questionType,
-                  body: r.body as ItemBody,
-                  meta: r.meta as ItemMeta,
-                  nodeId: r.nodeId,
-                },
-              ]
-            : [],
-        ),
+    practiceOnNodes: async (nodeIds: readonly string[]): Promise<PracticeQuestion[]> =>
+      (await repo.publishedPractice(db.orm, nodeIds)).flatMap((r) =>
+        r.questionType
+          ? [
+              {
+                itemId: r.itemId,
+                versionId: r.versionId,
+                questionType: r.questionType,
+                body: r.body as ItemBody,
+                meta: r.meta as ItemMeta,
+                nodeId: r.nodeId,
+              },
+            ]
+          : [],
       ),
 
     /** Current versions of specific questions (retrying mistakes), keeping the requested order. */
-    practiceByItems: (itemIds: readonly string[]): Promise<Omit<PracticeQuestion, "nodeId">[]> =>
-      tx(async (t) => {
-        const rows = await repo.publishedQuestions(t, itemIds);
-        const byId = new Map(rows.map((r) => [r.itemId, r]));
-        return itemIds.flatMap((id) => {
-          const r = byId.get(id);
-          return r?.questionType
-            ? [
-                {
-                  itemId: r.itemId,
-                  versionId: r.versionId,
-                  questionType: r.questionType,
-                  body: r.body as ItemBody,
-                  meta: r.meta as ItemMeta,
-                },
-              ]
-            : [];
-        });
-      }),
+    practiceByItems: async (itemIds: readonly string[]): Promise<Omit<PracticeQuestion, "nodeId">[]> => {
+      const rows = await repo.publishedQuestions(db.orm, itemIds);
+      const byId = new Map(rows.map((r) => [r.itemId, r]));
+      return itemIds.flatMap((id) => {
+        const r = byId.get(id);
+        return r?.questionType
+          ? [
+              {
+                itemId: r.itemId,
+                versionId: r.versionId,
+                questionType: r.questionType,
+                body: r.body as ItemBody,
+                meta: r.meta as ItemMeta,
+              },
+            ]
+          : [];
+      });
+    },
 
     /** Marks one answer and reveals the key with its explanations (P-02, P-04). */
-    checkAnswer: (input: CheckAnswer): Promise<CheckResult> =>
-      tx(async (t) => {
-        const v = await repo.answerableVersion(t, input.versionId);
-        // Only versions of non-archived items that were ever shown to students; drafts and reviews stay private.
-        const seen =
-          v &&
-          v.archivedAt === null &&
-          (v.state === "published" || (v.state === "archived" && v.publishedAt !== null));
-        if (!v || !seen || !v.questionType || !v.answer) throw notFound("Question");
-        if (!answerFits(v.questionType, input.answer)) {
-          throw badRequest("answer_type_mismatch", `This question needs a ${v.questionType} answer`);
-        }
-        const key = v.answer as QuestionAnswer;
-        return { ...markAnswer(key, input.answer, (v.meta as ItemMeta).marks), answer: key };
-      }),
+    checkAnswer: async (input: CheckAnswer): Promise<CheckResult> => {
+      const v = await repo.answerableVersion(db.orm, input.versionId);
+      // Only versions of non-archived items that were ever shown to students; drafts and reviews stay private.
+      const seen =
+        v &&
+        v.archivedAt === null &&
+        (v.state === "published" || (v.state === "archived" && v.publishedAt !== null));
+      if (!v || !seen || !v.questionType || !v.answer) throw notFound("Question");
+      if (!answerFits(v.questionType, input.answer)) {
+        throw badRequest("answer_type_mismatch", `This question needs a ${v.questionType} answer`);
+      }
+      const key = v.answer as QuestionAnswer;
+      return { ...markAnswer(key, input.answer, (v.meta as ItemMeta).marks), answer: key };
+    },
+
+    /** Item summaries + current published question payloads for mock paper validation and delivery. */
+    itemsForMock: async (itemIds: readonly string[]) => {
+      const res = await repo.itemsSummaryForMock(db.orm, itemIds);
+      if (Array.isArray(res)) return [];
+      const versionById = new Map(res.versions.map((v) => [v.id, v]));
+      const nodesByItem = new Map<string, string[]>();
+      for (const p of res.itemPlacements) {
+        const list = nodesByItem.get(p.itemId);
+        if (list) list.push(p.nodeId);
+        else nodesByItem.set(p.itemId, [p.nodeId]);
+      }
+      return res.base.map((b) => {
+        const latest = versionById.get(b.latestVersionId);
+        const pub =
+          b.publishedVersionId && b.archivedAt === null ? versionById.get(b.publishedVersionId) : undefined;
+        const activeMeta = ((pub ?? latest)?.meta ?? {}) as ItemMeta;
+        return {
+          itemId: b.itemId,
+          kind: b.kind,
+          questionType: b.questionType,
+          title: b.latestTitle,
+          marks: activeMeta.marks ?? null,
+          published: Boolean(pub),
+          nodeIds: nodesByItem.get(b.itemId) ?? [],
+          publishedVersion: pub
+            ? {
+                versionId: pub.id,
+                body: pub.body as ItemBody,
+                meta: pub.meta as ItemMeta,
+                answer: (pub.answer as QuestionAnswer | null) ?? null,
+              }
+            : null,
+        };
+      });
+    },
+
+    /** Grades a batch of mock answers atomically against answerable question versions. */
+    gradeAnswerableVersions: async (versionIds: readonly string[]) => {
+      const rows = await repo.answerableVersions(db.orm, versionIds);
+      return new Map(
+        rows
+          .filter(
+            (v) =>
+              v.archivedAt === null &&
+              (v.state === "published" || (v.state === "archived" && v.publishedAt !== null)) &&
+              v.questionType !== null &&
+              v.answer !== null,
+          )
+          .map((v) => [
+            v.versionId,
+            {
+              itemId: v.itemId,
+              questionType: v.questionType as QuestionType,
+              answer: v.answer as QuestionAnswer,
+              marks: (v.meta as ItemMeta).marks,
+            },
+          ]),
+      );
+    },
   };
 }
 

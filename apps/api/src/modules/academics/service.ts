@@ -15,7 +15,7 @@ import type {
   SpecRow,
   UpdateNode,
 } from "@elearning/contracts";
-import type { Database, Tx } from "../../db/client.js";
+import type { Database, Queryable, Tx } from "../../db/client.js";
 import { badRequest, conflict, isUniqueViolation, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../ops/audit.js";
 import { academicsRepo as repo } from "./repo.js";
@@ -59,24 +59,27 @@ async function unique<T>(work: Promise<T>, code: string, message: string): Promi
 }
 
 /** Academics module: programs, curriculum versions, the syllabus tree and exam definitions (C-01, D-007). */
-export function createAcademicsService(db: Database) {
+export function createAcademicsService(
+  db: Database,
+  deps?: { hasPlacementsInNodes?: (nodeIds: readonly string[]) => Promise<boolean> },
+) {
   // Every operation runs in one transaction, so its reads, writes and audit entry commit together.
   const tx = <T>(work: (t: Tx) => Promise<T>): Promise<T> => db.orm.transaction(work);
 
-  async function requireCurriculum(t: Tx, id: string) {
+  async function requireCurriculum(t: Queryable, id: string) {
     const curriculum = await repo.getCurriculum(t, id);
     if (!curriculum) throw notFound("Curriculum");
     return curriculum;
   }
 
-  async function requireNode(t: Tx, id: string) {
+  async function requireNode(t: Queryable, id: string) {
     const node = await repo.getNode(t, id);
     if (!node) throw notFound("Node");
     return node;
   }
 
   return {
-    listPrograms: (): Promise<Program[]> => tx((t) => repo.listPrograms(t)),
+    listPrograms: (): Promise<Program[]> => repo.listPrograms(db.orm),
 
     createProgram: (actorId: string, input: CreateProgram): Promise<Program> =>
       unique(
@@ -94,11 +97,10 @@ export function createAcademicsService(db: Database) {
         "A program with this code already exists",
       ),
 
-    listCurricula: (programId: string): Promise<Curriculum[]> =>
-      tx(async (t) => {
-        if (!(await repo.programExists(t, programId))) throw notFound("Program");
-        return repo.listCurricula(t, programId);
-      }),
+    listCurricula: async (programId: string): Promise<Curriculum[]> => {
+      if (!(await repo.programExists(db.orm, programId))) throw notFound("Program");
+      return repo.listCurricula(db.orm, programId);
+    },
 
     createCurriculum: (actorId: string, programId: string, input: CreateCurriculum): Promise<Curriculum> =>
       unique(
@@ -121,10 +123,12 @@ export function createAcademicsService(db: Database) {
     activateCurriculum: (actorId: string, id: string): Promise<Curriculum> =>
       tx(async (t) => {
         const curriculum = await requireCurriculum(t, id);
-        if (curriculum.status === "retired")
+        await repo.lockProgram(t, curriculum.programId);
+        const fresh = await requireCurriculum(t, id);
+        if (fresh.status === "retired")
           throw conflict("curriculum_retired", "A retired curriculum cannot be reactivated");
-        if (curriculum.status !== "active") {
-          await repo.retireActive(t, curriculum.programId);
+        if (fresh.status !== "active") {
+          await repo.retireActive(t, fresh.programId);
           await repo.setCurriculumStatus(t, id, "active");
           await recordAudit(t, {
             actorUserId: actorId,
@@ -133,46 +137,49 @@ export function createAcademicsService(db: Database) {
             targetId: id,
           });
         }
-        return { ...curriculum, status: "active" };
+        return { ...fresh, status: "active" };
       }),
 
-    getTree: (curriculumId: string): Promise<NodeTree[]> =>
-      tx(async (t) => {
-        await requireCurriculum(t, curriculumId);
-        return buildTree(await repo.listNodes(t, curriculumId));
-      }),
+    getTree: async (curriculumId: string): Promise<NodeTree[]> => {
+      await requireCurriculum(db.orm, curriculumId);
+      return buildTree(await repo.listNodes(db.orm, curriculumId));
+    },
 
     /** Student catalog: programs that have an active curriculum. */
-    catalog: (): Promise<CatalogProgram[]> => tx((t) => repo.activeCatalog(t)),
+    catalog: (): Promise<CatalogProgram[]> => repo.activeCatalog(db.orm),
 
     /**
      * The program and every node of an **active** curriculum, for student-facing pages. Draft and
      * retired curricula are invisible to students, so they get "not found".
      */
-    activeCurriculumNodes: (curriculumId: string): Promise<{ program: CatalogProgram; nodes: Node[] }> =>
-      tx(async (t) => {
-        const program = (await repo.activeCatalog(t)).find((p) => p.curriculumId === curriculumId);
-        if (!program) throw notFound("Curriculum");
-        return { program, nodes: await repo.listNodes(t, curriculumId) };
-      }),
+    activeCurriculumNodes: async (
+      curriculumId: string,
+    ): Promise<{ program: CatalogProgram; nodes: Node[] }> => {
+      const program = (await repo.activeCatalog(db.orm)).find((p) => p.curriculumId === curriculumId);
+      if (!program) throw notFound("Curriculum");
+      return { program, nodes: await repo.listNodes(db.orm, curriculumId) };
+    },
 
     /** The curriculum a node belongs to (or undefined). */
-    curriculumOfNode: (nodeId: string): Promise<string | undefined> =>
-      tx(async (t) => (await repo.getNode(t, nodeId))?.curriculumId),
+    curriculumOfNode: async (nodeId: string): Promise<string | undefined> =>
+      (await repo.getNode(db.orm, nodeId))?.curriculumId,
 
     /** Maps node codes to node ids within one curriculum (used by bulk import). Unknown codes are absent. */
-    resolveNodeCodes: (curriculumId: string, codes: readonly string[]): Promise<Map<string, string>> =>
-      tx(async (t) => {
-        await requireCurriculum(t, curriculumId);
-        const wanted = new Set(codes);
-        const nodes = await repo.listNodes(t, curriculumId);
-        return new Map(nodes.filter((n) => wanted.has(n.code)).map((n) => [n.code, n.id]));
-      }),
+    resolveNodeCodes: async (
+      curriculumId: string,
+      codes: readonly string[],
+    ): Promise<Map<string, string>> => {
+      await requireCurriculum(db.orm, curriculumId);
+      const wanted = new Set(codes);
+      const nodes = await repo.listNodes(db.orm, curriculumId);
+      return new Map(nodes.filter((n) => wanted.has(n.code)).map((n) => [n.code, n.id]));
+    },
 
     createNode: (actorId: string, curriculumId: string, input: CreateNode): Promise<Node> =>
       unique(
         tx(async (t) => {
           await requireCurriculum(t, curriculumId);
+          await repo.lockCurriculum(t, curriculumId);
           let parentKind: NodeKind | null = null;
           if (input.parentId) {
             const parent = await repo.getNode(t, input.parentId);
@@ -218,7 +225,8 @@ export function createAcademicsService(db: Database) {
     /** Moves a node under a new parent (or reorders it) and renumbers the affected sibling lists. */
     moveNode: (actorId: string, id: string, input: MoveNode): Promise<Node> =>
       tx(async (t) => {
-        await repo.lockNode(t, id);
+        const initial = await requireNode(t, id);
+        await repo.lockCurriculum(t, initial.curriculumId);
         const node = await requireNode(t, id);
         let parentKind: NodeKind | null = null;
         if (input.parentId) {
@@ -265,8 +273,15 @@ export function createAcademicsService(db: Database) {
     /** Deletes a node and its subtree, refusing when content or exam specs depend on it. */
     deleteNode: (actorId: string, id: string): Promise<void> =>
       tx(async (t) => {
+        const initial = await requireNode(t, id);
+        await repo.lockCurriculum(t, initial.curriculumId);
         const node = await requireNode(t, id);
-        if ((await repo.subtreeUsage(t, id)) > 0) {
+        const subtree = await repo.subtreeIds(t, id);
+        const [hasSpecs, hasPlacements] = await Promise.all([
+          repo.hasSpecRowsInNodes(t, subtree),
+          deps?.hasPlacementsInNodes ? deps.hasPlacementsInNodes(subtree) : Promise.resolve(false),
+        ]);
+        if (hasSpecs || hasPlacements) {
           throw conflict("node_in_use", "This node (or a node under it) has content or exam rows attached");
         }
         await repo.deleteNode(t, id);
@@ -279,11 +294,10 @@ export function createAcademicsService(db: Database) {
         });
       }),
 
-    listExams: (programId: string): Promise<Exam[]> =>
-      tx(async (t) => {
-        if (!(await repo.programExists(t, programId))) throw notFound("Program");
-        return repo.listExams(t, programId);
-      }),
+    listExams: async (programId: string): Promise<Exam[]> => {
+      if (!(await repo.programExists(db.orm, programId))) throw notFound("Program");
+      return repo.listExams(db.orm, programId);
+    },
 
     createExam: (actorId: string, programId: string, input: CreateExam): Promise<Exam> =>
       tx(async (t) => {
@@ -301,15 +315,40 @@ export function createAcademicsService(db: Database) {
         return exam;
       }),
 
-    getSpecGrid: (examId: string): Promise<SpecRow[]> =>
-      tx(async (t) => {
-        if (!(await repo.getExam(t, examId))) throw notFound("Exam");
-        return repo.listSpecRows(t, examId);
-      }),
+    getExam: (examId: string): Promise<Exam | undefined> => repo.getExam(db.orm, examId),
+
+    examsByIds: async (examIds: readonly string[]): Promise<Map<string, Exam>> => {
+      const list = await repo.listExamsByIds(db.orm, examIds);
+      return new Map(list.map((e) => [e.id, e]));
+    },
+
+    activeSubjectIds: (): Promise<Set<string>> => repo.activeSubjectIds(db.orm),
+
+    curriculumNodesForNode: async (
+      nodeId: string,
+    ): Promise<{ curriculumId: string; programId: string; active: boolean; nodes: Node[] } | undefined> => {
+      const node = await repo.getNode(db.orm, nodeId);
+      if (!node) return undefined;
+      const curriculum = await repo.getCurriculum(db.orm, node.curriculumId);
+      if (!curriculum) return undefined;
+      const nodes = await repo.listNodes(db.orm, curriculum.id);
+      return {
+        curriculumId: curriculum.id,
+        programId: curriculum.programId,
+        active: curriculum.status === "active",
+        nodes,
+      };
+    },
+
+    getSpecGrid: async (examId: string): Promise<SpecRow[]> => {
+      if (!(await repo.getExam(db.orm, examId))) throw notFound("Exam");
+      return repo.listSpecRows(db.orm, examId);
+    },
 
     /** Replaces an exam's specification grid; every referenced node must belong to the exam's program. */
     replaceSpecGrid: (actorId: string, examId: string, input: ReplaceSpecGrid): Promise<SpecRow[]> =>
       tx(async (t) => {
+        await repo.lockExam(t, examId);
         const exam = await repo.getExam(t, examId);
         if (!exam) throw notFound("Exam");
         const ids = [...new Set(input.rows.flatMap((r) => [r.subjectNodeId, r.areaNodeId ?? []].flat()))];

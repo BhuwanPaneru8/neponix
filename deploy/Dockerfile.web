@@ -1,0 +1,21 @@
+# Neponix web image: Caddy serving the student PWA and Studio, proxying /v1 to the API (ADR-0002).
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/renderer/package.json packages/renderer/
+COPY packages/design/package.json packages/design/
+COPY apps/api/package.json apps/api/
+COPY apps/student/package.json apps/student/
+COPY apps/studio/package.json apps/studio/
+RUN npm ci
+COPY tsconfig.base.json ./
+COPY packages packages
+COPY apps/student apps/student
+COPY apps/studio apps/studio
+RUN npm run build:packages && npm run build -w apps/student && npm run build -w apps/studio
+
+FROM caddy:2-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/student/dist /srv/student
+COPY --from=build /app/apps/studio/dist /srv/studio

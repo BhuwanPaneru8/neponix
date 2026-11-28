@@ -19,14 +19,15 @@ import {
   History,
   MessageSquare,
   Monitor,
+  Plus,
   Rocket,
   Save,
   Send,
   Smartphone,
   ThumbsUp,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Link, useBlocker, useParams } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useBlocker, useNavigate, useParams } from "react-router";
 import { api } from "../api/studio.js";
 import { useMe } from "../auth/useMe.js";
 import { useConfirm, useToast } from "../components/feedback.js";
@@ -63,6 +64,41 @@ const LANGS = [
   { value: "en" as const, label: "English" },
 ];
 
+interface LocalBackup {
+  savedAt: string;
+  draft: Draft;
+}
+
+const backupKey = (versionId: string) => `studio.draft.${versionId}`;
+
+function loadLocalBackup(versionId: string): LocalBackup | null {
+  try {
+    const raw = localStorage.getItem(backupKey(versionId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as LocalBackup | null;
+    return parsed?.draft && parsed?.savedAt ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLocalBackup(versionId: string, draft: Draft): void {
+  try {
+    const payload: LocalBackup = { savedAt: new Date().toISOString(), draft };
+    localStorage.setItem(backupKey(versionId), JSON.stringify(payload));
+  } catch {
+    // Storage full or unavailable in restricted browsing modes.
+  }
+}
+
+function clearLocalBackup(versionId: string): void {
+  try {
+    localStorage.removeItem(backupKey(versionId));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 /** One item: edit its latest version, review it, publish it, correct it, and place it in the syllabus. */
 export function ItemPage() {
   const { id = "" } = useParams();
@@ -94,19 +130,30 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
   const me = useMe();
   const toast = useToast();
   const confirm = useConfirm();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { item } = detail;
+  const skipLeaveConfirm = useRef(false);
   const [draft, setDraft] = useState<Draft>(() => draftOf(version));
   const [dirty, setDirty] = useState(false);
+  const [backup, setBackup] = useState<LocalBackup | null>(() =>
+    can.edit(me, version) ? loadLocalBackup(version.id) : null,
+  );
+  const [editorRev, setEditorRev] = useState(0);
   const [lang, setLang] = useState<Locale>(() => (version.body.ne || !version.body.en ? "ne" : "en"));
   const [previewLang, setPreviewLang] = useState<Locale>(lang);
   const [device, setDevice] = useState<"phone" | "wide">("phone");
   const editable = can.edit(me, version);
+  const otherLang: Locale = lang === "ne" ? "en" : "ne";
+  const otherHasBody = hasContent({ [otherLang]: draft.body[otherLang] });
 
   const change = (patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setDirty(true);
   };
+  useEffect(() => {
+    if (editable && dirty) saveLocalBackup(version.id, draft);
+  }, [editable, dirty, draft, version.id]);
   const refresh = async () => {
     for (const key of ["item", "version", "items", "review-queue", "reviews", "counts"]) {
       await queryClient.invalidateQueries({ queryKey: [key] });
@@ -118,6 +165,8 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
     onSuccess: (v) => {
       queryClient.setQueryData(["version", v.id], v);
       setDirty(false);
+      clearLocalBackup(version.id);
+      setBackup(null);
       toast("Draft saved");
     },
   });
@@ -128,6 +177,8 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
     },
     onSuccess: async () => {
       setDirty(false);
+      clearLocalBackup(version.id);
+      setBackup(null);
       toast("Submitted for review");
       await refresh();
     },
@@ -153,6 +204,25 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
       await refresh();
     },
   });
+  const saveAndNew = useMutation({
+    mutationFn: async () => {
+      if (dirty) await api.updateVersion(version.id, draft);
+      return api.createItem({
+        kind: item.kind,
+        questionType: item.questionType,
+      });
+    },
+    onSuccess: async (created) => {
+      clearLocalBackup(version.id);
+      setBackup(null);
+      skipLeaveConfirm.current = true;
+      setDirty(false);
+      await queryClient.invalidateQueries({ queryKey: ["items"] });
+      await queryClient.invalidateQueries({ queryKey: ["counts"] });
+      toast("Created next draft");
+      navigate(`/items/${created.itemId}`);
+    },
+  });
 
   // Save with Ctrl/Cmd+S while editing.
   useEffect(() => {
@@ -174,7 +244,7 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  const blocker = useBlocker(dirty);
+  const blocker = useBlocker(() => dirty && !skipLeaveConfirm.current);
   useEffect(() => {
     if (blocker.state !== "blocked") return;
     let active = true;
@@ -197,7 +267,8 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
     () => submitProblems(item.kind, item.questionType, draft.body, draft.answer, draft.meta),
     [item.kind, item.questionType, draft],
   );
-  const actionError = save.error ?? submit.error ?? publish.error ?? archive.error ?? correct.error;
+  const actionError =
+    save.error ?? saveAndNew.error ?? submit.error ?? publish.error ?? archive.error ?? correct.error;
 
   return (
     <div className="page">
@@ -230,6 +301,11 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
                 >
                   {dirty ? "Save draft" : "Saved"}
                 </Button>
+                {can.createContent(me) ? (
+                  <Button icon={Plus} loading={saveAndNew.isPending} onClick={() => saveAndNew.mutate()}>
+                    Save &amp; new
+                  </Button>
+                ) : null}
                 <Button
                   variant="primary"
                   icon={Send}
@@ -293,17 +369,77 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
 
       <div className="split">
         <div className="stack stack--lg">
+          {editable && backup ? (
+            <Alert tone="warning" title="Recovered unsaved browser draft">
+              <div
+                className="row row--wrap"
+                style={{ justifyContent: "space-between", gap: "var(--space-2)" }}
+              >
+                <span>A newer unsaved edit exists in this browser.</span>
+                <span className="row" style={{ gap: "var(--space-2)" }}>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setDraft(backup.draft);
+                      setDirty(true);
+                      setEditorRev((r) => r + 1);
+                      setBackup(null);
+                      toast("Restored unsaved draft", "info");
+                    }}
+                  >
+                    Restore backup
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      clearLocalBackup(version.id);
+                      setBackup(null);
+                    }}
+                  >
+                    Discard
+                  </Button>
+                </span>
+              </div>
+            </Alert>
+          ) : null}
           {editable ? (
             <>
               <Card
                 title={item.kind === "question" ? "Question" : "Content"}
                 description="Write in Nepali, English or both. Put maths between dollar signs: $x^2$."
                 actions={
-                  <Segmented label="Editing language" value={lang} onChange={setLang} options={LANGS} />
+                  <div className="row row--wrap" style={{ gap: "var(--space-2)" }}>
+                    {otherHasBody ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={async () => {
+                          const currentNonEmpty = hasContent({ [lang]: draft.body[lang] });
+                          if (currentNonEmpty) {
+                            const ok = await confirm({
+                              title: `Overwrite ${lang === "ne" ? "Nepali" : "English"} blocks?`,
+                              message: `Replace current ${lang === "ne" ? "नेपाली" : "English"} blocks with a copy of ${otherLang === "ne" ? "नेपाली" : "English"}?`,
+                              confirmLabel: "Copy blocks",
+                            });
+                            if (!ok) return;
+                          }
+                          change({
+                            body: { ...draft.body, [lang]: structuredClone(draft.body[otherLang]) },
+                          });
+                          setEditorRev((r) => r + 1);
+                          toast(`Copied blocks from ${otherLang === "ne" ? "नेपाली" : "English"}`, "info");
+                        }}
+                      >
+                        Copy from {otherLang === "ne" ? "नेपाली" : "English"}
+                      </Button>
+                    ) : null}
+                    <Segmented label="Editing language" value={lang} onChange={setLang} options={LANGS} />
+                  </div>
                 }
               >
                 <BlockEditor
-                  key={`body-${lang}`}
+                  key={`body-${lang}-${editorRev}`}
                   lang={lang}
                   blocks={draft.body[lang] ?? []}
                   onChange={(blocks) => change({ body: { ...draft.body, [lang]: blocks } })}
@@ -354,6 +490,7 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
           )}
           {can.review(me, version) ? (
             <ReviewPanel
+              itemId={item.id}
               versionId={version.id}
               kind={item.kind}
               isBilingual={hasContent({ ne: version.body.ne }) && hasContent({ en: version.body.en })}
@@ -465,35 +602,43 @@ const CHECKLIST: { key: string; label: string; questionOnly?: boolean; bilingual
 ];
 
 function ReviewPanel({
+  itemId,
   versionId,
   kind,
   isBilingual,
   onDone,
 }: {
+  itemId: string;
   versionId: string;
   kind: ItemKind;
   isBilingual: boolean;
   onDone: () => Promise<void>;
 }) {
   const toast = useToast();
+  const navigate = useNavigate();
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [comment, setComment] = useState("");
+  const queue = useQuery({ queryKey: ["review-queue"], queryFn: api.reviewQueue, staleTime: 30_000 });
+  const nextInQueue = queue.data?.find((q) => q.id !== itemId);
   const visibleChecklist = CHECKLIST.filter(
     (c) => (!c.questionOnly || kind === "question") && (!c.bilingualOnly || isBilingual),
   );
   const review = useMutation({
-    mutationFn: (decision: "approve" | "changes_requested") =>
+    mutationFn: ({ decision }: { decision: "approve" | "changes_requested"; goNext?: boolean }) =>
       api.review(versionId, {
         decision,
         checklist: checks,
         ...(comment.trim() ? { comment: comment.trim() } : {}),
       }),
-    onSuccess: async (_v, decision) => {
+    onSuccess: async (_v, { decision, goNext }) => {
       toast(
         decision === "approve" ? "Approved" : "Changes requested",
         decision === "approve" ? "success" : "info",
       );
       await onDone();
+      if (decision === "approve" && goNext && nextInQueue) {
+        navigate(`/items/${nextInQueue.id}`);
+      }
     },
   });
   const allChecked = visibleChecklist.every((c) => checks[c.key]);
@@ -506,20 +651,33 @@ function ReviewPanel({
           <Button
             icon={MessageSquare}
             disabled={!comment.trim()}
-            loading={review.isPending && review.variables === "changes_requested"}
-            onClick={() => review.mutate("changes_requested")}
+            loading={review.isPending && review.variables?.decision === "changes_requested"}
+            onClick={() => review.mutate({ decision: "changes_requested" })}
           >
             Request changes
           </Button>
           <Button
-            variant="primary"
+            variant={nextInQueue ? "ghost" : "primary"}
             icon={ThumbsUp}
             disabled={!allChecked}
-            loading={review.isPending && review.variables === "approve"}
-            onClick={() => review.mutate("approve")}
+            loading={
+              review.isPending && review.variables?.decision === "approve" && !review.variables?.goNext
+            }
+            onClick={() => review.mutate({ decision: "approve", goNext: false })}
           >
             Approve
           </Button>
+          {nextInQueue ? (
+            <Button
+              variant="primary"
+              icon={ThumbsUp}
+              disabled={!allChecked}
+              loading={review.isPending && Boolean(review.variables?.goNext)}
+              onClick={() => review.mutate({ decision: "approve", goNext: true })}
+            >
+              Approve &amp; next
+            </Button>
+          ) : null}
         </>
       }
     >

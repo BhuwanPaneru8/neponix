@@ -4,15 +4,17 @@ Guidance for Claude Code working in this repository.
 
 ## Project
 
-A Nepal-focused e-learning platform: curriculum-aligned lessons, verified practice, progress tracking. It is free at its core, Android-first, and built for low-end phones and weak connections. Launch segment: practice-first SEE (Grade 10) preparation for community-school and Nepali-medium students. Pilot subject: Compulsory Maths. MVP subjects: Maths, Science & Technology, English.
+**Neponix**, a Nepal-focused e-learning platform: curriculum-aligned lessons, verified practice, progress tracking. It is free at its core, Android-first, and built for low-end phones and weak connections. Launch segment: practice-first SEE (Grade 10) preparation for community-school and Nepali-medium students. Pilot subject: Compulsory Maths. MVP subjects: Maths, Science & Technology, English.
 
 The founder is technical and has **delegated product and technical decisions to Claude** (D-022). Record each decision in the decision log with its reasoning; the founder can override. Optimise for correctness, simplicity and long-term maintainability over speed.
 
 ## Current phase
 
-**Development. M0–M3 are done (M2 minus video, which waits for the video host); next is M4 (progress, revision and mocks).** See `docs/engineering/roadmap.md`.
+**Development. M0–M4 are done and stabilised (2026-11-28); see the roadmap's "Stabilisation" section for what is next (ship-readiness, public website and SEO, real content, Android).**
 
 ## Sources of truth (read before significant work)
+
+- **Charter (product name Neponix):** `docs/product/00-neponix-charter.md`. It ranks above the PRD. Classify every feature P0–P3 before building it.
 
 - **Decisions:** `docs/decisions/decision-log.md`, plus ADRs in the same folder. It is the only place decisions live. Never change an Accepted decision without stating why, and record the change there.
 - **Requirements:** `docs/product/01-stage2-prd.md` (requirement IDs such as P-03 are referenced in code, PRs and tests).

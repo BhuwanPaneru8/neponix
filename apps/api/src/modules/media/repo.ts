@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { Tx } from "../../db/client.js";
+import type { Queryable, Tx } from "../../db/client.js";
 import { mediaAssets } from "../../db/schema/index.js";
 import { firstOrThrow } from "../../lib/db.js";
 
@@ -40,12 +40,12 @@ export const mediaRepo = {
     );
   },
 
-  async get(t: Tx, id: string): Promise<MediaRow | undefined> {
+  async get(t: Queryable, id: string): Promise<MediaRow | undefined> {
     const [row] = await t.select(columns).from(mediaAssets).where(eq(mediaAssets.id, id));
     return row;
   },
 
-  listImages: (t: Tx, limit: number) =>
+  listImages: (t: Queryable, limit: number) =>
     t
       .select(columns)
       .from(mediaAssets)

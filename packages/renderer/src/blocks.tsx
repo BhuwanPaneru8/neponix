@@ -1,6 +1,6 @@
 import type { Block, Inline, Locale } from "@elearning/contracts";
 import { imageSrc, imageSrcSet } from "@elearning/contracts/media-urls";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { MathView } from "./math.js";
 
 export interface RenderOptions {
@@ -33,6 +33,55 @@ const CALLOUT_LABELS: Record<string, { ne: string; en: string }> = {
   warning: { ne: "ध्यान दिनुहोस्", en: "Watch out" },
 };
 
+type ImageBlock = Extract<Block, { type: "image" }>;
+
+function FigureImage({
+  block,
+  locale,
+  mediaBaseUrl,
+}: {
+  block: ImageBlock;
+  locale: Locale;
+  mediaBaseUrl: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const srcSet = imageSrcSet(block.assetId, block.width)
+    .split(", ")
+    .map((candidate) => mediaBaseUrl + candidate)
+    .join(", ");
+
+  return (
+    <figure className="el-figure">
+      {failed ? (
+        <div className="el-media-placeholder" role="img" aria-label={block.alt}>
+          <div>
+            <strong>{block.alt}</strong>
+            <div>{locale === "ne" ? "चित्र अफलाइन उपलब्ध छैन" : "Image unavailable offline"}</div>
+          </div>
+        </div>
+      ) : (
+        /* Width and height reserve the space, so text does not jump while a slow network loads it. */
+        <img
+          src={mediaBaseUrl + imageSrc(block.assetId, 960)}
+          srcSet={srcSet}
+          sizes="(max-width: 720px) 100vw, 720px"
+          width={block.width}
+          height={block.height}
+          alt={block.alt}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      )}
+      {block.caption ? (
+        <figcaption>
+          <InlinesView inlines={block.caption} />
+        </figcaption>
+      ) : null}
+    </figure>
+  );
+}
+
 function BlockView({ block, locale, options }: { block: Block; locale: Locale; options: RenderOptions }) {
   switch (block.type) {
     case "heading":
@@ -58,25 +107,34 @@ function BlockView({ block, locale, options }: { block: Block; locale: Locale; o
       ));
       return block.ordered ? <ol className="el-list">{items}</ol> : <ul className="el-list">{items}</ul>;
     }
-    case "image": {
-      const base = options.mediaBaseUrl ?? "";
-      const srcSet = imageSrcSet(block.assetId, block.width)
-        .split(", ")
-        .map((candidate) => base + candidate)
-        .join(", ");
+    case "table":
       return (
-        <figure className="el-figure">
-          {/* Width and height reserve the space, so text does not jump while a slow network loads it. */}
-          <img
-            src={base + imageSrc(block.assetId, 960)}
-            srcSet={srcSet}
-            sizes="(max-width: 720px) 100vw, 720px"
-            width={block.width}
-            height={block.height}
-            alt={block.alt}
-            loading="lazy"
-            decoding="async"
-          />
+        <figure className="el-table-wrap">
+          <table className="el-table">
+            <thead>
+              <tr>
+                {block.headers.map((cell, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: table columns are ordered positions.
+                  <th key={i} scope="col">
+                    <InlinesView inlines={cell} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, r) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: table rows are ordered positions.
+                <tr key={r}>
+                  {row.map((cell, c) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: table cells are ordered positions.
+                    <td key={c}>
+                      <InlinesView inlines={cell} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
           {block.caption ? (
             <figcaption>
               <InlinesView inlines={block.caption} />
@@ -84,7 +142,8 @@ function BlockView({ block, locale, options }: { block: Block; locale: Locale; o
           ) : null}
         </figure>
       );
-    }
+    case "image":
+      return <FigureImage block={block} locale={locale} mediaBaseUrl={options.mediaBaseUrl ?? ""} />;
     case "video":
       return <div className="el-media-placeholder">▶ {block.title}</div>;
     case "callout":

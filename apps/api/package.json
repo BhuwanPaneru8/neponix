@@ -13,7 +13,8 @@
     "db:migrate": "drizzle-kit migrate",
     "staff:create": "tsx --env-file-if-exists=.env src/scripts/create-staff.ts",
     "seed:dev": "tsx --env-file-if-exists=.env src/scripts/seed-dev.ts",
-    "seed:demo": "tsx --env-file-if-exists=.env src/scripts/seed-demo.ts"
+    "seed:demo": "tsx --env-file-if-exists=.env src/scripts/seed-demo.ts",
+    "seed:curriculum": "tsx --env-file-if-exists=.env src/scripts/seed-curriculum.ts"
   },
   "dependencies": {
     "@elearning/contracts": "0.0.0",

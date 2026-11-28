@@ -177,8 +177,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("lesson");
     await page.getByRole("link", { name: "म", exact: true }).click();
     await check("me");
+    await page.getByRole("link", { name: /साइन इन वा खाता बनाउनुहोस्/ }).click();
+    await expect(page.getByRole("heading", { name: "विद्यार्थी खाता" })).toBeVisible();
+    await check("account");
     await page.getByRole("link", { name: "अभ्यास", exact: true }).click();
     await check("practice tab");
+    await page.goto("/progress");
+    await check("progress");
     await page.goto("/subjects");
     await page.getByRole("link", { name: /अनिवार्य गणित/ }).click();
     await page.getByRole("link", { name: "भेन चित्र" }).click();
@@ -191,3 +196,65 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("practice feedback");
   });
 }
+
+test("M5: downloads a chapter pack and reads its lesson offline", async ({ page, context }) => {
+  await returningLearner(page, "en");
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+
+  await page.getByRole("link", { name: "Subjects", exact: true }).click();
+  await expect(page).toHaveURL(/\/subjects$/);
+  await page.locator(".subject-card", { hasText: "Compulsory Mathematics" }).click();
+  await page.getByRole("button", { name: "Save offline" }).first().click();
+  await expect(page.getByText(/Offline · \d+ KB/).first()).toBeVisible();
+
+  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Downloaded chapters" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Sets/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Subjects", exact: true }).click();
+  await expect(page).toHaveURL(/\/subjects$/);
+  await page.locator(".subject-card", { hasText: "Compulsory Mathematics" }).click();
+  await expect(page).toHaveURL(/\/subjects\/.+/);
+  const lessonHref = await page.getByRole("link", { name: "Venn diagrams" }).getAttribute("href");
+  if (!lessonHref) throw new Error("missing lesson href");
+
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.goto(lessonHref);
+  await expect(
+    page.getByText("You're offline. Only pages you've opened before are available."),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Venn diagrams" })).toBeVisible();
+  await expect(page.locator(".katex").first()).toBeVisible();
+  await context.setOffline(false);
+});
+
+test("M6: creates an under-16 learner account with guardian consent and syncs progress", async ({ page }) => {
+  await returningLearner(page, "en");
+  await page.goto("/me");
+  await page.getByRole("link", { name: /Sign in or create account/ }).click();
+  await expect(page).toHaveURL(/\/account$/);
+
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("Full name").fill("Ramesh Adhikari");
+  await page.getByLabel("Email").fill(`learner-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("student-pass-1234");
+  await page.getByLabel(/Birth year/).fill("2012");
+
+  const consentBox = page.getByRole("checkbox");
+  await expect(consentBox).toBeVisible();
+  await page.locator("form").getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Parent or guardian consent is required for learners under 16.")).toBeVisible();
+
+  await consentBox.check();
+  await page.locator("form").getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.getByText("Signed in as Ramesh Adhikari")).toBeVisible();
+  await expect(page.getByText(/Last synced:/)).toBeVisible();
+
+  // Confirm learner sessions are never granted Studio roles.
+  const studioCheck = await page.request.get("/v1/studio/me");
+  expect(studioCheck.status()).toBe(403);
+});

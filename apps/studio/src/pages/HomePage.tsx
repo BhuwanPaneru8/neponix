@@ -1,13 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  Activity,
   ArrowRight,
   CheckCircle2,
   ClipboardCheck,
   FileSpreadsheet,
+  Flag,
+  GraduationCap,
   type LucideIcon,
   MessageSquareWarning,
   PencilLine,
   Plus,
+  ShieldCheck,
+  Users,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { api } from "../api/studio.js";
@@ -23,7 +28,7 @@ import {
   TypeIcon,
   typeLabel,
 } from "../components/ui.js";
-import { can } from "../lib/permissions.js";
+import { can, ROLE_LABELS } from "../lib/permissions.js";
 
 function greeting(): string {
   const hour = new Date().getHours();
@@ -32,11 +37,17 @@ function greeting(): string {
   return "Good evening";
 }
 
-/** Studio home: what needs this person's attention now, and the way into everything else. */
+/** Studio home: executive operations overview + editorial task queue scoped cleanly by role. */
 export function HomePage() {
   const me = useMe();
   const navigate = useNavigate();
+  const showOverview = can.viewCompanyOverview(me);
   const counts = useQuery({ queryKey: ["counts"], queryFn: api.counts });
+  const overview = useQuery({
+    queryKey: ["ops-overview"],
+    queryFn: api.opsOverview,
+    enabled: showOverview,
+  });
   const changes = useQuery({
     queryKey: ["items", "home-changes", me.id],
     queryFn: () => api.items({ authorId: me.id, state: "changes_requested", limit: 5 }),
@@ -49,6 +60,7 @@ export function HomePage() {
   });
   const firstName = me.name.split(/\s+/)[0] ?? me.name;
   const c = counts.data;
+  const ov = overview.data;
   const continueItems = Array.from(
     new Map([...(changes.data?.items ?? []), ...(drafts.data?.items ?? [])].map((i) => [i.id, i])).values(),
   ).slice(0, 6);
@@ -56,12 +68,30 @@ export function HomePage() {
   return (
     <div className="page">
       <section className="hero">
+        <div className="row" style={{ gap: "8px", marginBottom: "var(--space-2)", flexWrap: "wrap" }}>
+          {me.roles.map((r) => (
+            <span
+              key={r}
+              style={{
+                fontSize: "var(--text-xs)",
+                fontWeight: 600,
+                padding: "2px 10px",
+                borderRadius: "var(--radius-full)",
+                background: "rgb(255 255 255 / 0.16)",
+                color: "#fff",
+              }}
+            >
+              {ROLE_LABELS[r] ?? r}
+            </span>
+          ))}
+        </div>
         <h1 className="hero__title">
           {greeting()}, {firstName}
         </h1>
         <p className="hero__text">
-          Every question you write and check here reaches students preparing for SEE across Nepal. Accuracy
-          first, always.
+          {showOverview
+            ? "Company control plane for Nepal SEE & NEB curriculum quality, learners, staff RBAC, and runtime reliability."
+            : "Every question you write and check here reaches students preparing for SEE & NEB across Nepal. Accuracy first, always."}
         </p>
         <div className="row row--wrap" style={{ marginTop: "var(--space-5)" }}>
           {can.createContent(me) ? (
@@ -74,15 +104,109 @@ export function HomePage() {
               Open review queue
             </Button>
           ) : null}
+          {can.manageStaff(me) ? (
+            <Button icon={ShieldCheck} onClick={() => navigate("/staff")}>
+              Manage staff & roles
+            </Button>
+          ) : null}
+          {can.viewLearners(me) ? (
+            <Button icon={GraduationCap} onClick={() => navigate("/learners")}>
+              Learners directory
+            </Button>
+          ) : null}
+          {can.viewSystemOps(me) ? (
+            <Button icon={Activity} onClick={() => navigate("/system")}>
+              System & health
+            </Button>
+          ) : null}
           {can.createContent(me) ? (
             <Button icon={FileSpreadsheet} onClick={() => navigate("/import")}>
-              Import from spreadsheet
+              Import spreadsheet
             </Button>
           ) : null}
         </div>
       </section>
 
-      <ErrorNote error={counts.error} />
+      <ErrorNote error={counts.error ?? overview.error} />
+
+      {showOverview && ov ? (
+        <>
+          <div className="grid-4" style={{ marginBottom: "var(--space-5)" }}>
+            <Stat
+              to="/learners"
+              icon={GraduationCap}
+              tone="blue"
+              label="Registered learners"
+              value={ov.learners.total}
+              hint={`${ov.learners.active7d} active (7d) · ${ov.learners.minorsRequiringConsent} consent pending`}
+            />
+            <Stat
+              to="/learners"
+              icon={Activity}
+              tone="green"
+              label="Synced practice"
+              value={ov.learning.totalSessions}
+              hint={
+                ov.learning.avgAccuracyPct !== null
+                  ? `${ov.learning.totalResponses} answers · ${ov.learning.avgAccuracyPct}% accuracy`
+                  : `${ov.learning.totalResponses} recorded answers`
+              }
+            />
+            <Stat
+              to="/mistakes"
+              icon={Flag}
+              tone={ov.content.openMistakeReports > 0 ? "red" : "green"}
+              label="Open mistake reports"
+              value={ov.content.openMistakeReports}
+              hint={`${ov.content.inReview} items waiting for review`}
+            />
+            <Stat
+              to={can.manageStaff(me) ? "/staff" : "/reports"}
+              icon={Users}
+              tone="violet"
+              label="Team & staff"
+              value={ov.staff.active}
+              hint={`${ov.staff.byRole.teacher ?? 0} teachers · ${ov.staff.suspended} suspended`}
+            />
+          </div>
+
+          <div style={{ marginBottom: "var(--space-6)" }}>
+            <Card
+              title="Nepal Curriculum Coverage & Live Assets"
+              description={`${ov.content.publishedLessons + ov.content.publishedQuestions} published lessons/questions and ${ov.content.publishedMocks} live mock papers across official CDC/NEB tracks.`}
+              bodyClassName=""
+            >
+              <div className="table-wrap" style={{ border: 0, boxShadow: "none" }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Program</th>
+                      <th className="num">Subjects</th>
+                      <th className="num">Chapters</th>
+                      <th className="num">Published Items</th>
+                      <th className="num">Live Mock Papers</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ov.programs.map((p) => (
+                      <tr key={p.code}>
+                        <td>
+                          <strong>{p.nameEn}</strong> <span className="tag">{p.code}</span>
+                        </td>
+                        <td className="num">{p.subjects}</td>
+                        <td className="num">{p.chapters}</td>
+                        <td className="num">{p.publishedItems}</td>
+                        <td className="num">{p.publishedMocks}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </div>
+        </>
+      ) : null}
+
       <div className="grid-4" style={{ marginBottom: "var(--space-6)" }}>
         {can.createContent(me) ? (
           <>

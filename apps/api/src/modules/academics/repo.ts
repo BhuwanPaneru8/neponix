@@ -1,7 +1,7 @@
 import type { Curriculum, Exam, Node, Program, SpecRow, UpdateNode } from "@elearning/contracts";
-import { and, asc, eq, isNull, max, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.js";
-import { curricula, examSpecRows, exams, nodes, placements, programs } from "../../db/schema/index.js";
+import { and, asc, eq, inArray, isNull, max, or, sql } from "drizzle-orm";
+import type { Queryable, Tx } from "../../db/client.js";
+import { curricula, examSpecRows, exams, nodes, programs } from "../../db/schema/index.js";
 import { firstOrThrow } from "../../lib/db.js";
 
 // Data access for the academics module. Only this module reads or writes these tables.
@@ -19,7 +19,7 @@ const nodeColumns = {
 
 export const academicsRepo = {
   /** Programs with their active curriculum, for the student catalog. */
-  activeCatalog: (tx: Tx) =>
+  activeCatalog: (tx: Queryable) =>
     tx
       .select({
         id: programs.id,
@@ -33,7 +33,7 @@ export const academicsRepo = {
       .innerJoin(curricula, and(eq(curricula.programId, programs.id), eq(curricula.status, "active")))
       .orderBy(asc(programs.code)),
 
-  listPrograms: (tx: Tx): Promise<Program[]> =>
+  listPrograms: (tx: Queryable): Promise<Program[]> =>
     tx
       .select({ id: programs.id, code: programs.code, nameNe: programs.nameNe, nameEn: programs.nameEn })
       .from(programs)
@@ -50,12 +50,12 @@ export const academicsRepo = {
     );
   },
 
-  async programExists(tx: Tx, id: string): Promise<boolean> {
+  async programExists(tx: Queryable, id: string): Promise<boolean> {
     const rows = await tx.select({ id: programs.id }).from(programs).where(eq(programs.id, id)).limit(1);
     return rows.length > 0;
   },
 
-  listCurricula: (tx: Tx, programId: string): Promise<Curriculum[]> =>
+  listCurricula: (tx: Queryable, programId: string): Promise<Curriculum[]> =>
     tx
       .select({
         id: curricula.id,
@@ -67,7 +67,7 @@ export const academicsRepo = {
       .where(eq(curricula.programId, programId))
       .orderBy(asc(curricula.createdAt)),
 
-  async getCurriculum(tx: Tx, id: string): Promise<Curriculum | undefined> {
+  async getCurriculum(tx: Queryable, id: string): Promise<Curriculum | undefined> {
     const [row] = await tx
       .select({
         id: curricula.id,
@@ -102,14 +102,14 @@ export const academicsRepo = {
       .where(and(eq(curricula.programId, programId), eq(curricula.status, "active")));
   },
 
-  listNodes: (tx: Tx, curriculumId: string): Promise<Node[]> =>
+  listNodes: (tx: Queryable, curriculumId: string): Promise<Node[]> =>
     tx
       .select(nodeColumns)
       .from(nodes)
       .where(eq(nodes.curriculumId, curriculumId))
       .orderBy(asc(nodes.position)),
 
-  async getNode(tx: Tx, id: string): Promise<Node | undefined> {
+  async getNode(tx: Queryable, id: string): Promise<Node | undefined> {
     const [row] = await tx.select(nodeColumns).from(nodes).where(eq(nodes.id, id));
     return row;
   },
@@ -117,6 +117,18 @@ export const academicsRepo = {
   /** Locks a node row so concurrent moves and reorders of its siblings are serialised. */
   async lockNode(tx: Tx, id: string): Promise<void> {
     await tx.execute(sql`select id from nodes where id = ${id} for update`);
+  },
+
+  async lockProgram(tx: Tx, id: string): Promise<void> {
+    await tx.execute(sql`select id from programs where id = ${id} for update`);
+  },
+
+  async lockCurriculum(tx: Tx, id: string): Promise<void> {
+    await tx.execute(sql`select id from curricula where id = ${id} for update`);
+  },
+
+  async lockExam(tx: Tx, id: string): Promise<void> {
+    await tx.execute(sql`select id from exams where id = ${id} for update`);
   },
 
   async nextPosition(tx: Tx, curriculumId: string, parentId: string | null): Promise<number> {
@@ -170,26 +182,36 @@ export const academicsRepo = {
     return Boolean(rows[0]?.found);
   },
 
-  /** Counts content placements and spec-grid rows in the node's subtree (deletion would lose them). */
-  async subtreeUsage(tx: Tx, nodeId: string): Promise<number> {
-    const rows = await tx.execute<{ used: number }>(sql`
+  /** Returns `nodeId` and all of its descendants inside the curriculum tree. */
+  async subtreeIds(tx: Queryable, nodeId: string): Promise<string[]> {
+    const rows = await tx.execute<{ id: string }>(sql`
       with recursive sub as (
         select id from nodes where id = ${nodeId}
         union all
         select n.id from nodes n join sub on n.parent_id = sub.id
       )
-      select
-        (select count(*) from ${placements} where node_id in (select id from sub))::int +
-        (select count(*) from ${examSpecRows}
-           where subject_node_id in (select id from sub) or area_node_id in (select id from sub))::int as used`);
-    return Number(rows[0]?.used ?? 0);
+      select id from sub`);
+    return rows.map((r) => r.id);
+  },
+
+  /** True when any exam spec row references one of the given nodes. */
+  async hasSpecRowsInNodes(tx: Queryable, nodeIds: readonly string[]): Promise<boolean> {
+    if (nodeIds.length === 0) return false;
+    const rows = await tx
+      .select({ id: examSpecRows.id })
+      .from(examSpecRows)
+      .where(
+        or(inArray(examSpecRows.subjectNodeId, [...nodeIds]), inArray(examSpecRows.areaNodeId, [...nodeIds])),
+      )
+      .limit(1);
+    return rows.length > 0;
   },
 
   async deleteNode(tx: Tx, id: string): Promise<void> {
     await tx.delete(nodes).where(eq(nodes.id, id));
   },
 
-  listExams: (tx: Tx, programId: string): Promise<Exam[]> =>
+  listExams: (tx: Queryable, programId: string): Promise<Exam[]> =>
     tx
       .select({
         id: exams.id,
@@ -203,7 +225,7 @@ export const academicsRepo = {
       .where(eq(exams.programId, programId))
       .orderBy(asc(exams.validFrom)),
 
-  async getExam(tx: Tx, id: string): Promise<Exam | undefined> {
+  async getExam(tx: Queryable, id: string): Promise<Exam | undefined> {
     const [row] = await tx
       .select({
         id: exams.id,
@@ -231,7 +253,7 @@ export const academicsRepo = {
     );
   },
 
-  listSpecRows: (tx: Tx, examId: string): Promise<SpecRow[]> =>
+  listSpecRows: (tx: Queryable, examId: string): Promise<SpecRow[]> =>
     tx
       .select({
         subjectNodeId: examSpecRows.subjectNodeId,
@@ -263,5 +285,29 @@ export const academicsRepo = {
       .innerJoin(curricula, eq(nodes.curriculumId, curricula.id))
       .where(sql`${nodes.id} in ${nodeIds}`);
     return new Map(rows.map((r) => [r.id, { programId: r.programId, kind: r.kind }]));
+  },
+
+  async listExamsByIds(tx: Queryable, ids: readonly string[]): Promise<Exam[]> {
+    if (ids.length === 0) return [];
+    return tx
+      .select({
+        id: exams.id,
+        programId: exams.programId,
+        body: exams.body,
+        name: exams.name,
+        validFrom: exams.validFrom,
+        validTo: exams.validTo,
+      })
+      .from(exams)
+      .where(inArray(exams.id, [...ids]));
+  },
+
+  async activeSubjectIds(tx: Queryable): Promise<Set<string>> {
+    const rows = await tx
+      .select({ id: nodes.id })
+      .from(nodes)
+      .innerJoin(curricula, eq(nodes.curriculumId, curricula.id))
+      .where(and(eq(curricula.status, "active"), eq(nodes.kind, "subject")));
+    return new Set(rows.map((r) => r.id));
   },
 };

@@ -37,14 +37,18 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
 
   const renditions = new Map<ImageWidth, Buffer>();
   try {
-    for (const target of IMAGE_WIDTHS) {
-      const buffer = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS })
-        .rotate()
-        .resize({ width: Math.min(target, width), withoutEnlargement: true })
-        .webp({ quality: 78, effort: 4 })
-        .toBuffer();
-      renditions.set(target, buffer);
-    }
+    const base = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+    const pairs = await Promise.all(
+      IMAGE_WIDTHS.map(async (target) => {
+        const buffer = await base
+          .clone()
+          .resize({ width: Math.min(target, width), withoutEnlargement: true })
+          .webp({ quality: 78, effort: 4 })
+          .toBuffer();
+        return [target, buffer] as const;
+      }),
+    );
+    for (const [target, buffer] of pairs) renditions.set(target, buffer);
   } catch {
     throw badRequest("invalid_image", "The image could not be processed");
   }

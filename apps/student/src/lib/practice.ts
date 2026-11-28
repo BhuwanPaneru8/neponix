@@ -23,8 +23,10 @@ export interface PracticeResponse {
 
 export interface PracticeSession {
   id: string;
-  kind: "topic" | "retry";
+  kind: "topic" | "retry" | "revision" | "mock";
   nodeId: string | null;
+  mockPaperId?: string | null;
+  durationSec?: number;
   title: { ne: string; en: string };
   startedAt: string;
   finishedAt: string | null;
@@ -112,6 +114,14 @@ const subscribe = (l: () => void) => {
   };
 };
 
+export function getPracticeSessions(): PracticeSession[] {
+  return store.sessions;
+}
+
+export function replacePracticeSessions(sessions: PracticeSession[]): void {
+  save({ ...store, sessions: sessions.slice(0, MAX_SESSIONS) });
+}
+
 export function usePractice(): Store {
   return useSyncExternalStore(
     subscribe,
@@ -135,6 +145,11 @@ export function mistakesOf(sessions: PracticeSession[]): PracticeResponse[] {
   return [...latest.values()]
     .filter((r) => r.score < r.maxScore)
     .sort((a, b) => b.answeredAt.localeCompare(a.answeredAt));
+}
+
+/** Flat list of all stored practice responses across local sessions. */
+export function allResponses(sessions: PracticeSession[]): PracticeResponse[] {
+  return sessions.flatMap((s) => s.responses);
 }
 
 /** Scores kept apart by who marked them (product rule: self-marked is always labelled). */

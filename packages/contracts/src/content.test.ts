@@ -22,6 +22,12 @@ describe("submitProblems and hasContent", () => {
     expect(hasContent({ en: [{ type: "paragraph", inlines: [] }] })).toBe(false);
     expect(hasContent({ en: [{ type: "paragraph", inlines: [{ t: "text", v: "   " }] }] })).toBe(false);
     expect(hasContent({ en: [{ type: "callout", variant: "note", blocks: [] }] })).toBe(false);
+    expect(hasContent({ en: [{ type: "table", headers: [[]], rows: [[[]]] }] })).toBe(false);
+    expect(
+      hasContent({
+        en: [{ type: "table", headers: [[{ t: "text", v: "Class" }]], rows: [[[{ t: "text", v: "0-10" }]]] }],
+      }),
+    ).toBe(true);
   });
 
   it("accepts a complete lesson and rejects an empty one", () => {
@@ -62,6 +68,19 @@ describe("submitProblems and hasContent", () => {
     const emptyStep = { ...answer, scheme: [{ step: {}, marks: 2 }] };
     expect(submitProblems("question", "written_saq", { en: p("Find x") }, emptyStep, { marks: 2 })).toContain(
       "Describe every marking scheme step",
+    );
+
+    const halfMark = {
+      type: "written_saq" as const,
+      modelAnswer: { en: p("…") },
+      scheme: [
+        { step: { en: p("Formula") }, marks: 0.5 },
+        { step: { en: p("Substitution") }, marks: 0.5 },
+        { step: { en: p("Result") }, marks: 1 },
+      ],
+    };
+    expect(submitProblems("question", "written_saq", { en: p("Find x") }, halfMark, { marks: 2 })).toEqual(
+      [],
     );
   });
 });

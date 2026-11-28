@@ -27,6 +27,7 @@ export default defineConfig({
       env: {
         DATABASE_URL: e2eDatabaseUrl,
         PORT: String(API_PORT),
+        CORS_ORIGINS: `http://localhost:${STUDENT_PORT}`,
         LOG_LEVEL: "warn",
         NODE_ENV: "development",
       },

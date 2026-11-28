@@ -35,6 +35,12 @@ const LeafBlockSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("video"), assetId: z.uuid(), title: z.string().min(1).max(300) }),
   z.object({ type: z.literal("list"), ordered: z.boolean(), items: z.array(Inlines).min(1).max(100) }),
+  z.object({
+    type: z.literal("table"),
+    headers: z.array(Inlines).min(1).max(10),
+    rows: z.array(z.array(Inlines).min(1).max(10)).min(1).max(50),
+    caption: Inlines.optional(),
+  }),
 ]);
 
 export type LeafBlock = z.infer<typeof LeafBlockSchema>;
@@ -68,19 +74,24 @@ export type LocalizedBlocks = z.infer<typeof LocalizedBlocks>;
 export const LocalizedInlines = z.object({ ne: Inlines.optional(), en: Inlines.optional() });
 export type LocalizedInlines = z.infer<typeof LocalizedInlines>;
 
+const inlinesHaveContent = (inlines: readonly Inline[]): boolean =>
+  inlines.some((n) => n.v.trim().length > 0);
+
 function blockHasContent(block: Block): boolean {
   switch (block.type) {
     case "heading":
       return block.text.trim().length > 0;
     case "paragraph":
-      return block.inlines.some((n) => n.v.trim().length > 0);
+      return inlinesHaveContent(block.inlines);
     case "math":
       return block.latex.trim().length > 0;
     case "image":
     case "video":
       return true;
     case "list":
-      return block.items.some((item) => item.some((n) => n.v.trim().length > 0));
+      return block.items.some(inlinesHaveContent);
+    case "table":
+      return block.headers.some(inlinesHaveContent) || block.rows.some((r) => r.some(inlinesHaveContent));
     case "callout":
     case "workedStep":
       return block.blocks.some(blockHasContent);

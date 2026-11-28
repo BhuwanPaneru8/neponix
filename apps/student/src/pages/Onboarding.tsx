@@ -83,6 +83,27 @@ export function Onboarding() {
 
       {step === 2 ? (
         <section className="onboarding__body">
+          {(catalog.data?.programs.length ?? 0) > 1 ? (
+            <>
+              <p className="muted">{t("programHint")}</p>
+              <fieldset className="lang-switch lang-switch--wide">
+                <legend className="visually-hidden">{t("program")}</legend>
+                {catalog.data?.programs.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={program?.curriculumId === p.curriculumId}
+                    onClick={() => {
+                      setSubjects([]);
+                      updatePrefs({ curriculumId: p.curriculumId, subjects: [], lastTopic: null });
+                    }}
+                  >
+                    {locale === "ne" ? p.nameNe : p.nameEn}
+                  </button>
+                ))}
+              </fieldset>
+            </>
+          ) : null}
           <h1 className="onboarding__title">{t("chooseSubjects")}</h1>
           <p className="muted">{t("chooseSubjectsHint")}</p>
           {catalog.error || outline.error ? (

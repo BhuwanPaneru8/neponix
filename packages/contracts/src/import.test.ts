@@ -40,6 +40,17 @@ describe("question import rows", () => {
     });
     expect(question.answer).toMatchObject({ type: "written_saq", scheme: [{ marks: 1 }, { marks: 1 }] });
     expect(incomplete).toEqual(["Marking scheme adds up to 2, but the question is worth 3"]);
+
+    const half = ok({
+      type: "saq",
+      marks: "2",
+      question_en: "Q",
+      model_answer_en: "A",
+      scheme_ne: "पहिलो [०.५]\nदोस्रो [१.५]",
+      scheme_en: "Formula [0.5]\nCalculation [1.5]",
+    });
+    expect(half.incomplete).toEqual([]);
+    expect(half.question.answer).toMatchObject({ scheme: [{ marks: 0.5 }, { marks: 1.5 }] });
   });
 
   it("reports clear errors for rows that cannot import", () => {

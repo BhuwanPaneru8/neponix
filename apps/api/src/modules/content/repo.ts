@@ -1,5 +1,6 @@
 import type {
   ContentReportReason as ContentReportReasonType,
+  ContentReportStatus,
   ItemBody,
   ItemKind,
   ItemListQuery,
@@ -11,7 +12,7 @@ import type {
   VersionState,
 } from "@elearning/contracts";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, max, ne, or, sql } from "drizzle-orm";
-import type { Tx } from "../../db/client.js";
+import type { Queryable, Tx } from "../../db/client.js";
 import { contentReports, items, itemVersions, placements, reviews } from "../../db/schema/index.js";
 import { firstOrThrow } from "../../lib/db.js";
 
@@ -26,6 +27,7 @@ export interface VersionRow {
   answer: QuestionAnswer | null;
   meta: ItemMeta;
   authorId: string;
+  lastEditedBy: string | null;
   submittedAt: Date | null;
   publishedAt: Date | null;
   createdAt: Date;
@@ -62,6 +64,7 @@ const versionColumns = {
   answer: itemVersions.answer,
   meta: itemVersions.meta,
   authorId: itemVersions.authorId,
+  lastEditedBy: itemVersions.lastEditedBy,
   submittedAt: itemVersions.submittedAt,
   publishedAt: itemVersions.publishedAt,
   createdAt: itemVersions.createdAt,
@@ -90,40 +93,20 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 // jsonb columns are written only through validated contracts, so reading them back is typed here.
 const asVersion = (row: Record<string, unknown>) => row as unknown as VersionRow;
 
-/** The latest version of every item, as a subquery joined to items. */
-function latestVersions(t: Tx) {
-  return t
-    .selectDistinctOn([itemVersions.itemId], {
-      itemId: itemVersions.itemId,
-      id: itemVersions.id,
-      versionNo: itemVersions.versionNo,
-      state: itemVersions.state,
-      authorId: itemVersions.authorId,
-      createdAt: itemVersions.createdAt,
-      title: sql<string | null>`${itemVersions.meta}->>'title'`.as("title"),
-      searchText:
-        sql<string>`coalesce(${itemVersions.meta}->>'title', '') || ' ' || coalesce(${itemVersions.meta}->>'tags', '')`.as(
-          "search_text",
-        ),
-    })
-    .from(itemVersions)
-    .orderBy(itemVersions.itemId, desc(itemVersions.versionNo))
-    .as("latest");
-}
+const titleExpr = sql<string | null>`${itemVersions.meta}->>'title'`;
+const searchTextExpr = sql<string>`coalesce(${itemVersions.meta}->>'title', '') || ' ' || coalesce(${itemVersions.meta}->>'tags', '')`;
 
-function withLatestSelect(latest: ReturnType<typeof latestVersions>) {
-  return {
-    ...itemColumns,
-    latest: {
-      id: latest.id,
-      versionNo: latest.versionNo,
-      state: latest.state,
-      authorId: latest.authorId,
-      createdAt: latest.createdAt,
-      title: latest.title,
-    },
-  };
-}
+const itemWithLatestSelect = {
+  ...itemColumns,
+  latest: {
+    id: itemVersions.id,
+    versionNo: itemVersions.versionNo,
+    state: itemVersions.state,
+    authorId: itemVersions.authorId,
+    createdAt: itemVersions.createdAt,
+    title: titleExpr,
+  },
+};
 
 export const contentRepo = {
   async insertItem(
@@ -144,36 +127,38 @@ export const contentRepo = {
       meta: ItemMeta;
     },
   ): Promise<VersionRow> {
-    return asVersion(firstOrThrow(await t.insert(itemVersions).values(values).returning(versionColumns)));
+    const inserted = asVersion(
+      firstOrThrow(await t.insert(itemVersions).values(values).returning(versionColumns)),
+    );
+    await t.update(items).set({ latestVersionId: inserted.id }).where(eq(items.id, values.itemId));
+    return inserted;
   },
 
-  async getItem(t: Tx, id: string): Promise<ItemRow | undefined> {
+  async getItem(t: Queryable, id: string): Promise<ItemRow | undefined> {
     const [row] = await t.select(itemColumns).from(items).where(eq(items.id, id));
     return row;
   },
 
-  async getItemWithLatest(t: Tx, id: string): Promise<ItemWithLatest | undefined> {
-    const latest = latestVersions(t);
+  async getItemWithLatest(t: Queryable, id: string): Promise<ItemWithLatest | undefined> {
     const [row] = await t
-      .select(withLatestSelect(latest))
+      .select(itemWithLatestSelect)
       .from(items)
-      .innerJoin(latest, eq(latest.itemId, items.id))
+      .innerJoin(itemVersions, eq(itemVersions.id, items.latestVersionId))
       .where(eq(items.id, id));
     return row;
   },
 
   /** Lists items with their latest version, newest first, using a keyset cursor (createdAt, id). */
   async listItems(
-    t: Tx,
+    t: Queryable,
     query: ItemListQuery,
     after?: { createdAt: Date; id: string },
   ): Promise<ItemWithLatest[]> {
-    const latest = latestVersions(t);
     const filters = [
       query.kind ? eq(items.kind, query.kind) : undefined,
-      query.state ? eq(latest.state, query.state) : undefined,
-      query.authorId ? eq(latest.authorId, query.authorId) : undefined,
-      query.q ? ilike(latest.searchText, `%${escapeLike(query.q)}%`) : undefined,
+      query.state ? eq(itemVersions.state, query.state) : undefined,
+      query.authorId ? eq(itemVersions.authorId, query.authorId) : undefined,
+      query.q ? ilike(searchTextExpr, `%${escapeLike(query.q)}%`) : undefined,
       after
         ? or(
             sql`${createdMs} < ${after.createdAt.toISOString()}::timestamptz`,
@@ -185,15 +170,15 @@ export const contentRepo = {
         : undefined,
     ];
     return t
-      .select(withLatestSelect(latest))
+      .select(itemWithLatestSelect)
       .from(items)
-      .innerJoin(latest, eq(latest.itemId, items.id))
+      .innerJoin(itemVersions, eq(itemVersions.id, items.latestVersionId))
       .where(and(...filters))
       .orderBy(desc(createdMs), desc(items.id))
       .limit(query.limit + 1);
   },
 
-  async listVersions(t: Tx, itemId: string) {
+  async listVersions(t: Queryable, itemId: string) {
     return t
       .select({
         id: itemVersions.id,
@@ -207,7 +192,7 @@ export const contentRepo = {
       .orderBy(desc(itemVersions.versionNo));
   },
 
-  async getVersion(t: Tx, id: string, lock = false): Promise<VersionRow | undefined> {
+  async getVersion(t: Queryable, id: string, lock = false): Promise<VersionRow | undefined> {
     const query = t.select(versionColumns).from(itemVersions).where(eq(itemVersions.id, id));
     const [row] = lock ? await query.for("update") : await query;
     return row ? asVersion(row) : undefined;
@@ -228,6 +213,7 @@ export const contentRepo = {
       body: ItemBody;
       answer: QuestionAnswer | null;
       meta: ItemMeta;
+      lastEditedBy: string | null;
       state: VersionState;
       submittedAt: Date;
       publishedAt: Date;
@@ -280,18 +266,22 @@ export const contentRepo = {
     return firstOrThrow(await t.insert(reviews).values(values).returning());
   },
 
-  listReviews: (t: Tx, versionId: string) =>
+  listReviews: (t: Queryable, versionId: string) =>
     t.select().from(reviews).where(eq(reviews.itemVersionId, versionId)).orderBy(asc(reviews.createdAt)),
 
-  /** Versions waiting for review, oldest submission first, excluding the reviewer's own work. */
-  async reviewQueue(t: Tx, reviewerId: string): Promise<ItemWithLatest[]> {
-    const latest = latestVersions(t);
+  /** Versions waiting for review, oldest submission first, excluding anything the reviewer authored or edited. */
+  async reviewQueue(t: Queryable, reviewerId: string): Promise<ItemWithLatest[]> {
     return t
-      .select(withLatestSelect(latest))
+      .select(itemWithLatestSelect)
       .from(items)
-      .innerJoin(latest, eq(latest.itemId, items.id))
-      .innerJoin(itemVersions, eq(itemVersions.id, latest.id))
-      .where(and(eq(latest.state, "in_review"), ne(latest.authorId, reviewerId)))
+      .innerJoin(itemVersions, eq(itemVersions.id, items.latestVersionId))
+      .where(
+        and(
+          eq(itemVersions.state, "in_review"),
+          ne(itemVersions.authorId, reviewerId),
+          or(isNull(itemVersions.lastEditedBy), ne(itemVersions.lastEditedBy, reviewerId)),
+        ),
+      )
       .orderBy(asc(itemVersions.submittedAt))
       .limit(200);
   },
@@ -319,7 +309,7 @@ export const contentRepo = {
     return rows.length > 0;
   },
 
-  placementsOfItem: (t: Tx, itemId: string) =>
+  placementsOfItem: (t: Queryable, itemId: string) =>
     t
       .select({
         nodeId: placements.nodeId,
@@ -331,8 +321,7 @@ export const contentRepo = {
       .where(eq(placements.itemId, itemId))
       .orderBy(asc(placements.role), asc(placements.position)),
 
-  async placementsOfNode(t: Tx, nodeId: string) {
-    const latest = latestVersions(t);
+  async placementsOfNode(t: Queryable, nodeId: string) {
     const rows = await t
       .select({
         placement: {
@@ -342,11 +331,11 @@ export const contentRepo = {
           position: placements.position,
         },
         item: itemColumns,
-        latest: withLatestSelect(latest).latest,
+        latest: itemWithLatestSelect.latest,
       })
       .from(placements)
       .innerJoin(items, eq(items.id, placements.itemId))
-      .innerJoin(latest, eq(latest.itemId, items.id))
+      .innerJoin(itemVersions, eq(itemVersions.id, items.latestVersionId))
       .where(eq(placements.nodeId, nodeId))
       .orderBy(asc(placements.position));
     return rows.map((r) => ({
@@ -355,23 +344,40 @@ export const contentRepo = {
     }));
   },
 
-  /** Item counts per latest-version state, optionally only for one author's latest versions. */
-  async countByState(t: Tx, authorId?: string): Promise<Partial<Record<VersionState, number>>> {
-    const latest = latestVersions(t);
+  /** True when any placement references one of the given syllabus nodes (for academics deleteNode). */
+  async hasPlacementsInNodes(t: Queryable, nodeIds: readonly string[]): Promise<boolean> {
+    if (nodeIds.length === 0) return false;
     const rows = await t
-      .select({ state: latest.state, n: count() })
-      .from(latest)
-      .where(authorId ? eq(latest.authorId, authorId) : undefined)
-      .groupBy(latest.state);
+      .select({ itemId: placements.itemId })
+      .from(placements)
+      .where(inArray(placements.nodeId, [...nodeIds]))
+      .limit(1);
+    return rows.length > 0;
+  },
+
+  /** Item counts per latest-version state, optionally only for one author's latest versions. */
+  async countByState(t: Queryable, authorId?: string): Promise<Partial<Record<VersionState, number>>> {
+    const rows = await t
+      .select({ state: itemVersions.state, n: count() })
+      .from(items)
+      .innerJoin(itemVersions, eq(itemVersions.id, items.latestVersionId))
+      .where(authorId ? eq(itemVersions.authorId, authorId) : undefined)
+      .groupBy(itemVersions.state);
     return Object.fromEntries(rows.map((r) => [r.state, r.n]));
   },
 
-  async countReviewQueue(t: Tx, reviewerId: string): Promise<number> {
-    const latest = latestVersions(t);
+  async countReviewQueue(t: Queryable, reviewerId: string): Promise<number> {
     const [row] = await t
       .select({ n: count() })
-      .from(latest)
-      .where(and(eq(latest.state, "in_review"), ne(latest.authorId, reviewerId)));
+      .from(items)
+      .innerJoin(itemVersions, eq(itemVersions.id, items.latestVersionId))
+      .where(
+        and(
+          eq(itemVersions.state, "in_review"),
+          ne(itemVersions.authorId, reviewerId),
+          or(isNull(itemVersions.lastEditedBy), ne(itemVersions.lastEditedBy, reviewerId)),
+        ),
+      );
     return row?.n ?? 0;
   },
 
@@ -440,7 +446,7 @@ export const contentRepo = {
       .orderBy(asc(reviews.createdAt), asc(reviews.id)),
 
   /** Published, non-archived placements under the given nodes: one row per placement (students). */
-  publishedPlacementCounts: (t: Tx, nodeIds: readonly string[]) =>
+  publishedPlacementCounts: (t: Queryable, nodeIds: readonly string[]) =>
     nodeIds.length === 0
       ? Promise.resolve([])
       : t
@@ -457,7 +463,7 @@ export const contentRepo = {
           .groupBy(placements.nodeId, placements.role),
 
   /** The published version of every item placed on a node in the given roles, in teaching order. */
-  publishedOnNode: (t: Tx, nodeId: string, roles: readonly PlacementRole[]) =>
+  publishedOnNode: (t: Queryable, nodeId: string, roles: readonly PlacementRole[]) =>
     t
       .select({
         itemId: items.id,
@@ -480,7 +486,7 @@ export const contentRepo = {
       .orderBy(asc(placements.position), asc(items.id)),
 
   /** Published practice questions placed on any of the given nodes (bodies only; keys stay here). */
-  publishedPractice: (t: Tx, nodeIds: readonly string[]) =>
+  publishedPractice: (t: Queryable, nodeIds: readonly string[]) =>
     nodeIds.length === 0
       ? Promise.resolve([])
       : t
@@ -507,7 +513,7 @@ export const contentRepo = {
           .orderBy(asc(placements.position), asc(items.id)),
 
   /** Current published versions of the given question items (for retrying mistakes). */
-  publishedQuestions: (t: Tx, itemIds: readonly string[]) =>
+  publishedQuestions: (t: Queryable, itemIds: readonly string[]) =>
     t
       .select({
         itemId: items.id,
@@ -531,7 +537,7 @@ export const contentRepo = {
    * A question version students may have seen: the published one, or one replaced since (so a
    * student mid-session can still check an answer after a correction is published).
    */
-  async answerableVersion(t: Tx, versionId: string) {
+  async answerableVersion(t: Queryable, versionId: string) {
     const [row] = await t
       .select({
         questionType: items.questionType,
@@ -545,6 +551,70 @@ export const contentRepo = {
       .innerJoin(items, eq(items.id, itemVersions.itemId))
       .where(eq(itemVersions.id, versionId));
     return row;
+  },
+
+  /** Batch-loads answerable versions for atomic mock paper submission grading. */
+  async answerableVersions(t: Queryable, versionIds: readonly string[]) {
+    if (versionIds.length === 0) return [];
+    return t
+      .select({
+        versionId: itemVersions.id,
+        itemId: items.id,
+        questionType: items.questionType,
+        archivedAt: items.archivedAt,
+        state: itemVersions.state,
+        answer: itemVersions.answer,
+        meta: itemVersions.meta,
+        publishedAt: itemVersions.publishedAt,
+      })
+      .from(itemVersions)
+      .innerJoin(items, eq(items.id, itemVersions.itemId))
+      .where(inArray(itemVersions.id, [...versionIds]));
+  },
+
+  /** Metadata, placements, and published payloads of specific items for mock assembly and delivery. */
+  async itemsSummaryForMock(t: Queryable, itemIds: readonly string[]) {
+    if (itemIds.length === 0) return [];
+    const base = await t
+      .select({
+        itemId: items.id,
+        kind: items.kind,
+        questionType: items.questionType,
+        publishedVersionId: items.publishedVersionId,
+        archivedAt: items.archivedAt,
+        latestVersionId: itemVersions.id,
+        latestTitle: titleExpr,
+      })
+      .from(items)
+      .innerJoin(itemVersions, eq(itemVersions.id, items.latestVersionId))
+      .where(inArray(items.id, [...itemIds]));
+
+    const versionIds = Array.from(
+      new Set(
+        base.flatMap((b) => [b.latestVersionId, ...(b.publishedVersionId ? [b.publishedVersionId] : [])]),
+      ),
+    );
+    const versions =
+      versionIds.length === 0
+        ? []
+        : await t
+            .select({
+              id: itemVersions.id,
+              body: itemVersions.body,
+              answer: itemVersions.answer,
+              meta: itemVersions.meta,
+              publishedAt: itemVersions.publishedAt,
+            })
+            .from(itemVersions)
+            .where(inArray(itemVersions.id, versionIds));
+
+    const itemPlacements = await t
+      .select({ itemId: placements.itemId, nodeId: placements.nodeId })
+      .from(placements)
+      .where(inArray(placements.itemId, [...itemIds]))
+      .orderBy(asc(placements.position));
+
+    return { base, versions, itemPlacements };
   },
 
   /** The item a version belongs to, if that version is the one students currently see. */
@@ -568,5 +638,74 @@ export const contentRepo = {
   ): Promise<string> {
     return firstOrThrow(await t.insert(contentReports).values(values).returning({ id: contentReports.id }))
       .id;
+  },
+
+  listReports: (t: Queryable, status: ContentReportStatus | undefined, limit: number) =>
+    t
+      .select({
+        id: contentReports.id,
+        itemId: contentReports.itemId,
+        itemVersionId: contentReports.itemVersionId,
+        itemKind: items.kind,
+        itemTitle: sql<string | null>`${itemVersions.meta}->>'title'`,
+        versionNo: itemVersions.versionNo,
+        reason: contentReports.reason,
+        note: contentReports.note,
+        status: contentReports.status,
+        resolvedBy: contentReports.resolvedBy,
+        resolvedAt: contentReports.resolvedAt,
+        createdAt: contentReports.createdAt,
+      })
+      .from(contentReports)
+      .innerJoin(items, eq(items.id, contentReports.itemId))
+      .innerJoin(itemVersions, eq(itemVersions.id, contentReports.itemVersionId))
+      .where(status ? eq(contentReports.status, status) : undefined)
+      .orderBy(desc(contentReports.createdAt))
+      .limit(limit),
+
+  async getReportDetail(t: Queryable, id: string) {
+    const [row] = await t
+      .select({
+        id: contentReports.id,
+        itemId: contentReports.itemId,
+        itemVersionId: contentReports.itemVersionId,
+        itemKind: items.kind,
+        itemTitle: sql<string | null>`${itemVersions.meta}->>'title'`,
+        versionNo: itemVersions.versionNo,
+        reason: contentReports.reason,
+        note: contentReports.note,
+        status: contentReports.status,
+        resolvedBy: contentReports.resolvedBy,
+        resolvedAt: contentReports.resolvedAt,
+        createdAt: contentReports.createdAt,
+      })
+      .from(contentReports)
+      .innerJoin(items, eq(items.id, contentReports.itemId))
+      .innerJoin(itemVersions, eq(itemVersions.id, contentReports.itemVersionId))
+      .where(eq(contentReports.id, id));
+    return row;
+  },
+
+  async updateReportStatus(
+    t: Tx,
+    id: string,
+    status: ContentReportStatus,
+    resolvedBy: string | null,
+    resolvedAt: Date | null,
+  ): Promise<boolean> {
+    const rows = await t
+      .update(contentReports)
+      .set({ status, resolvedBy, resolvedAt })
+      .where(eq(contentReports.id, id))
+      .returning({ id: contentReports.id });
+    return rows.length > 0;
+  },
+
+  async countReportsByStatus(t: Queryable): Promise<Partial<Record<ContentReportStatus, number>>> {
+    const rows = await t
+      .select({ status: contentReports.status, n: count() })
+      .from(contentReports)
+      .groupBy(contentReports.status);
+    return Object.fromEntries(rows.map((r) => [r.status, r.n]));
   },
 };

@@ -78,16 +78,42 @@ describe.skipIf(!testDatabaseUrl)("staff sign-in (Better Auth)", () => {
     expect(cookieOf(res)).not.toContain("session_token");
   });
 
-  it("has public sign-up disabled", async () => {
-    const res = await app.inject({
+  it("allows learner sign-up with zero staff roles, sync access, and guardian consent recording", async () => {
+    const signUpRes = await app.inject({
       method: "POST",
       url: "/v1/auth/sign-up/email",
       headers: { origin: ORIGIN, "content-type": "application/json" },
-      payload: { email: "new@example.com", password: PASSWORD, name: "New" },
+      payload: { email: "student@example.com", password: PASSWORD, name: "Sita Sharma" },
     });
-    expect(res.statusCode).toBeGreaterThanOrEqual(400);
-    const users = await ctx.db.sql`select 1 from users where email = 'new@example.com'`;
-    expect(users).toHaveLength(0);
+    expect(signUpRes.statusCode).toBe(200);
+    const cookie = cookieOf(signUpRes);
+    expect(cookie).toContain("session_token");
+
+    // Public learners must never receive Studio access.
+    expect((await app.inject({ method: "GET", url: "/v1/studio/me", headers: { cookie } })).statusCode).toBe(
+      403,
+    );
+
+    // Sync endpoint accepts authenticated learners.
+    const syncRes = await app.inject({ method: "GET", url: "/v1/sync", headers: { cookie } });
+    expect(syncRes.statusCode).toBe(200);
+
+    // Recording under-16 guardian parental consent updates profile birthYear and consent state.
+    const consentRes = await app.inject({
+      method: "POST",
+      url: "/v1/consents",
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      payload: { kind: "parental", version: "2026-v1", grantedBy: "guardian", birthYear: 2012 },
+    });
+    expect(consentRes.statusCode).toBe(201);
+
+    const statusRes = await app.inject({ method: "GET", url: "/v1/consents", headers: { cookie } });
+    expect(statusRes.statusCode).toBe(200);
+    expect(statusRes.json()).toMatchObject({
+      birthYear: 2012,
+      requiresParentalConsent: true,
+      hasParentalConsent: true,
+    });
   });
 
   it("returns 401 without a session and 403 for a user with no staff role", async () => {

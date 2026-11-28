@@ -9,6 +9,11 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 | SR-3 | Image upload and public delivery (D-044) | File upload, personal data (EXIF) | **Awaiting human review** |
 | SR-4 | Contributor report and CSV export (D-043); bulk import (D-042) | Staff personal data, payments, data integrity | **Awaiting human review** |
 | SR-5 | Public learning API and anonymous mistake reports (D-048, D-049) | Public endpoints, minors' data, abuse | **Awaiting human review** |
+| SR-6 | Learner accounts, consent gate and cloud sync (D-057) | Authentication, **minors' data**, consent | **Awaiting human review**; legal review also needed |
+| SR-7 | Staff governance: roles, suspension, password reset, session revocation (D-060) | Permissions, authentication | **Awaiting human review** |
+| SR-8 | Teacher role and classrooms (D-059) | Permissions, **minors' data** | **Awaiting human review** |
+| SR-10 | Production hosting: Caddy edge, Compose networks, secrets file, backups (ADR-0002) | Infrastructure, secrets, backups | **Awaiting human review** |
+| SR-9 | Backend hardening: trusted proxy, client IP, shared rate-limit store, idempotency keys, ops metrics and notices | Abuse protection, operations | **Awaiting human review** |
 
 ## SR-1: staff sign-in
 
@@ -79,3 +84,51 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] Public responses are cacheable by shared caches; confirm no personalised data is ever added to these endpoints.
 - [ ] `POST /v1/practice/check` reveals an answer key after any answer, rate-limited to 120 per minute per client. Practice is low-stakes, so this is acceptable for practice; **mock exams (M4) must not reveal keys until the paper is submitted.**
 - [ ] Practice sets never include answer keys (tested in `test/practice.test.ts`).
+
+## SR-6: learner accounts, consent and sync
+
+**What was built** (Antigravity, reviewed and hardened on 2026-11-28)
+- Public email sign-up (`disableSignUp: false`, 10 per minute) creates a user with no staff roles. Studio returns 403 for such a user (tested).
+- `/v1/consents` records terms and guardian consent. `/v1/sync` stores practice sessions, responses, topic completions and preferences, idempotently by client UUIDv7.
+- **Consent gate** (`identity.assertMayStoreLearningData`): sync push and class join return 403 `age_required` until a birth year exists, and 403 `parental_consent_required` for an under-16 learner without active guardian consent (`test/consent.test.ts`).
+- A birth year cannot be overwritten from the learner's session.
+
+**Reviewer checklist**
+- [ ] Guardian consent is a checkbox the child's own session submits, so it is *declared, not verified*. Decide whether that is acceptable for the pilot, or whether guardian SMS OTP is required first.
+- [ ] A lawyer reviews Nepal's Individual Privacy Act 2075 and any rules for minors' data. Write the privacy notice and consent text that the app links to.
+- [ ] **Account deletion and data export** do not exist yet. Build them before public launch (P0).
+- [ ] Revoking consent stops further sync but keeps data already stored. Decide the retention rule: delete on revocation, or after a set period.
+- [ ] Sign-up abuse: 10 per minute per IP. Decide on email verification and bot protection before launch (none today; no email sender is configured).
+- [ ] The `/v1/sync` pull returns only the caller's own rows (`user_id = session user`). Confirm in `modules/sync/repo.ts`.
+
+## SR-7: staff governance
+
+- Routes under `/v1/studio/admin/staff*`, guarded for academic admins and owners. `assertCanManageStaffTarget` reserves elevated roles for owners. There is a last-owner guard and no self-suspension.
+- [ ] Check every route calls the target guard *inside* the transaction (it does today; keep it that way).
+- [ ] Admin password reset returns a generated password once in the response. Confirm it is never logged and that Studio shows it only once.
+- [ ] Decide on 2FA for owners before launch.
+
+## SR-8: classrooms
+
+- Teachers manage only their own classes; admins manage all. The roster shows name and activity counts only, never email or birth year.
+- Joining needs the consent gate and is limited to 10 tries per learner per minute.
+- Assignments are limited to the class's own program and to published mocks.
+- [ ] Activity counts in the roster are the learner's *platform-wide* totals, not just this class. Decide whether a teacher should see only class-assigned work.
+- [ ] Removing a learner from a class keeps their data; confirm this is the intended behaviour.
+
+## SR-9: backend hardening
+
+- `TRUST_PROXY` must list only our load balancer in production. With `true`, anyone can spoof `x-forwarded-for` and dodge rate limits.
+- `RATE_LIMIT_STORE=postgres` for more than one instance. Its table is UNLOGGED (counters reset on a crash, which is acceptable).
+- Idempotency keys are stored for 24 hours, scoped per route and user.
+- `/v1/studio/ops/metrics` is guarded for staff with ops roles. `/v1/notices` is public and read-only.
+- [ ] Production config refuses empty `CORS_ORIGINS` and a non-https `BETTER_AUTH_URL` (`config/env.ts`, tested).
+
+## SR-10: production hosting (ADR-0002)
+
+- [ ] `deploy/.env.production` is `chmod 600`, exists only on the VM, and its secrets are random (≥32 characters).
+- [ ] The OCI security list allows only 22, 80 and 443. Postgres has no published port (verified locally).
+- [ ] SSH is key-only (`bootstrap-vm.sh`). Consider restricting port 22 to known IPs.
+- [ ] Backups contain minors' data. The offsite bucket is private, and the Customer Secret Key on the VM can reach only that bucket.
+- [ ] `TRUST_PROXY` is the Compose edge subnet (`172.30.0.0/24`), so only Caddy's `X-Forwarded-For` is trusted.
+- [ ] Add a Content-Security-Policy header once it is tested with KaTeX and the service worker.

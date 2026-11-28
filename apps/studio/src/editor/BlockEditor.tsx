@@ -18,19 +18,21 @@ import {
   MessageSquareQuote,
   Pilcrow,
   Sigma,
+  Table,
   Trash2,
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../components/ui.js";
 import { ImagePickerDialog } from "./ImagePicker.js";
 
-type EditableType = "paragraph" | "heading" | "math" | "list" | "callout" | "workedStep";
+type EditableType = "paragraph" | "heading" | "math" | "list" | "table" | "callout" | "workedStep";
 
 const ADDABLE: { type: EditableType | "image"; label: string; icon: LucideIcon }[] = [
   { type: "paragraph", label: "Paragraph", icon: Pilcrow },
   { type: "heading", label: "Heading", icon: Heading },
   { type: "math", label: "Maths", icon: Sigma },
   { type: "list", label: "List", icon: List },
+  { type: "table", label: "Table", icon: Table },
   { type: "workedStep", label: "Worked step", icon: ListOrdered },
   { type: "callout", label: "Callout", icon: MessageSquareQuote },
   { type: "image", label: "Image", icon: ImageIcon },
@@ -41,6 +43,7 @@ const TYPE_LABELS: Record<Block["type"], { label: string; icon: LucideIcon }> = 
   heading: { label: "Heading", icon: Heading },
   math: { label: "Maths", icon: Sigma },
   list: { label: "List", icon: List },
+  table: { label: "Table", icon: Table },
   workedStep: { label: "Step", icon: ListOrdered },
   callout: { label: "Callout", icon: MessageSquareQuote },
   image: { label: "Image", icon: ImageIcon },
@@ -57,6 +60,8 @@ function emptyBlock(type: EditableType): Block {
       return { type, latex: "" };
     case "list":
       return { type, ordered: false, items: [[]] };
+    case "table":
+      return { type, headers: [[], []], rows: [[[], []]] };
     case "callout":
       return { type, variant: "keyPoint", blocks: [] };
     case "workedStep":
@@ -219,6 +224,71 @@ function TextInput({
   );
 }
 
+const MATH_SNIPPETS: readonly { label: string; snippet: string }[] = [
+  { label: "a/b", snippet: "\\frac{a}{b}" },
+  { label: "√x", snippet: "\\sqrt{x}" },
+  { label: "x²", snippet: "^{2}" },
+  { label: "∪", snippet: "\\cup " },
+  { label: "∩", snippet: "\\cap " },
+  { label: "△", snippet: "\\triangle " },
+  { label: "∠", snippet: "\\angle " },
+  { label: "°", snippet: "^\\circ" },
+  { label: "→", snippet: "\\rightarrow " },
+  { label: "π", snippet: "\\pi" },
+];
+
+function MathBlockInput({ latex, onChange }: { latex: string; onChange: (latex: string) => void }) {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const insertSnippet = (snippet: string) => {
+    const el = inputRef.current;
+    if (!el) {
+      onChange(latex + snippet);
+      return;
+    }
+    const start = el.selectionStart ?? latex.length;
+    const end = el.selectionEnd ?? start;
+    const next = latex.slice(0, start) + snippet + latex.slice(end);
+    onChange(next);
+    const caret = start + snippet.length;
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    });
+  };
+
+  return (
+    <div className="stack stack--sm">
+      <div className="math-snippets" role="toolbar" aria-label="SEE maths snippets">
+        {MATH_SNIPPETS.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            className="math-snippet"
+            title={item.snippet.trim()}
+            onClick={() => insertSnippet(item.snippet)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <textarea
+        ref={inputRef}
+        aria-label="LaTeX"
+        rows={2}
+        value={latex}
+        placeholder="LaTeX, e.g. a = \frac{v-u}{t}"
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {latex ? (
+        <div className="math-preview">
+          <MathView latex={latex} display />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function BlockInput({ block, onChange }: { block: Block; onChange: (b: Block) => void }) {
   switch (block.type) {
     case "paragraph":
@@ -250,22 +320,7 @@ function BlockInput({ block, onChange }: { block: Block; onChange: (b: Block) =>
         </div>
       );
     case "math":
-      return (
-        <div className="stack stack--sm">
-          <TextInput
-            label="LaTeX"
-            rows={2}
-            initial={block.latex}
-            placeholder="LaTeX, e.g. a = \frac{v-u}{t}"
-            onText={(t) => onChange({ ...block, latex: t })}
-          />
-          {block.latex ? (
-            <div className="math-preview">
-              <MathView latex={block.latex} display />
-            </div>
-          ) : null}
-        </div>
-      );
+      return <MathBlockInput latex={block.latex} onChange={(latex) => onChange({ ...block, latex })} />;
     case "list":
       return (
         <div className="stack stack--sm">
@@ -321,9 +376,78 @@ function BlockInput({ block, onChange }: { block: Block; onChange: (b: Block) =>
       );
     case "image":
       return <ImageBlockInput block={block} onChange={onChange} />;
+    case "table":
+      return <TableBlockInput block={block} onChange={onChange} />;
     case "video":
       return <p className="subtle">Video block (editing arrives with the video host, ADR-0002).</p>;
   }
+}
+
+function TableBlockInput({
+  block,
+  onChange,
+}: {
+  block: Extract<Block, { type: "table" }>;
+  onChange: (b: Block) => void;
+}) {
+  const splitCells = (line: string) => line.split("|").map((cell) => parseInlineText(cell.trim()));
+  const [headersText, setHeadersText] = useState(() =>
+    block.headers.map((h) => serializeInlines(h)).join(" | "),
+  );
+  const [rowsText, setRowsText] = useState(() =>
+    block.rows.map((r) => r.map((c) => serializeInlines(c)).join(" | ")).join("\n"),
+  );
+  const [captionText, setCaptionText] = useState(() =>
+    block.caption ? serializeInlines(block.caption) : "",
+  );
+  const emit = (h: string, r: string, cap: string) => {
+    const headers = splitCells(h);
+    const rows = r.split("\n").map((line) => splitCells(line));
+    const { caption: _old, ...rest } = block;
+    onChange({
+      ...rest,
+      headers: headers.length > 0 ? headers : [[]],
+      rows: rows.length > 0 ? rows : [[[]]],
+      ...(cap.trim() ? { caption: parseInlineText(cap.trim()) } : {}),
+    });
+  };
+  return (
+    <div className="stack stack--sm">
+      <label className="field">
+        <span className="field__label">Headers (separate columns with |)</span>
+        <input
+          value={headersText}
+          placeholder="Class | Frequency ($f$)"
+          onChange={(e) => {
+            setHeadersText(e.target.value);
+            emit(e.target.value, rowsText, captionText);
+          }}
+        />
+      </label>
+      <label className="field">
+        <span className="field__label">Rows (one row per line, columns separated with |)</span>
+        <textarea
+          rows={4}
+          value={rowsText}
+          placeholder={"0-10 | 5\n10-20 | 8"}
+          onChange={(e) => {
+            setRowsText(e.target.value);
+            emit(headersText, e.target.value, captionText);
+          }}
+        />
+      </label>
+      <label className="field">
+        <span className="field__label">Caption (optional)</span>
+        <input
+          value={captionText}
+          onChange={(e) => {
+            setCaptionText(e.target.value);
+            emit(headersText, rowsText, e.target.value);
+          }}
+        />
+      </label>
+    </div>
+  );
 }
 
 function ImageBlockInput({

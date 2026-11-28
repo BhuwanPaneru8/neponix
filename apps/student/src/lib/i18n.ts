@@ -6,13 +6,15 @@ import { usePrefs } from "./prefs.js";
  * TypeScript checks that both languages have every key.
  */
 const STRINGS = {
-  appName: { ne: "SEE तयारी", en: "SEE Prep" },
+  appName: { ne: "Neponix", en: "Neponix" },
   tagline: { ne: "पाठ्यक्रम अनुसारको सजिलो पढाइ, नि:शुल्क", en: "Clear, syllabus-based learning, free" },
 
   navHome: { ne: "गृह", en: "Home" },
   navSubjects: { ne: "विषय", en: "Subjects" },
   navMe: { ne: "म", en: "Me" },
   back: { ne: "पछाडि", en: "Back" },
+  program: { ne: "कक्षा र कार्यक्रम", en: "Class & Program" },
+  programHint: { ne: "आफ्नो कक्षा छान्नुहोस्।", en: "Choose your class." },
 
   // Onboarding (S-05: at most three steps)
   stepOf: { ne: "चरण {n} / {total}", en: "Step {n} of {total}" },
@@ -185,6 +187,82 @@ const STRINGS = {
   browseTopics: { ne: "शीर्षकहरू हेर्नुहोस्", en: "Browse topics" },
   retrySession: { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" },
 
+  // Mastery, revision & progress (M4: P-06, P-07, G-02)
+  revisionTitle: { ne: "पुनरावृत्ति", en: "Revision" },
+  revisionSession: { ne: "पुनरावृत्ति अभ्यास", en: "Revision session" },
+  revisionDueCount: { ne: "{n} शीर्षक पुनरावृत्तिका लागि तयार", en: "{n} topics due for revision" },
+  revisionDueCount1: { ne: "{n} शीर्षक पुनरावृत्तिका लागि तयार", en: "{n} topic due for revision" },
+  revisionStart: { ne: "पुनरावृत्ति सुरु गर्नुहोस्", en: "Start revision" },
+  revisionEmpty: {
+    ne: "अहिले पुनरावृत्ति गर्नुपर्ने प्रश्न छैनन्।",
+    en: "No revision questions are due right now.",
+  },
+  progressTitle: { ne: "मेरो प्रगति", en: "My progress" },
+  progressIntro: {
+    ne: "शीर्षक अनुसार दक्षता र आगामी पुनरावृत्ति तालिका",
+    en: "Topic mastery and spaced revision schedule",
+  },
+  seeProgress: { ne: "प्रगति हेर्नुहोस्", en: "See progress" },
+  masteryWeak: { ne: "अभ्यास चाहिने", en: "Needs work" },
+  masteryBuilding: { ne: "सिक्दै", en: "Building" },
+  masteryStrong: { ne: "बलियो", en: "Strong" },
+  masteryUnpractised: { ne: "बाँकी", en: "Not started" },
+  weakTopics: { ne: "सुधार गर्नुपर्ने शीर्षक", en: "Topics to focus on" },
+  strongTopics: { ne: "बलिया शीर्षकहरू", en: "Strong topics" },
+  bySubject: { ne: "विषय अनुसार", en: "By subject" },
+  dueNow: { ne: "पुनरावृत्ति समय भयो", en: "Due for revision" },
+  reviewInDays: { ne: "{n} दिनमा पुनरावृत्ति", en: "Revise in {n} days" },
+  reviewInDay1: { ne: "{n} दिनमा पुनरावृत्ति", en: "Revise in {n} day" },
+  progressEmpty: {
+    ne: "तपाईंको प्रगति हेर्न कुनै शीर्षकको अभ्यास सुरु गर्नुहोस्।",
+    en: "Practise a topic to see your mastery and revision plan here.",
+  },
+  topicMasterySummary: {
+    ne: "{strong} बलियो · {building} सिक्दै · {weak} अभ्यास चाहिने",
+    en: "{strong} strong · {building} building · {weak} needs work",
+  },
+
+  // Mock exams (M4 Slice 2: P-08)
+  mockExamsTitle: { ne: "नमुना परीक्षाहरू", en: "Mock exams" },
+  mockStart: { ne: "नमुना परीक्षा सुरु गर्नुहोस्", en: "Start mock exam" },
+  mockDurationMin: { ne: "{n} मिनेट", en: "{n} min" },
+  mockQuestionsCount: { ne: "{n} प्रश्न", en: "{n} questions" },
+  mockBegin: { ne: "परीक्षा सुरु गर्नुहोस्", en: "Begin exam" },
+  mockIntroNote: {
+    ne: "पूरा पेपर बुझाएपछि मात्र सही उत्तर र अंक विभाजन देखिन्छ। लेख्ने प्रश्न कापीमा हल गर्नुहोस्।",
+    en: "Answers and marking schemes stay hidden until you submit the full paper. Solve written questions on paper.",
+  },
+  mockWrittenDone: { ne: "मैले कापीमा उत्तर लेखिसकें", en: "I wrote my answer on paper" },
+  mockPrevious: { ne: "अघिल्लो", en: "Previous" },
+  mockSubmit: { ne: "पेपर बुझाउनुहोस्", en: "Submit paper" },
+  mockSubmitTitle: { ne: "नमुना परीक्षा बुझाउने हो?", en: "Submit mock paper?" },
+  mockAnsweredOf: {
+    ne: "{total} मध्ये {n} प्रश्नको उत्तर दिइएको छ।",
+    en: "You have answered {n} of {total} questions.",
+  },
+  mockTimeLeft: { ne: "बाँकी समय", en: "Time left" },
+  mockTimeUp: {
+    ne: "समय सकियो। अब आफ्नो पेपर बुझाउनुहोस्।",
+    en: "Time is up. Please submit your paper now.",
+  },
+  mockSubmitFailed: {
+    ne: "पेपर बुझाउन सकिएन। इन्टरनेट जाँच गरेर फेरि प्रयास गर्नुहोस्।",
+    en: "Couldn't submit paper. Check your connection and try again.",
+  },
+  mockResultsTitle: { ne: "नमुना परीक्षाको नतिजा", en: "Mock exam results" },
+  mockGradeEstimate: { ne: "अनुमानित SEE ग्रेड: {grade}", en: "Estimated SEE grade: {grade}" },
+  mockGradeCaveat: {
+    ne: "यो अनुमान तपाईंले आफैं जाँचेका लेख्ने अंकमा आधारित छ।",
+    en: "Estimate includes your self-marked written scores.",
+  },
+  mockTopicBreakdown: { ne: "शीर्षक अनुसार नतिजा", en: "Topic breakdown" },
+  mockSelfMarkPrompt: {
+    ne: "तलका लेख्ने प्रश्नहरू नमुना उत्तरसँग दाँजेर आफैं अंक दिनुहोस्।",
+    en: "Mark your written answers below against the official marking scheme.",
+  },
+  mockReviewPaper: { ne: "उत्तर र व्याख्या", en: "Answers & marking schemes" },
+  mockSkipped: { ne: "उत्तर नलेखिएको", en: "Not answered" },
+
   // Report a mistake (H-01)
   reportMistake: { ne: "गल्ती रिपोर्ट गर्नुहोस्", en: "Report a mistake" },
   reportTitle: { ne: "के गल्ती भेट्टाउनुभयो?", en: "What's wrong?" },
@@ -257,6 +335,72 @@ const STRINGS = {
     ne: "तपाईं अफलाइन हुनुहुन्छ। पहिले खोलेका पृष्ठ मात्र देखिन्छन्।",
     en: "You're offline. Only pages you've opened before are available.",
   },
+  offlineDownload: { ne: "अफलाइन सुरक्षित", en: "Save offline" },
+  offlineDownloading: { ne: "डाउनलोड हुँदैछ...", en: "Downloading..." },
+  offlineSavedSize: { ne: "अफलाइन · {kb} KB", en: "Offline · {kb} KB" },
+  offlineDownloadFailed: {
+    ne: "डाउनलोड हुन सकेन। फेरि प्रयास गर्नुहोस्।",
+    en: "Could not download. Please try again.",
+  },
+  offlineRemove: { ne: "हटाउनुहोस्", en: "Remove" },
+  offlineDownloadsTitle: { ne: "डाउनलोड गरिएका अध्याय", en: "Downloaded chapters" },
+  offlineDownloadsEmpty: {
+    ne: "अहिले कुनै अध्याय डाउनलोड गरिएको छैन। इन्टरनेट नभएको बेला पढ्न विषय पृष्ठबाट अध्याय सुरक्षित गर्नुहोस्।",
+    en: "No chapters downloaded yet. Save any chapter from a subject page to read without internet.",
+  },
+  offlineDownloadsTotal: { ne: "{n} अध्याय · {kb} KB", en: "{n} chapters · {kb} KB" },
+  offlineDownloadsTotal1: { ne: "{n} अध्याय · {kb} KB", en: "{n} chapter · {kb} KB" },
+  cloudSyncTitle: { ne: "क्लाउड ब्याकअप र सिंक", en: "Cloud backup & sync" },
+  cloudSyncGuest: {
+    ne: "तपाईंको प्रगति यही फोनमा सुरक्षित छ। खाता नबनाई सबै पाठ र अभ्यास प्रयोग गर्न सकिन्छ।",
+    en: "Your progress is saved safely on this phone. You can use all lessons and practice without an account.",
+  },
+  cloudSyncSignedIn: { ne: "{name} को रूपमा साइन इन", en: "Signed in as {name}" },
+  cloudSyncNow: { ne: "अहिले सिंक गर्नुहोस्", en: "Sync now" },
+  cloudSyncing: { ne: "सिंक हुँदैछ...", en: "Syncing..." },
+  cloudSyncDone: { ne: "प्रगति सिंक भयो।", en: "Progress synced." },
+  cloudSyncFailed: {
+    ne: "सिंक हुन सकेन। इन्टरनेट जाँच गरेर फेरि प्रयास गर्नुहोस्।",
+    en: "Could not sync. Check your connection and try again.",
+  },
+  switchLearner: { ne: "साइन आउट / अर्को विद्यार्थी", en: "Sign out / switch learner" },
+  switchLearnerConfirm: {
+    ne: "साइन आउट गर्दा यो फोनको स्थानीय प्रगति सफा हुनेछ ताकि अर्को विद्यार्थीको अभ्यास नमिसाओस्। तपाईंको खाताको प्रगति क्लाउडमा सुरक्षित रहन्छ।",
+    en: "Signing out clears local progress on this phone so another student's work stays separate. Your account progress remains safe in the cloud.",
+  },
+  accountTitle: { ne: "विद्यार्थी खाता", en: "Learner account" },
+  signIn: { ne: "साइन इन", en: "Sign in" },
+  createAccount: { ne: "खाता बनाउनुहोस्", en: "Create account" },
+  signInOrCreate: { ne: "साइन इन वा खाता बनाउनुहोस्", en: "Sign in or create account" },
+  fullName: { ne: "पूरा नाम", en: "Full name" },
+  email: { ne: "इमेल", en: "Email" },
+  password: { ne: "पासवर्ड", en: "Password" },
+  passwordHint: { ne: "कम्तीमा १२ अक्षरको पासवर्ड राख्नुहोस्।", en: "Use at least 12 characters." },
+  birthYear: { ne: "जन्म वर्ष (ई.सं.)", en: "Birth year (AD)" },
+  birthYearWhy: {
+    ne: "१६ वर्षमुनिका विद्यार्थीलाई अभिभावकको अनुमति चाहिन्छ। यो वर्ष पछि आफैँ बदल्न मिल्दैन।",
+    en: "Learners under 16 need a parent or guardian to agree. You can't change this year yourself later.",
+  },
+  birthYearRequired: { ne: "आफ्नो जन्म वर्ष लेख्नुहोस्।", en: "Enter your birth year." },
+  guardianConsentLabel: {
+    ne: "म १६ वर्षमुनिको विद्यार्थीको अभिभावक हुँ र खाता सुरक्षित गर्न अनुमति दिन्छु।",
+    en: "I am this under-16 learner's parent/guardian and consent to cloud progress backup.",
+  },
+  guardianConsentRequired: {
+    ne: "१६ वर्षमुनिका विद्यार्थीका लागि अभिभावकको अनुमति आवश्यक छ।",
+    en: "Parent or guardian consent is required for learners under 16.",
+  },
+  lastSyncedOn: { ne: "अन्तिम सिंक: {date}", en: "Last synced: {date}" },
+  authFailed: {
+    ne: "साइन इन वा खाता बनाउन सकिएन। विवरण जाँच गरेर फेरि प्रयास गर्नुहोस्।",
+    en: "Could not sign in or create account. Check your details and try again.",
+  },
+  streakDays: { ne: "{n} दिनको निरन्तरता", en: "{n}-day streak" },
+  streakDay1: { ne: "{n} दिनको निरन्तरता", en: "{n}-day streak" },
+  todayQuestions: { ne: "आज {n} प्रश्न", en: "{n} questions today" },
+  todayQuestion1: { ne: "आज {n} प्रश्न", en: "{n} question today" },
+  recentSessions: { ne: "हालैका अभ्यास सत्र", en: "Recent sessions" },
+  weekdaysShort: { ne: "आइ,सो,मं,बु,बि,शु,श", en: "S,M,T,W,T,F,S" },
   errorTitle: { ne: "केही गडबड भयो", en: "Something went wrong" },
   errorText: { ne: "इन्टरनेट जडान जाँच गरेर फेरि प्रयास गर्नुहोस्।", en: "Check your connection and try again." },
   retry: { ne: "फेरि प्रयास गर्नुहोस्", en: "Try again" },

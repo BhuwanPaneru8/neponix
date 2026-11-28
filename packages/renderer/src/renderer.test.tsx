@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { BlocksView } from "./blocks.js";
 
@@ -102,5 +102,50 @@ describe("BlocksView", () => {
     const spans = container.querySelectorAll(".el-math");
     expect(spans[0]?.classList.contains("el-math--nowrap")).toBe(true);
     expect(spans[1]?.classList.contains("el-math--nowrap")).toBe(false);
+  });
+
+  it("renders table blocks with headers, rows, inline maths, and optional caption", () => {
+    const { container, getByText } = render(
+      <BlocksView
+        locale="en"
+        blocks={[
+          {
+            type: "table",
+            headers: [[{ t: "text", v: "Angle" }], [{ t: "math", v: "\\sin\\theta" }]],
+            rows: [[[{ t: "math", v: "30^\\circ" }], [{ t: "math", v: "\\frac{1}{2}" }]]],
+            caption: [{ t: "text", v: "Trigonometric ratios" }],
+          },
+        ]}
+      />,
+    );
+    expect(container.querySelectorAll("thead th")).toHaveLength(2);
+    expect(container.querySelectorAll("tbody td")).toHaveLength(2);
+    expect(container.querySelectorAll(".katex")).toHaveLength(3);
+    expect(getByText("Trigonometric ratios")).toBeTruthy();
+  });
+
+  it("shows an accessible localized placeholder when an offline image fails to load", () => {
+    const id = "0190d6c4-1d1f-7000-8000-000000000002";
+    const { container, getByRole, getByText } = render(
+      <BlocksView
+        locale="en"
+        blocks={[
+          {
+            type: "image",
+            assetId: id,
+            alt: "Right triangle ABC",
+            caption: [{ t: "text", v: "Figure 1" }],
+          },
+        ]}
+      />,
+    );
+    const img = container.querySelector("img");
+    expect(img).not.toBeNull();
+    if (img) fireEvent.error(img);
+
+    expect(container.querySelector("img")).toBeNull();
+    const placeholder = getByRole("img", { name: "Right triangle ABC" });
+    expect(placeholder.textContent).toContain("Image unavailable offline");
+    expect(getByText("Figure 1")).toBeTruthy();
   });
 });
