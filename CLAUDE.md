@@ -55,6 +55,7 @@ npm run documents:import -w apps/api -- plan.csv --root "<folder>" --as <staff e
 - **Content** is structured JSON blocks, never raw HTML (D-031). Responses reference `item_version_id`. Client-created records use client UUIDv7s for idempotent sync (D-027).
 - **Money** is stored as integer paisa. **Times** are UTC `timestamptz`. Bikram Sambat dates are for display only.
 - **Imports:** in the API and contracts packages, relative imports use `.js` extensions (NodeNext).
+- **Student app strings** live in `apps/student/src/lib/strings/ne.ts` and `en.ts` (D-082): add every new string to both. The first download must stay under 150 KB (`npm run check` fails above it).
 - **Tests** come with every change. A bug fix starts with a failing test.
 - **Sensitive areas** (auth, permissions, entitlements, payments, personal and minors' data, destructive migrations) need tests, a security review, and an entry in `docs/engineering/security-reviews.md` marking that senior human review is required.
 - **Commits:** Conventional Commits (`feat(content): …`). Commit or push only when asked. Never commit secrets (`.env*` is ignored).

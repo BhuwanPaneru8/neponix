@@ -64,5 +64,5 @@ export default defineConfig({
   server: { proxy: { "/v1": api } },
   // The preview server (end-to-end tests) sends the same policy as production (D-079).
   preview: { proxy: { "/v1": api }, headers: { "Content-Security-Policy": csp.policy } },
-  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
+  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"], setupFiles: ["src/test-setup.ts"] },
 });

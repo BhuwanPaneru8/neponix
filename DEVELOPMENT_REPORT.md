@@ -2,7 +2,7 @@
 
 **Updated:** 2026-11-30 (overnight autonomous session)
 **Branch:** `feat/chapter-pages-and-documents` (all commits since `main`), **not pushed and not merged**.
-**Health:** green. `npm run check` passes: lint, types, 259 unit and integration tests, build. `npm run e2e` passes: 9 of 9, with accessibility checks in light and dark and the new security policy enforced. ⚠️ The first download is **148.0 KB of the 150 KB budget**; see next priority 1.
+**Health:** green. `npm run check` passes: lint, types, 260 unit and integration tests, build. `npm run e2e` passes: 9 of 9, with accessibility checks in light and dark and the new security policy enforced. The first download is **142.3 KB of the 150 KB budget**. It had reached 148.0 KB, and splitting the strings per language (D-082) made room.
 
 To review: `git log main..feat/chapter-pages-and-documents`. To merge when you're happy: `git checkout main && git merge feat/chapter-pages-and-documents`.
 
@@ -21,7 +21,8 @@ To review: `git log main..feat/chapter-pages-and-documents`. To merge when you'r
 | 9 | **Classes reach students**: Me → My classes (join with the teacher's code, the work set with due dates, overdue and done states, one tap to open it), plus the teacher's unfinished work on Home. Teachers could set work before, but students had no way to see it | Makes the teacher feature real: the route to schools and to millions of students | D-081 |
 | 10 | **Automatic background sync** for signed-in learners (on opening, after changes, when back online, on return to the app). Before, it only happened when someone pressed "Sync now" | Teachers see real completion; a second phone stays up to date | D-081 |
 | 11 | **Studio fixes**: placements show where they are in *any* curriculum (they used to say "Node in another curriculum"); real not-found and error pages instead of the router's developer screen; pages no longer overflow sideways on narrow windows; wording fixes ("25 MB", "1 page") | Found by checking Studio in the browser | |
-| 12 | Earlier in this session (also on this branch): SEO (sitemap, robots, per-page meta, JSON-LD), rebuilt home page from real screens, mock exams that survive closing the app, your N logo everywhere, NoteSwift benchmark, phone tables that keep words whole | | D-068 to D-074 |
+| 12 | **Smaller first download**: strings split per language (Nepali in the first download, English on demand); 148.0 → 142.3 KB | Faster first load on low-end phones and slow data; room for future features | D-082 |
+| 13 | Earlier in this session (also on this branch): SEO (sitemap, robots, per-page meta, JSON-LD), rebuilt home page from real screens, mock exams that survive closing the app, your N logo everywhere, NoteSwift benchmark, phone tables that keep words whole | | D-068 to D-074 |
 
 ## Your resources folder: the first import plan
 
@@ -68,16 +69,15 @@ Most "ready" files are placed on the **whole subject** (107 on a specific chapte
 
 ## Next priorities (in order)
 
-1. **Make room in the first download (148.0 of 150 KB).** The biggest single item is the translation table, `apps/student/src/lib/i18n.ts`, about 17 KB compressed with both languages. Load only the learner's language at start (import that locale's strings before the first render, and switch on toggle). That saves about 8 KB. Do this before adding anything else to Home, Subjects or the site frame.
-2. **Weekly goal** (P1). First agree with the founder what counts as a week of real learning (practice answered and topics finished, never time spent).
-3. **Teacher test windows**: let a teacher set an opening time as well as a due date for a mock, and show students when it opens (classrooms D-059, mock runner D-069).
-4. **Search for files**: search currently covers subjects, chapters and topics only.
-5. **Per-page link previews** for Facebook and Viber (server-side meta injection or prerender), once hosting exists.
-6. **Android packaging (TWA)**, once staging exists.
+1. **Weekly goal** (P1). First agree with the founder what counts as a week of real learning (practice answered and topics finished, never time spent).
+2. **Teacher test windows**: let a teacher set an opening time as well as a due date for a mock, and show students when it opens (classrooms D-059, mock runner D-069).
+3. **Search for files**: search currently covers subjects, chapters and topics only.
+4. **Per-page link previews** for Facebook and Viber (server-side meta injection or prerender), once hosting exists.
+5. **Android packaging (TWA)**, once staging exists.
 
 ## Where things are
 
-- Decisions: `docs/decisions/decision-log.md` (D-072 to D-081 are new). Roadmap: `docs/engineering/roadmap.md`. Security: `docs/engineering/security-reviews.md` (SR-12 and SR-13 are new).
+- Decisions: `docs/decisions/decision-log.md` (D-072 to D-082 are new). Roadmap: `docs/engineering/roadmap.md`. Security: `docs/engineering/security-reviews.md` (SR-12 and SR-13 are new).
 - Saved items: `apps/student/src/components/SaveButton.tsx`, `SavedList.tsx`. Classes: `apps/student/src/components/MyClasses.tsx`. Background sync: `apps/student/src/lib/auto-sync.ts`.
 - To see Studio against your current local API: launch config `studio-alt` (`API_PROXY_TARGET`).
 - Files: `apps/api/src/modules/media/documents.ts`, `apps/studio/src/editor/DocumentEditor.tsx`, `apps/student/src/components/DocumentCard.tsx`.
