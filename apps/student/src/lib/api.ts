@@ -14,6 +14,7 @@ import type {
   PublicMockPaper,
   RecordConsentRequest,
   StudentAnswer,
+  StudentClassroom,
   SubmitMockAnswer,
   SubmitMockResult,
   SyncPullResponse,
@@ -168,6 +169,21 @@ export const api = {
     });
     if (!res.ok) throw new HttpError(res.status, `Consent save failed (${res.status})`);
     return (await res.json()) as ConsentRecord;
+  },
+  myClassrooms: (signal?: AbortSignal) => get<StudentClassroom[]>("/v1/classrooms/mine", signal, "include"),
+  joinClassroom: async (joinCode: string): Promise<StudentClassroom[]> => {
+    const res = await fetch("/v1/classrooms/join", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ joinCode }),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Join failed (${res.status})`);
+    return (await res.json()) as StudentClassroom[];
+  },
+  leaveClassroom: async (id: string): Promise<void> => {
+    const res = await fetch(`/v1/classrooms/${id}/leave`, { method: "DELETE", credentials: "include" });
+    if (!res.ok) throw new HttpError(res.status, `Leave failed (${res.status})`);
   },
   syncPull: (signal?: AbortSignal) => get<SyncPullResponse>("/v1/sync", signal, "include"),
   syncPush: async (payload: SyncPushRequest): Promise<SyncPushResponse> => {

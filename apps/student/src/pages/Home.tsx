@@ -11,6 +11,7 @@ import {
   RefreshCw,
   RotateCcw,
 } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { Link } from "react-router";
 import { TodayCard } from "../components/TodayCard.js";
 import { EmptyState, ErrorState, Progress } from "../components/ui.js";
@@ -24,6 +25,9 @@ import { subjectStyle } from "../lib/subjects.js";
 import { useDocumentTitle } from "../lib/title.js";
 import { useTodayPlan } from "../lib/today.js";
 import { Landing } from "./Landing.js";
+
+// Only signed-in learners in a class see this, so it loads after the page (budget D-047).
+const TeacherWork = lazy(async () => ({ default: (await import("../components/MyClasses.js")).TeacherWork }));
 
 function greetingKey() {
   const hour = new Date().getHours();
@@ -118,6 +122,9 @@ function Dashboard() {
                 <p>{t("allTopicsDone")}</p>
               </div>
             ) : null}
+            <Suspense fallback={null}>
+              <TeacherWork />
+            </Suspense>
             {today.plan &&
             !today.done &&
             (today.plan.nodeIds.length > 0 || today.plan.mistakeIds.length > 0) ? (

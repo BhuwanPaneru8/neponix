@@ -1,25 +1,9 @@
-import type { OutlineNode } from "@elearning/contracts";
 import { Bookmark } from "lucide-react";
 import { Link } from "react-router";
 import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
+import { locateNode } from "../lib/outline.js";
 import { savedList, usePrefs } from "../lib/prefs.js";
-
-/** Finds a node and its subject in any class's outline. */
-function locate(
-  subjects: readonly OutlineNode[],
-  id: string,
-): { node: OutlineNode; subject: OutlineNode } | null {
-  for (const subject of subjects) {
-    const stack: OutlineNode[] = [subject];
-    while (stack.length > 0) {
-      const node = stack.pop() as OutlineNode;
-      if (node.id === id) return { node, subject };
-      stack.push(...node.children);
-    }
-  }
-  return null;
-}
 
 /** The learner's saved topics and chapters, newest first (D-080). */
 export function SavedList() {
@@ -31,7 +15,7 @@ export function SavedList() {
   const loading = wanted.length > 0 && (entries.length === 0 || entries.some((e) => !e.outline));
   const items = wanted.flatMap((s) => {
     for (const { outline } of entries) {
-      const hit = outline ? locate(outline.subjects, s.nodeId) : null;
+      const hit = outline ? locateNode(outline.subjects, s.nodeId) : null;
       if (hit) return [{ ...s, ...hit }];
     }
     return [];

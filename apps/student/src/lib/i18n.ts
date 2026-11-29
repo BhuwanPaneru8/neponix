@@ -560,6 +560,38 @@ const STRINGS = {
     ne: "{class}: हरेक विषय, पाठ, अभ्यास प्रश्न र मोडेल परीक्षा एकै ठाउँमा, नि:शुल्क।",
     en: "{class}: every subject, lesson, practice question and mock exam in one place, free.",
   },
+  // Classes and teachers' work (D-081).
+  classesTitle: { ne: "मेरा कक्षा", en: "My classes" },
+  classesSignIn: {
+    ne: "शिक्षकले दिएको कोडले कक्षामा जोडिन खाता चाहिन्छ, ताकि शिक्षकले तपाईंको नाम चिनून्।",
+    en: "To join your teacher's class with a code, you need an account, so your teacher knows it's you.",
+  },
+  classTeacher: { ne: "शिक्षक: {teacher}", en: "Teacher: {teacher}" },
+  classNoWork: { ne: "अहिले कुनै काम दिइएको छैन।", en: "No work set yet." },
+  classDue: { ne: "{date} सम्म", en: "Due {date}" },
+  classOverdue: { ne: "म्याद नाघेको", en: "Overdue" },
+  classJoinLabel: { ne: "कक्षाको कोड", en: "Class code" },
+  classJoinHint: { ne: "शिक्षकले दिएको ६–८ अक्षरको कोड।", en: "The 6–8 letter code your teacher gave you." },
+  classJoin: { ne: "कक्षामा जोडिनुहोस्", en: "Join class" },
+  classJoinNotFound: {
+    ne: "यो कोडको कुनै कक्षा भेटिएन। अक्षर जाँच्नुहोस्।",
+    en: "No class has that code. Check the letters.",
+  },
+  classJoinSetup: {
+    ne: "पहिले खाता सेटअप पूरा गर्नुहोस् (जन्म वर्ष, र १६ वर्षमुनि भए अभिभावकको सहमति)।",
+    en: "Finish setting up your account first (birth year, and a guardian's consent if you are under 16).",
+  },
+  classJoinTooMany: {
+    ne: "धेरै पटक प्रयास भयो। एक मिनेटपछि फेरि गर्नुहोस्।",
+    en: "Too many tries. Wait a minute, then try again.",
+  },
+  classJoinFailed: {
+    ne: "जोडिन सकिएन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।",
+    en: "Couldn't join. Check your connection and try again.",
+  },
+  classLeave: { ne: "छोड्नुहोस्", en: "Leave" },
+  classLeaveConfirm: { ne: "{name} कक्षा छोड्ने?", en: "Leave {name}?" },
+  homeTeacherWork: { ne: "शिक्षकले दिएको काम", en: "From your teacher" },
   // Saved topics and chapters (D-080).
   bookmarkSave: { ne: "सुरक्षित गर्नुहोस्", en: "Save" },
   bookmarkSaved: { ne: "सुरक्षित गरिएको", en: "Saved" },

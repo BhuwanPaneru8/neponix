@@ -98,6 +98,8 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
+/** Called on every change to prefs (used by background sync). */
+export const subscribePrefs = subscribe;
 
 export function getPrefs(): Prefs {
   return current;

@@ -659,3 +659,94 @@ describe("saved topics and chapters (D-080)", () => {
     expect(within(saved).getByText(/Chapter · Compulsory Mathematics/)).toBeTruthy();
   });
 });
+
+describe("classes and teachers' work (D-081)", () => {
+  const classroom = {
+    id: "00000000-0000-4000-8000-0000000000c1",
+    name: "10 A Maths",
+    joinCode: "MATHS10A",
+    programNameEn: "SEE",
+    teacherName: "Sita Sharma",
+    assignments: [
+      {
+        id: "00000000-0000-4000-8000-0000000000a1",
+        title: "Read Venn diagrams",
+        nodeId: ids.venn,
+        mockPaperId: null,
+        dueAt: "2020-01-01T00:00:00.000Z",
+        completed: false,
+      },
+      {
+        id: "00000000-0000-4000-8000-0000000000a2",
+        title: "Sets chapter",
+        nodeId: ids.sets,
+        mockPaperId: null,
+        dueAt: null,
+        completed: true,
+      },
+    ],
+  };
+  const signedInFetch = (joined: boolean) => {
+    const base = vi.mocked(fetch).getMockImplementation() as typeof fetch;
+    let inClass = joined;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === "/v1/auth/get-session")
+        return Response.json({ user: { id: "u1", name: "Asha", email: "asha@example.com" } });
+      if (input === "/v1/classrooms/mine") return Response.json(inClass ? [classroom] : []);
+      if (input === "/v1/classrooms/join" && init?.method === "POST") {
+        const { joinCode } = JSON.parse(String(init.body)) as { joinCode: string };
+        if (joinCode !== "MATHS10A") return Response.json({ code: "not_found" }, { status: 404 });
+        inClass = true;
+        return Response.json([classroom]);
+      }
+      if (input === "/v1/sync") return Response.json({ code: "age_required" }, { status: 403 });
+      return base(input, init);
+    });
+  };
+
+  it("asks visitors to sign in before joining a class", async () => {
+    onboard();
+    render(<App initialPath="/me" />);
+    const classes = await screen.findByRole("region", { name: "My classes" });
+    expect(within(classes).getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/account");
+  });
+
+  it("joins with the teacher's code, explaining a wrong code, and lists the work set", async () => {
+    onboard();
+    signedInFetch(false);
+    const user = userEvent.setup();
+    render(<App initialPath="/me" />);
+    const classes = await screen.findByRole("region", { name: "My classes" });
+    const input = await within(classes).findByRole("textbox", { name: /Class code/ });
+    await user.type(input, "wrong1");
+    await user.click(within(classes).getByRole("button", { name: "Join class" }));
+    expect(await within(classes).findByRole("alert")).toHaveProperty(
+      "textContent",
+      "No class has that code. Check the letters.",
+    );
+    await user.clear(input);
+    await user.type(input, "maths10a");
+    await user.click(within(classes).getByRole("button", { name: "Join class" }));
+    expect(await within(classes).findByText("10 A Maths")).toBeTruthy();
+    expect(within(classes).getByText("Teacher: Sita Sharma")).toBeTruthy();
+    const work = within(classes).getByRole("link", { name: /Read Venn diagrams/ });
+    expect(work.getAttribute("href")).toBe(`/learn/${ids.venn}`);
+    expect(within(work).getByText(/Overdue/)).toBeTruthy();
+    // A chapter opens its chapter page, and finished work is marked done.
+    const chapter = within(classes).getByRole("link", { name: /Sets chapter/ });
+    expect(chapter.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
+    expect(within(chapter).getByLabelText("Done")).toBeTruthy();
+  });
+
+  it("shows unfinished work from the teacher on Home", async () => {
+    onboard();
+    signedInFetch(true);
+    render(<App initialPath="/" />);
+    const work = await screen.findByRole("region", { name: "From your teacher" });
+    expect(
+      within(work)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual([expect.stringContaining("Read Venn diagrams")]);
+  });
+});

@@ -113,6 +113,8 @@ const subscribe = (l: () => void) => {
     listeners.delete(l);
   };
 };
+/** Called on every change to practice history (used by background sync). */
+export const subscribePractice = subscribe;
 
 export function getPracticeSessions(): PracticeSession[] {
   return store.sessions;

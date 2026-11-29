@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { DeleteAccountSheet } from "../components/DeleteAccountSheet.js";
+import { MyClasses } from "../components/MyClasses.js";
 import { SavedList } from "../components/SavedList.js";
 import { Button } from "../components/ui.js";
 import { api } from "../lib/api.js";
@@ -126,6 +127,7 @@ export function Me() {
       <h1 className="page-title">{t("meTitle")}</h1>
       <div className="settings-columns">
         <SavedList />
+        <MyClasses signedIn={Boolean(session.data?.user)} />
         <section className="settings-card">
           <h2 className="settings-card__title">
             <Languages size={18} aria-hidden /> {t("language")}

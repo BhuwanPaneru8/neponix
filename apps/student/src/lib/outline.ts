@@ -20,3 +20,19 @@ export function topicsInOrder(subjects: OutlineNode[]): TopicRef[] {
 
 /** True when a node has anything a student can read yet. */
 export const hasLearning = (n: OutlineNode) => n.counts.lessons + n.counts.notes + n.counts.examples > 0;
+
+/** Finds a node and the subject it belongs to, anywhere in a class's outline. */
+export function locateNode(
+  subjects: readonly OutlineNode[],
+  id: string,
+): { node: OutlineNode; subject: OutlineNode } | null {
+  for (const subject of subjects) {
+    const stack: OutlineNode[] = [subject];
+    while (stack.length > 0) {
+      const node = stack.pop() as OutlineNode;
+      if (node.id === id) return { node, subject };
+      stack.push(...node.children);
+    }
+  }
+  return null;
+}

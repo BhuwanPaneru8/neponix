@@ -1,9 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { createBrowserRouter, createMemoryRouter, Link, Outlet, type RouteObject } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { Shell } from "./components/Shell.js";
 import { ErrorState, NotFound, Skeleton } from "./components/ui.js";
+import { api } from "./lib/api.js";
+import { useAutoSync } from "./lib/auto-sync.js";
 import { useT } from "./lib/i18n.js";
 import { usePrefs } from "./lib/prefs.js";
 import { Home } from "./pages/Home.js";
@@ -13,6 +15,14 @@ import { SubjectPage, Subjects } from "./pages/Subjects.js";
 function RootLayout() {
   const { locale } = useT();
   const { theme = "auto" } = usePrefs();
+  // Signed-in learners' progress syncs in the background (D-081); focus mode included.
+  const session = useQuery({
+    queryKey: ["auth-session"],
+    queryFn: ({ signal }) => api.authSession(signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+  useAutoSync(Boolean(session.data?.user));
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
