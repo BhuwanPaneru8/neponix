@@ -1,4 +1,5 @@
 import { type Block, type CreateItem, paragraphsToBlocks, parseInlineText } from "@elearning/contracts";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { loadConfig } from "../config/env.js";
 import { createDatabase } from "../db/client.js";
 import type { AuthUser } from "../lib/auth.js";
@@ -6,6 +7,8 @@ import { createAcademicsService } from "../modules/academics/service.js";
 import { createContentService } from "../modules/content/service.js";
 import { createIdentityService } from "../modules/identity/service.js";
 import { createOrUpdateStaff } from "../modules/identity/staff.js";
+import { createMediaService } from "../modules/media/service.js";
+import { createLocalStorage } from "../modules/media/storage.js";
 
 /**
  * Local development only: a small, published SEE Compulsory Mathematics "Sets" chapter in Nepali
@@ -29,9 +32,11 @@ if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(dbHost)) {
 const db = createDatabase(config.DATABASE_URL);
 const identity = createIdentityService(db);
 const academics = createAcademicsService(db);
+const media = createMediaService(db, createLocalStorage(config.MEDIA_DIR));
 const content = createContentService(db, {
   resolveNodeCodes: academics.resolveNodeCodes,
   usersByIds: identity.usersByIds,
+  documentFacts: media.documentFacts,
 });
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -123,7 +128,68 @@ async function syllabus(admin: AuthUser) {
   const science = "science-technology";
   await ensure(science, null, "subject", "विज्ञान तथा प्रविधि", "Science and Technology");
   await ensure(`${science}-force`, science, "chapter", "बल", "Force");
-  return { venn, two, three };
+  const sets = await ensure(`${maths}-sets`, maths, "chapter", "समूह", "Sets");
+  return { venn, two, three, sets };
+}
+
+/** A small, real PDF formula sheet for the Sets chapter, so document files can be tried (D-076). */
+async function formulaSheetPdf(): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  doc.setTitle("Sets: formula sheet");
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const page = doc.addPage([595, 842]);
+  page.drawText("Sets: formula sheet", { x: 56, y: 770, size: 22, font: bold });
+  page.drawText("SEE Compulsory Mathematics (demo file for local development)", {
+    x: 56,
+    y: 745,
+    size: 11,
+    font,
+  });
+  const lines = [
+    "Two sets",
+    "n(A or B) = n(A) + n(B) - n(A and B)",
+    "Only A: n(A) - n(A and B)",
+    "Neither: n(U) - n(A or B)",
+    "Three sets",
+    "n(A or B or C) = n(A) + n(B) + n(C) - n(A and B) - n(B and C) - n(C and A) + n(A and B and C)",
+  ];
+  let y = 700;
+  for (const line of lines) {
+    const heading = !line.includes("(");
+    page.drawText(line, { x: 56, y, size: heading ? 14 : 11, font: heading ? bold : font, maxWidth: 480 });
+    y -= heading ? 26 : 22;
+  }
+  return Buffer.from(await doc.save());
+}
+
+async function publishDocument(
+  people: { author: AuthUser; reviewer: AuthUser; admin: AuthUser },
+  nodeId: string,
+  title: string,
+) {
+  const existing = await content.listItems({ q: title, limit: 50 });
+  if (existing.items.some((i) => i.latest.title === title)) return false;
+  const asset = await media.uploadDocument(people.author, await formulaSheetPdf());
+  const v = await content.createItem(people.author, {
+    kind: "document",
+    questionType: null,
+    body: {
+      ne: [p("समूह अध्यायका सबै सूत्र एउटै पानामा।")],
+      en: [p("Every formula in the Sets chapter on one page.")],
+      document: { assetId: asset.id, type: "formula_sheet", language: "en", pages: 1, bytes: 1 },
+    },
+    answer: null,
+    meta: { title },
+  });
+  await content.submit(people.author, v.id);
+  await content.review(people.reviewer, v.id, {
+    decision: "approve",
+    checklist: { accurate: true, aligned: true, clear: true, fileReadable: true },
+  });
+  await content.publish(people.admin, v.id);
+  await content.place(people.author, v.itemId, { nodeId, role: "resource" });
+  return true;
 }
 
 // ── Content ───────────────────────────────────────────────────────────────────
@@ -440,6 +506,7 @@ try {
     await publish(people, nodes.venn, "practice", vennMcq),
     await publish(people, nodes.venn, "practice", vennShort),
     await publish(people, nodes.venn, "practice", vennWritten),
+    await publishDocument(people, nodes.sets, "Sets: formula sheet"),
   ].filter(Boolean).length;
   console.log(`demo content ready (${created} new items published)`);
 } finally {

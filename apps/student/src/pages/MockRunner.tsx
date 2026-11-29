@@ -17,15 +17,18 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  EyeOff,
   FileCheck2,
+  ListOrdered,
   Minus,
   PencilLine,
   RotateCcw,
+  Save,
   Send,
   X,
   XCircle,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { Button, EmptyState, ErrorState, ScoreRing } from "../components/ui.js";
@@ -33,8 +36,16 @@ import { api } from "../lib/api.js";
 import { firstParagraph, pick } from "../lib/content.js";
 import { useOutline } from "../lib/data.js";
 import { formatNumber, titleOf, useT } from "../lib/i18n.js";
+import {
+  clearMockAttempt,
+  loadMockAttempt,
+  type MockAttempt,
+  saveMockAttempt,
+  secondsLeft,
+} from "../lib/mock-attempt.js";
 import { topicsInOrder } from "../lib/outline.js";
 import { finishSession, recordResponse, startSession } from "../lib/practice.js";
+import { usePageMeta } from "../lib/title.js";
 import { uuidv7 } from "../lib/uuid.js";
 
 const LETTERS: Record<Locale, string[]> = {
@@ -60,6 +71,7 @@ export function MockRunner() {
   const { id = "" } = useParams();
   const { t, locale, n } = useT();
   const navigate = useNavigate();
+  usePageMeta({ title: t("examsTitle"), noindex: true });
 
   const paper = useQuery({
     queryKey: ["mock-paper", id],
@@ -145,27 +157,71 @@ function MockExamSession({
   const [mcqChoices, setMcqChoices] = useState<Record<string, string>>({});
   const [textInputs, setTextInputs] = useState<Record<string, string>>({});
   const [writtenDone, setWrittenDone] = useState<Record<string, boolean>>({});
-  const [remainingSec, setRemainingSec] = useState(mock.durationMin * 60);
+  // An attempt left unfinished on this phone (closed app, reload, lost connection) can be resumed.
+  const [saved, setSaved] = useState(() => loadMockAttempt(mock.id));
   const [startedAtIso, setStartedAtIso] = useState<string | null>(null);
+  const [endsAt, setEndsAt] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [leaving, setLeaving] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [submitError, setSubmitError] = useState(false);
   const [result, setResult] = useState<SubmitMockResult | null>(null);
-  const [sessionId] = useState(uuidv7);
-  const elapsedRef = useRef(0);
+  const [sessionId, setSessionId] = useState(uuidv7);
 
   useEffect(() => {
     setReadIn(locale);
   }, [locale]);
 
+  // Wall-clock timer (D-069): phones slow background timers down, so time is read from the
+  // clock, never counted in ticks; coming back to the app shows the true time left.
   useEffect(() => {
     if (phase !== "running") return;
-    const id = window.setInterval(() => {
-      elapsedRef.current += 1;
-      setRemainingSec((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(id);
+    const tick = () => setNow(Date.now());
+    const id = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [phase]);
+
+  // Save the attempt as the learner goes.
+  useEffect(() => {
+    if (phase !== "running" || !startedAtIso || !endsAt) return;
+    saveMockAttempt({
+      mockId: mock.id,
+      sessionId,
+      startedAt: startedAtIso,
+      endsAt,
+      index,
+      mcqChoices,
+      textInputs,
+      writtenDone,
+    });
+  }, [phase, mock.id, sessionId, startedAtIso, endsAt, index, mcqChoices, textInputs, writtenDone]);
+
+  const begin = () => {
+    const start = Date.now();
+    setStartedAtIso(new Date(start).toISOString());
+    setEndsAt(new Date(start + mock.durationMin * 60_000).toISOString());
+    setNow(start);
+    setPhase("running");
+  };
+  const resume = (attempt: MockAttempt) => {
+    setSessionId(attempt.sessionId);
+    setStartedAtIso(attempt.startedAt);
+    setEndsAt(attempt.endsAt);
+    setIndex(Math.min(attempt.index, mock.questions.length - 1));
+    setMcqChoices(attempt.mcqChoices);
+    setTextInputs(attempt.textInputs);
+    setWrittenDone(attempt.writtenDone);
+    setNow(Date.now());
+    setPhase("running");
+  };
+  const startAgain = () => {
+    clearMockAttempt(mock.id);
+    setSaved(null);
+  };
 
   const questions = mock.questions;
   const question = questions[index];
@@ -177,6 +233,7 @@ function MockExamSession({
     return Boolean(writtenDone[q.versionId]);
   };
   const answeredCount = questions.filter(isAnswered).length;
+  const remainingSec = endsAt ? secondsLeft(endsAt, now) : mock.durationMin * 60;
   const timeUp = remainingSec === 0;
 
   const submitPaper = async () => {
@@ -204,7 +261,7 @@ function MockExamSession({
         kind: "mock",
         nodeId: null,
         mockPaperId: mock.id,
-        durationSec: elapsedRef.current,
+        durationSec: Math.min(mock.durationMin * 60, Math.round((Date.now() - Date.parse(started)) / 1000)),
         title: { ne: mock.titleNe, en: mock.titleEn },
         startedAt: started,
       });
@@ -225,6 +282,7 @@ function MockExamSession({
         });
       }
       finishSession(sessionId);
+      clearMockAttempt(mock.id);
       setResult(graded);
       setPhase("results");
       window.scrollTo(0, 0);
@@ -258,17 +316,44 @@ function MockExamSession({
               <span>{t("marks", { n: mock.totalMarks })}</span>
               <span>{t("mockQuestionsCount", { n: mock.questionCount })}</span>
             </p>
-            <p className="mock-brief__note">{t("mockIntroNote")}</p>
-            <Button
-              variant="primary"
-              block
-              onClick={() => {
-                setStartedAtIso(new Date().toISOString());
-                setPhase("running");
-              }}
-            >
-              {t("mockBegin")} <ArrowRight size={18} aria-hidden />
-            </Button>
+            {saved ? (
+              <div className="mock-resume" role="status">
+                <p className="mock-resume__title">{t("mockResumeTitle")}</p>
+                <p className="mock-resume__text">
+                  {secondsLeft(saved.endsAt) > 0
+                    ? t("mockResumeTime", { time: formatClock(secondsLeft(saved.endsAt), locale) })
+                    : t("mockResumeTimeUp")}
+                </p>
+                <div className="mock-resume__actions">
+                  <Button variant="primary" onClick={() => resume(saved)}>
+                    {t("mockResume")} <ArrowRight size={18} aria-hidden />
+                  </Button>
+                  <Button onClick={startAgain}>{t("mockStartAgain")}</Button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <h2 className="mock-brief__rules-title">{t("mockRulesTitle")}</h2>
+                <ul className="mock-rules">
+                  {(
+                    [
+                      [Clock, "mockRuleTimer"],
+                      [ListOrdered, "mockRuleMove"],
+                      [Save, "mockRuleSaved"],
+                      [EyeOff, "mockIntroNote"],
+                    ] as const
+                  ).map(([Icon, key]) => (
+                    <li key={key}>
+                      <Icon size={18} aria-hidden />
+                      <span>{t(key)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Button variant="primary" block onClick={begin}>
+                  {t("mockBegin")} <ArrowRight size={18} aria-hidden />
+                </Button>
+              </>
+            )}
           </section>
         </div>
       </div>
@@ -288,22 +373,24 @@ function MockExamSession({
   return (
     <div className="focus">
       <header className="focus__bar">
-        <button
-          type="button"
-          className="icon-button"
-          onClick={() => setLeaving(true)}
-          aria-label={t("close")}
-        >
-          <X size={22} aria-hidden />
-        </button>
-        <span className="focus__bar-title">{titleOf(mock, locale)}</span>
-        <span
-          className={`mock-timer${remainingSec <= 600 ? " is-low" : ""}`}
-          role="timer"
-          aria-label={t("mockTimeLeft")}
-        >
-          <Clock size={15} aria-hidden /> {formatClock(remainingSec, locale)}
-        </span>
+        <div className="focus__bar-row">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setLeaving(true)}
+            aria-label={t("close")}
+          >
+            <X size={22} aria-hidden />
+          </button>
+          <span className="focus__bar-title">{titleOf(mock, locale)}</span>
+          <span
+            className={`mock-timer${remainingSec <= 600 ? " is-low" : ""}`}
+            role="timer"
+            aria-label={t("mockTimeLeft")}
+          >
+            <Clock size={15} aria-hidden /> {formatClock(remainingSec, locale)}
+          </span>
+        </div>
       </header>
 
       <div className="focus__body">
@@ -471,7 +558,7 @@ function MockExamSession({
       {leaving ? (
         <ConfirmSheet
           title={t("leavePractice")}
-          text={t("mockAnsweredOf", { n: answeredCount, total: questions.length })}
+          text={`${t("mockAnsweredOf", { n: answeredCount, total: questions.length })} ${t("mockLeaveSaved")}`}
           confirm={t("leave")}
           cancel={t("stay")}
           onConfirm={() => navigate("/practice")}

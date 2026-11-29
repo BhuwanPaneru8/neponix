@@ -8,10 +8,12 @@ import { useOutline } from "../lib/data.js";
 import { PROVINCES } from "../lib/districts.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { updatePrefs, usePrefs } from "../lib/prefs.js";
+import { usePageMeta } from "../lib/title.js";
 
 /** Onboarding in at most three steps (S-05): language → subjects → optional school and district. */
 export function Onboarding() {
   const { t, locale } = useT();
+  usePageMeta({ title: t("landingStart"), noindex: true });
   const prefs = usePrefs();
   const navigate = useNavigate();
   const [step, setStep] = useState(1);

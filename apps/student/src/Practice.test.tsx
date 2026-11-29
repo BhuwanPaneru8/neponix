@@ -206,7 +206,7 @@ describe("practice session", () => {
     expect(await screen.findByText("Question 1 of 1")).toBeTruthy();
   });
 
-  it("links chapter practice results back to the subject page", async () => {
+  it("links chapter practice results back to the chapter page (D-075)", async () => {
     const chapter = "00000000-0000-4000-8000-000000000011";
     const subject = "00000000-0000-4000-8000-000000000010";
     vi.stubGlobal(
@@ -243,8 +243,8 @@ describe("practice session", () => {
     await user.click(await screen.findByRole("radio", { name: /4/ }));
     await user.click(screen.getByRole("button", { name: "Check" }));
     await user.click(await screen.findByRole("button", { name: /See results/ }));
-    const back = (await screen.findByRole("link", { name: "Back to the subject" })) as HTMLAnchorElement;
-    expect(back.getAttribute("href")).toBe(`/subjects/${subject}`);
+    const back = (await screen.findByRole("link", { name: "Back to chapter" })) as HTMLAnchorElement;
+    expect(back.getAttribute("href")).toBe(`/chapters/${chapter}`);
   });
 
   it("serves spaced revision for due topics and renders /progress and subject mastery badges", async () => {

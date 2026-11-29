@@ -1,6 +1,7 @@
 import {
   Catalog,
   ChapterPack,
+  ChapterResources,
   CheckAnswer,
   CheckResult,
   ContentReportCreated,
@@ -48,6 +49,12 @@ export function learnRoutes(
       "/packs/chapters/:id",
       { schema: { tags, params: IdParam, response: { 200: ChapterPack } } },
       (req) => service.chapterPack(req.params.id),
+    );
+
+    app.get(
+      "/chapters/:id",
+      { schema: { tags, params: IdParam, response: { 200: ChapterResources } } },
+      (req) => service.chapterResources(req.params.id),
     );
 
     app.get(

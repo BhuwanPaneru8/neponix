@@ -10,8 +10,27 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Neponix · SEE तयारी</title>
+    <!-- Link previews (Facebook, Viber, WhatsApp) need absolute URLs: VITE_SITE_URL is set at build (D-068). -->
+    <link rel="canonical" href="%VITE_SITE_URL%/" />
+    <meta property="og:site_name" content="Neponix" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Neponix · SEE तयारी" />
+    <meta property="og:description" content="SEE र कक्षा ११–१२ का पाठ, हल गरिएका उदाहरण, तुरुन्तै जाँचिने अभ्यास र मोडेल परीक्षा, नि:शुल्क। Lessons, practice and mock exams for SEE and Classes 11–12, free." />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Neponix: Learn better. Achieve more." />
+    <meta property="og:locale" content="ne_NP" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <noscript>
+      <p style="font-family: sans-serif; padding: 24px">
+        Neponix लाई JavaScript चाहिन्छ। कृपया ब्राउजरमा JavaScript खोल्नुहोस्। · Neponix needs JavaScript. Please turn it on in your browser.
+      </p>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

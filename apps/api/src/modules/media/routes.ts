@@ -1,4 +1,12 @@
-import { IMAGE_MIME_TYPES, IMAGE_WIDTHS, MAX_IMAGE_BYTES, MediaAsset, MediaList } from "@elearning/contracts";
+import {
+  DOCUMENT_MIME_TYPES,
+  IMAGE_MIME_TYPES,
+  IMAGE_WIDTHS,
+  MAX_DOCUMENT_BYTES,
+  MAX_IMAGE_BYTES,
+  MediaAsset,
+  MediaList,
+} from "@elearning/contracts";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { ANY_STAFF, type AuthResolver, type AuthUser, requireStaff } from "../../lib/auth.js";
@@ -22,6 +30,34 @@ export function mediaStudioRoutes(service: MediaService, auth: AuthResolver): Fa
       [...IMAGE_MIME_TYPES],
       { parseAs: "buffer", bodyLimit: MAX_IMAGE_BYTES },
       (_req, body, done) => done(null, body),
+    );
+    app.addContentTypeParser(
+      [...DOCUMENT_MIME_TYPES],
+      { parseAs: "buffer", bodyLimit: MAX_DOCUMENT_BYTES },
+      (_req, body, done) => done(null, body),
+    );
+
+    app.post(
+      "/media/documents",
+      { ...uploader, bodyLimit: MAX_DOCUMENT_BYTES, schema: { tags, response: { 201: MediaAsset } } },
+      async (req, reply) => {
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+          throw badRequest("document_required", "Send the PDF file as the request body");
+        }
+        return reply.code(201).send(await service.uploadDocument(actor(req), req.body));
+      },
+    );
+    app.get(
+      "/media/documents",
+      {
+        ...staff,
+        schema: {
+          tags,
+          querystring: z.object({ limit: z.coerce.number().int().min(1).max(200).default(60) }),
+          response: { 200: MediaList },
+        },
+      },
+      (req) => service.listDocuments(req.query.limit),
     );
 
     app.post(
@@ -56,6 +92,8 @@ export function mediaStudioRoutes(service: MediaService, auth: AuthResolver): Fa
 
 const WIDTH_FILES = new Map(IMAGE_WIDTHS.map((w) => [`${w}.webp`, w]));
 
+const DOCUMENT_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.pdf$/;
+
 /** Public image delivery, mounted under /v1. Renditions never change, so caches keep them a year. */
 export function mediaPublicRoutes(service: MediaService): FastifyPluginAsyncZod {
   return async (app) => {
@@ -80,6 +118,25 @@ export function mediaPublicRoutes(service: MediaService): FastifyPluginAsyncZod 
             .header("x-content-type-options", "nosniff")
             .send(data)
         );
+      },
+    );
+
+    // A document's PDF (D-076). Files never change, so caches keep them a year. Shown in the
+    // browser's own PDF viewer; the student app's "Download" link names the saved file.
+    app.get(
+      "/media/documents/:file",
+      { schema: { tags: ["media"], params: z.object({ file: z.string().regex(DOCUMENT_FILE) }) } },
+      async (req, reply) => {
+        const id = DOCUMENT_FILE.exec(req.params.file)?.[1] ?? "";
+        const data = await service.documentFile(id);
+        if (!data) return reply.callNotFound();
+        return reply
+          .header("content-type", "application/pdf")
+          .header("content-disposition", 'inline; filename="neponix.pdf"')
+          .header("cache-control", "public, max-age=31536000, immutable")
+          .header("cross-origin-resource-policy", "cross-origin")
+          .header("x-content-type-options", "nosniff")
+          .send(data);
       },
     );
   };

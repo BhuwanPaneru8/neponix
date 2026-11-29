@@ -98,7 +98,7 @@ describe.skipIf(!testDatabaseUrl)("student learning API (L-01–L-04, H-01)", ()
 
     const outline = (await student(`/curricula/${curriculumId}/outline`)).json();
     const maths = outline.subjects[0];
-    expect(maths.counts).toEqual({ lessons: 1, notes: 0, examples: 0, practice: 2 });
+    expect(maths.counts).toEqual({ lessons: 1, notes: 0, examples: 0, practice: 2, resources: 0 });
     const sets = maths.children[0];
     expect(
       sets.children.map((t: { code: string; counts: { practice: number } }) => [t.code, t.counts.practice]),
@@ -126,7 +126,45 @@ describe.skipIf(!testDatabaseUrl)("student learning API (L-01–L-04, H-01)", ()
     expect(page.items.map((i: { role: string }) => i.role)).toEqual(["lesson", "example", "note"]);
     expect(page.items.find((i: { role: string }) => i.role === "example").answer).toMatchObject({ value: 4 });
     expect(JSON.stringify(page)).not.toContain("Practice Q");
-    expect(page.node.counts).toEqual({ lessons: 1, notes: 1, examples: 1, practice: 1 });
+    expect(page.node.counts).toEqual({ lessons: 1, notes: 1, examples: 1, practice: 1, resources: 0 });
+  });
+
+  it("serves a chapter's notes, worked examples and practice summary in one response (D-075)", async () => {
+    const { maths, sets, venn, union } = await setup();
+    const note = (title: string) => ({
+      kind: "note",
+      body: { en: para(`${title} points`) },
+      meta: { title },
+    });
+    await published(union.id, "note", note("Union notes"));
+    await published(venn.id, "note", note("Venn notes"));
+    await published(venn.id, "lesson", lesson("Venn diagrams"));
+    await published(venn.id, "example", question("Worked"));
+    await published(venn.id, "practice", {
+      ...question("Asked"),
+      meta: { title: "Asked", marks: 1, pastPaperRef: "SEE 2079" },
+    });
+    await published(union.id, "practice", question("Fresh"));
+
+    const res = await student(`/chapters/${sets.id}`);
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.chapter).toMatchObject({ id: sets.id, kind: "chapter" });
+    expect(body.path.map((p: { code: string }) => p.code)).toEqual(["maths"]);
+    expect(body.topics.map((t: { code: string }) => t.code)).toEqual(["venn", "union"]);
+    // Syllabus order, each with its topic: Venn comes before Union.
+    expect(body.notes.map((e: { node: { code: string } }) => e.node.code)).toEqual(["venn", "union"]);
+    expect(body.examples).toHaveLength(1);
+    expect(body.examples[0].item.answer).toMatchObject({ value: 4 });
+    expect(body.practice).toEqual({ total: 2, pastPaper: 1 });
+    // Lesson bodies and practice questions are not sent: the page stays small.
+    const raw = JSON.stringify(body);
+    expect(raw).not.toContain("Venn diagrams पाठ");
+    expect(raw).not.toContain('"Fresh"');
+
+    // A whole subject is not a chapter.
+    expect((await student(`/chapters/${maths.id}`)).statusCode).toBe(404);
+    expect((await student("/chapters/00000000-0000-4000-8000-000000000000")).statusCode).toBe(404);
   });
 
   it("hides archived items, and nodes of draft curricula", async () => {

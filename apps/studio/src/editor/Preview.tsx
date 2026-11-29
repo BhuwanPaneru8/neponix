@@ -1,6 +1,14 @@
-import type { Block, ItemBody, ItemMeta, Locale, QuestionAnswer } from "@elearning/contracts";
+import {
+  type Block,
+  documentSrc,
+  type ItemBody,
+  type ItemMeta,
+  type Locale,
+  type QuestionAnswer,
+} from "@elearning/contracts";
 import { BlocksView, InlinesView } from "@elearning/renderer";
-import { KeyRound } from "lucide-react";
+import { FileText, KeyRound } from "lucide-react";
+import { DOCUMENT_TYPE_LABELS, formatBytes } from "./DocumentEditor.js";
 
 const LETTERS = {
   ne: ["क", "ख", "ग", "घ", "ङ", "च", "छ", "ज"],
@@ -32,7 +40,25 @@ export function Preview({
   const alts = imageAlts(blocks);
   return (
     <div className="preview">
-      {blocks.length === 0 ? (
+      {body.document ? (
+        <a
+          className="document-editor__file"
+          href={documentSrc(body.document.assetId)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <FileText size={18} aria-hidden />
+          <span className="grow">
+            <strong>{meta.title || "Untitled document"}</strong>
+            <span className="muted">
+              {" "}
+              · {DOCUMENT_TYPE_LABELS[body.document.type]} · PDF · {body.document.pages} pages ·{" "}
+              {formatBytes(body.document.bytes)}
+            </span>
+          </span>
+        </a>
+      ) : null}
+      {blocks.length === 0 && !body.document ? (
         <p className="muted">No {locale === "ne" ? "Nepali" : "English"} content yet.</p>
       ) : null}
       <BlocksView blocks={blocks} locale={locale} />

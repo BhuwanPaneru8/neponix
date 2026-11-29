@@ -142,3 +142,19 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] Confirm the order of Better Auth's delete with our `beforeDelete` and `afterDelete` hooks: a failed audit write must not block deletion.
 - [ ] Backups still contain deleted accounts for up to 14 days (`backup.sh`). The privacy notice must say so.
 - [ ] Decide how support verifies a guardian's deletion request when the learner has lost the password.
+
+## SR-12: document file uploads (D-076)
+
+**Senior human review required** (unsafe uploads, charter Part N).
+
+- Only staff with the uploader roles (author, teacher, academic admin, owner) can upload. Reviewers and anonymous users are refused (tested).
+- The body is checked by its bytes, not the declared type. It must start with `%PDF-`, open with pdf-lib, have at least one page, and not be encrypted. Broken, locked and non-PDF files are refused with a stable `code` (tested).
+- The size limit is 25 MB, enforced by Fastify's `bodyLimit` before the body is read into memory. Only this route accepts `application/pdf` bodies.
+- Storage keys are built from server UUIDs (`documents/<uuid>.pdf`), never from file names. The public route accepts only `<uuid>.pdf` (regex), so no path can be escaped (tested with `../`).
+- Files are stored and served **byte for byte as uploaded** (no re-saving). Delivery sends `application/pdf`, `nosniff`, `inline` and a year-long immutable cache.
+- A version's `pages` and `bytes` always come from the stored asset, never from the client. A file can only be attached to a `document` item, and a document can only be placed as a `resource` (tested).
+- Documents go through the same two-person review as all content, with an extra checklist item: "file opens, every page is readable".
+- [ ] PDFs can contain JavaScript and links. Browsers' built-in viewers sandbox them, but the risk is not zero. Before a large public launch, consider serving files from a separate cookie-less origin, or adding `Content-Security-Policy: sandbox` once it is tested with Android Chrome's viewer.
+- [ ] Like images, a document's URL is public once known, even before it is published. The UUIDs can't be guessed, and Studio is the only place drafts are listed. Decide whether unpublished documents should be served only to staff.
+- [ ] Uploaded PDFs keep their own metadata (author name, software). Authors should be told this, or the metadata should be stripped in a separate, tested step.
+- [ ] There is no malware scanning. Consider ClamAV on the VM before teachers (not only staff) can upload.

@@ -211,8 +211,21 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/search?q=समूह");
     await expect(page.getByText(/नतिजा/)).toBeVisible();
     await check("search");
+    // The chapter page (D-075), reached from its search result.
+    await page.locator("a[href^='/chapters/']").first().click();
+    await expect(page.getByRole("heading", { level: 2, name: "मुख्य कुराहरू" })).toBeVisible();
+    // Its PDF formula sheet (D-076) is listed and really served as a PDF.
+    const pdf = page.getByRole("link", { name: /खोल्नुहोस् \(PDF/ }).first();
+    await expect(pdf).toBeVisible();
+    const file = await page.request.get((await pdf.getAttribute("href")) ?? "");
+    expect(file.status()).toBe(200);
+    expect(file.headers()["content-type"]).toBe("application/pdf");
+    await check("chapter page");
     await page.goto("/privacy");
     await check("privacy");
+    await page.goto("/classes/see-grade-10");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await check("class hub");
     // The visitor landing page.
     await page.evaluate(() => {
       const prefs = JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}");
@@ -246,6 +259,8 @@ test("M5: downloads a chapter pack and reads its lesson offline", async ({ page,
   await expect(page).toHaveURL(/\/subjects\/.+/);
   const lessonHref = await page.getByRole("link", { name: "Venn diagrams" }).getAttribute("href");
   if (!lessonHref) throw new Error("missing lesson href");
+  const chapterHref = await page.locator("a.chapter__title--link", { hasText: "Sets" }).getAttribute("href");
+  if (!chapterHref) throw new Error("missing chapter href");
 
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
@@ -255,6 +270,10 @@ test("M5: downloads a chapter pack and reads its lesson offline", async ({ page,
   ).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Venn diagrams" })).toBeVisible();
   await expect(page.locator(".katex").first()).toBeVisible();
+  // The chapter page is rebuilt from the downloaded pack (D-075).
+  await page.goto(chapterHref);
+  await expect(page.getByRole("heading", { level: 1, name: "Sets" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Key points" })).toBeVisible();
   await context.setOffline(false);
 });
 

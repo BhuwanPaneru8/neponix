@@ -1,8 +1,10 @@
+import { chapterResources } from "@elearning/contracts/chapter-resources";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useSyncExternalStore } from "react";
 import { api, HttpError } from "./api.js";
 import {
   type DownloadedPackMeta,
+  getChapterPack,
   getOfflineNodePage,
   getOfflinePracticeSet,
   listDownloadedPacks,
@@ -21,6 +23,29 @@ export async function fetchNodePageWithOfflineFallback(id: string, signal?: Abor
     if (offline) return offline;
     throw err;
   }
+}
+
+/** A chapter's resources (D-075); offline, they are rebuilt from the downloaded chapter pack. */
+export async function fetchChapterWithOfflineFallback(id: string, signal?: AbortSignal) {
+  try {
+    return await api.chapter(id, signal);
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) throw err;
+    const pack = await getChapterPack(id);
+    if (pack) return chapterResources(pack);
+    throw err;
+  }
+}
+
+export function useChapter(id: string) {
+  return useQuery({
+    queryKey: ["chapter", id],
+    queryFn: ({ signal }) => fetchChapterWithOfflineFallback(id, signal),
+    staleTime: 5 * 60_000,
+    // A missing chapter will not appear on retry; show "not found" at once.
+    retry: (count, err) => !(err instanceof HttpError && err.status === 404) && count < 2,
+    enabled: id !== "",
+  });
 }
 
 /** Fetches a practice set from the API and falls back to saved offline chapter packs when offline. */

@@ -34,7 +34,7 @@ export const reviewDecisionEnum = pgEnum("review_decision", enumValues(ReviewDec
 export const placementRoleEnum = pgEnum("placement_role", enumValues(PlacementRole));
 export const reportReasonEnum = pgEnum("content_report_reason", enumValues(ContentReportReason));
 export const reportStatusEnum = pgEnum("content_report_status", enumValues(ContentReportStatus));
-export const mediaKindEnum = pgEnum("media_kind", ["video", "image"]);
+export const mediaKindEnum = pgEnum("media_kind", ["video", "image", "document"]);
 export const mediaStatusEnum = pgEnum("media_status", ["uploading", "processing", "ready", "failed"]);
 
 /** Stable identity of a reusable lesson, question or note. */

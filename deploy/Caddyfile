@@ -35,6 +35,9 @@
 
 {$APP_DOMAIN} {
 	root * /srv/student
+	# Search-engine files are generated live by the API from published content (D-068).
+	rewrite /sitemap.xml /v1/seo/sitemap.xml
+	rewrite /robots.txt /v1/seo/robots.txt
 	import common
 }
 
@@ -43,4 +46,7 @@
 	import common
 	# Studio is internal: never indexed by search engines.
 	header X-Robots-Tag "noindex, nofollow"
+	respond /robots.txt "User-agent: *
+Disallow: /
+" 200
 }

@@ -2,6 +2,7 @@ export * from "./academics.js";
 export * from "./account.js";
 export * from "./blocks.js";
 export * from "./calendar.js";
+export * from "./chapter-resources.js";
 export * from "./classrooms.js";
 export * from "./common.js";
 export * from "./content.js";

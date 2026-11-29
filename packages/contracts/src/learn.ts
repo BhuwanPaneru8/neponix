@@ -35,6 +35,8 @@ export const NodeCounts = z.object({
   notes: z.number().int(),
   examples: z.number().int(),
   practice: z.number().int(),
+  /** Published document files (D-076). */
+  resources: z.number().int(),
 });
 export type NodeCounts = z.infer<typeof NodeCounts>;
 

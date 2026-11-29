@@ -35,6 +35,7 @@ import { mediaPublicRoutes, mediaStudioRoutes } from "./modules/media/routes.js"
 import { createMediaService } from "./modules/media/service.js";
 import type { MediaStorage } from "./modules/media/storage.js";
 import { opsRoutes, publicOpsRoutes } from "./modules/ops/routes.js";
+import { seoRoutes } from "./modules/seo/routes.js";
 import { syncRoutes } from "./modules/sync/routes.js";
 import { createSyncService } from "./modules/sync/service.js";
 
@@ -42,6 +43,8 @@ export interface AppDeps {
   config: Pick<AppConfig, "LOG_LEVEL" | "CORS_ORIGINS" | "APP_VERSION" | "NODE_ENV"> & {
     TRUST_PROXY?: boolean | string;
     RATE_LIMIT_STORE?: "memory" | "postgres";
+    PUBLIC_SITE_URL?: string | undefined;
+    BETTER_AUTH_URL?: string | undefined;
   };
   db: Database;
   auth: AuthResolver;
@@ -139,12 +142,13 @@ export async function buildApp({
         hasPlacementsInNodes: (nodeIds) =>
           contentRef ? contentRef.hasPlacementsInNodes(nodeIds) : Promise.resolve(false),
       });
+      const media = createMediaService(db, mediaStorage);
       const content = createContentService(db, {
         resolveNodeCodes: academics.resolveNodeCodes,
         usersByIds: identity.usersByIds,
+        documentFacts: media.documentFacts,
       });
       contentRef = content;
-      const media = createMediaService(db, mediaStorage);
       const assessment = createAssessmentService(db, { academics, content });
       const classrooms = createClassroomsService(db, {
         assertMayStoreLearningData: identity.assertMayStoreLearningData,
@@ -155,7 +159,11 @@ export async function buildApp({
       registerIdempotency(app, db);
       await v1.register(mediaPublicRoutes(media));
       await v1.register(publicOpsRoutes(db));
-      await v1.register(learnRoutes(createLearnService(academics, content), rateLimitStore));
+      const learn = createLearnService(academics, content);
+      await v1.register(learnRoutes(learn, rateLimitStore));
+      await v1.register(
+        seoRoutes(learn, config.PUBLIC_SITE_URL ?? config.BETTER_AUTH_URL ?? "http://localhost:5183"),
+      );
       await v1.register(assessmentPublicRoutes(assessment, rateLimitStore));
       const sync = createSyncService(db, { assertMayStoreLearningData: identity.assertMayStoreLearningData });
       await v1.register(

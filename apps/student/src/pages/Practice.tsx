@@ -29,6 +29,7 @@ import {
   startSession,
   usePractice,
 } from "../lib/practice.js";
+import { usePageMeta } from "../lib/title.js";
 import { uuidv7 } from "../lib/uuid.js";
 
 type Question = Omit<PracticeQuestion, "nodeId"> & { nodeId?: string };
@@ -98,10 +99,17 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
       ? { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" }
       : { ne: node.data?.node.titleNe ?? "", en: node.data?.node.titleEn ?? "" };
 
-  const chapterBack =
-    node.data?.node.kind === "chapter" && node.data.path[0] ? `/subjects/${node.data.path[0].id}` : null;
+  const shownTitle = locale === "ne" ? title.ne : title.en;
+  usePageMeta({
+    title: shownTitle ? `${shownTitle} · ${t("practiceTitle")}` : t("practiceTitle"),
+    noindex: true,
+  });
+
+  // A chapter's practice returns to its chapter page (D-075); a topic's to the topic.
+  const kind = node.data?.node.kind;
+  const chapterBack = kind === "chapter" || kind === "unit" ? `/chapters/${nodeId}` : null;
   const backTo = virtual ? "/practice" : (chapterBack ?? `/learn/${nodeId}`);
-  const backLabel = virtual ? t("backToPractice") : chapterBack ? t("backToSubject") : t("backToTopic");
+  const backLabel = virtual ? t("backToPractice") : chapterBack ? t("backToChapter") : t("backToTopic");
   const exit = () => (responses.length > 0 && !finished ? setLeaving(true) : navigate(backTo));
 
   if (set.error)
@@ -149,7 +157,11 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
 
   return (
     <div className="focus">
-      <FocusBar onClose={exit} progress={{ done: responses.length, total: questions.length }} />
+      <FocusBar
+        onClose={exit}
+        title={shownTitle}
+        progress={{ done: responses.length, total: questions.length }}
+      />
       <div className="focus__body">
         <p className="focus__count">
           {t("questionOf", { n: index + 1, total: questions.length })}
@@ -205,17 +217,22 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
 
 function FocusBar({
   onClose,
+  title,
   progress,
 }: {
   onClose: () => void;
+  title?: string;
   progress?: { done: number; total: number };
 }) {
   const { t } = useT();
   return (
     <header className="focus__bar">
-      <button type="button" className="icon-button" onClick={onClose} aria-label={t("close")}>
-        <X size={22} aria-hidden />
-      </button>
+      <div className="focus__bar-row">
+        <button type="button" className="icon-button" onClick={onClose} aria-label={t("close")}>
+          <X size={22} aria-hidden />
+        </button>
+        {title ? <span className="focus__bar-title">{title}</span> : null}
+      </div>
       {progress ? (
         <div
           className="segments"

@@ -110,31 +110,35 @@ function BlockView({ block, locale, options }: { block: Block; locale: Locale; o
     case "table":
       return (
         <figure className="el-table-wrap">
-          <table className="el-table">
-            <thead>
-              <tr>
-                {block.headers.map((cell, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: table columns are ordered positions.
-                  <th key={i} scope="col">
-                    <InlinesView inlines={cell} />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {block.rows.map((row, r) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: table rows are ordered positions.
-                <tr key={r}>
-                  {row.map((cell, c) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: table cells are ordered positions.
-                    <td key={c}>
+          {/* A wide table scrolls sideways; keyboard users must be able to focus it (WCAG 2.1.1). */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable region. */}
+          <div className="el-table-scroll" tabIndex={0}>
+            <table className="el-table">
+              <thead>
+                <tr>
+                  {block.headers.map((cell, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: table columns are ordered positions.
+                    <th key={i} scope="col">
                       <InlinesView inlines={cell} />
-                    </td>
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {block.rows.map((row, r) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: table rows are ordered positions.
+                  <tr key={r}>
+                    {row.map((cell, c) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: table cells are ordered positions.
+                      <td key={c}>
+                        <InlinesView inlines={cell} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {block.caption ? (
             <figcaption>
               <InlinesView inlines={block.caption} />

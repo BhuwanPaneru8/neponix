@@ -2,7 +2,7 @@ import { z } from "zod";
 import { hasContent, Inline, LocalizedBlocks, LocalizedInlines } from "./blocks.js";
 
 /** Kinds of reusable content items (architecture §2.1). */
-export const ItemKind = z.enum(["lesson", "question", "note"]);
+export const ItemKind = z.enum(["lesson", "question", "note", "document"]);
 export type ItemKind = z.infer<typeof ItemKind>;
 
 /** Question formats mirroring the SEE specification grid (D-017). */
@@ -31,7 +31,7 @@ export const VersionState = z.enum([
 export type VersionState = z.infer<typeof VersionState>;
 
 /** Where an item appears under a syllabus node (reuse without copying, C-05). */
-export const PlacementRole = z.enum(["lesson", "practice", "example", "note"]);
+export const PlacementRole = z.enum(["lesson", "practice", "example", "note", "resource"]);
 export type PlacementRole = z.infer<typeof PlacementRole>;
 
 export const ReviewDecision = z.enum(["approve", "changes_requested"]);
@@ -51,8 +51,45 @@ export const McqOption = z.object({
 });
 export type McqOption = z.infer<typeof McqOption>;
 
+/**
+ * What a document file is (D-076), so learners can tell notes from a model paper at a glance and
+ * lists can be grouped the same way everywhere.
+ */
+export const DocumentType = z.enum([
+  "notes",
+  "formula_sheet",
+  "model_paper",
+  "past_paper",
+  "solutions",
+  "worksheet",
+  "syllabus",
+  "other",
+]);
+export type DocumentType = z.infer<typeof DocumentType>;
+
+/** Which language a document is written in; "both" for bilingual papers. */
+export const DocumentLanguage = z.enum(["ne", "en", "both"]);
+export type DocumentLanguage = z.infer<typeof DocumentLanguage>;
+
+/**
+ * The file behind a document item (D-076). `pages` and `bytes` are copied from the uploaded file
+ * by the server, never taken from the client, so the size shown before a download is true.
+ */
+export const DocumentFile = z.object({
+  assetId: z.uuid(),
+  type: DocumentType,
+  language: DocumentLanguage,
+  pages: z.number().int().min(1).max(5000),
+  bytes: z.number().int().min(1),
+});
+export type DocumentFile = z.infer<typeof DocumentFile>;
+
 /** What the student sees. MCQ options live here; the answer key never does. */
-export const ItemBody = LocalizedBlocks.extend({ options: z.array(McqOption).max(8).optional() });
+export const ItemBody = LocalizedBlocks.extend({
+  options: z.array(McqOption).max(8).optional(),
+  /** Only for documents: the PDF itself. The localized blocks are its short description. */
+  document: DocumentFile.optional(),
+});
 export type ItemBody = z.infer<typeof ItemBody>;
 
 const explanation = LocalizedBlocks.optional();
@@ -125,6 +162,12 @@ export function submitProblems(
   meta: ItemMeta,
 ): string[] {
   const problems: string[] = [];
+  if (kind === "document") {
+    // A document is its file; a description is welcome but optional.
+    if (!body.document) problems.push("Upload the PDF file");
+    if (!meta.title?.trim()) problems.push("Add a title");
+    return problems;
+  }
   if (!hasContent(body)) problems.push("Add content in Nepali or English");
   if (kind !== "question") return problems;
 

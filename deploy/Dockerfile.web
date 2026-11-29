@@ -13,6 +13,8 @@ COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/student apps/student
 COPY apps/studio apps/studio
+ARG VITE_SITE_URL
+ENV VITE_SITE_URL=$VITE_SITE_URL
 RUN npm run build:packages && npm run build -w apps/student && npm run build -w apps/studio
 
 FROM caddy:2-alpine

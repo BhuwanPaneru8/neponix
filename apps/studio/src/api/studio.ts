@@ -204,6 +204,7 @@ export const api = {
   importQuestions: (input: ImportQuestionsRequest) =>
     request("POST", `${S}/imports/questions`, ImportQuestionsResult, input),
   uploadImage: (file: Blob) => upload(`${S}/media/images`, file, MediaAsset),
+  uploadDocument: (file: Blob) => upload(`${S}/media/documents`, file, MediaAsset),
   images: () => request("GET", `${S}/media/images`, MediaList),
   media: (id: string) => request("GET", `${S}/media/${id}`, MediaAsset),
   contributions: (from: string, to: string) =>

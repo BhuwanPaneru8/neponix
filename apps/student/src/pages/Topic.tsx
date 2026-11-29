@@ -1,29 +1,17 @@
 import "katex/dist/katex.min.css";
-import type { Blocks, Locale, OutlineNode, PublishedItem } from "@elearning/contracts";
-import { BlocksView, InlinesView } from "@elearning/renderer";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  Clock,
-  Eye,
-  EyeOff,
-  PencilLine,
-  Printer,
-} from "lucide-react";
+import type { Locale, OutlineNode } from "@elearning/contracts";
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Circle, Clock, PencilLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ReportButton } from "../components/ReportSheet.js";
+import { DocumentCard } from "../components/DocumentCard.js";
+import { ContentSection, DocumentDescription, LangSwitch, WorkedExample } from "../components/LearnCards.js";
 import { Breadcrumbs, Button, ErrorState, NotFound, Progress } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
-import { pick } from "../lib/content.js";
 import { useNodePage, useOutlineOf } from "../lib/data.js";
-import { otherTitleOf, titleOf, translate, useT } from "../lib/i18n.js";
+import { otherTitleOf, titleOf, useT } from "../lib/i18n.js";
 import { hasLearning, topicsInOrder } from "../lib/outline.js";
 import { toggleTopicDone, updatePrefs, usePrefs } from "../lib/prefs.js";
-import { useDocumentTitle } from "../lib/title.js";
+import { useJsonLd, usePageMeta } from "../lib/title.js";
 
 /** Topic / lesson (screen 5): lessons, worked examples and key points, then the next topic. */
 export function Topic() {
@@ -34,7 +22,38 @@ export function Topic() {
   // Previous/next and the chapter list come from the topic's own class, so any link works (D-067).
   const outline = useOutlineOf(page.data?.node.curriculumId ?? null);
   const [readIn, setReadIn] = useState<Locale>(locale);
-  useDocumentTitle(page.data ? titleOf(page.data.node, locale) : null);
+  const meta = page.data;
+  const metaSubject = meta?.path[0];
+  usePageMeta({
+    title: meta ? titleOf(meta.node, locale) : null,
+    description:
+      meta && metaSubject
+        ? t("metaTopic", { topic: titleOf(meta.node, locale), subject: titleOf(metaSubject, locale) })
+        : null,
+  });
+  // Structured data so search engines know this is a free lesson in a syllabus (D-068).
+  useJsonLd(
+    "lesson",
+    meta && meta.items.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "LearningResource",
+          name: meta.node.titleEn,
+          alternateName: meta.node.titleNe,
+          learningResourceType: "lesson",
+          inLanguage: [
+            ...(meta.items.some((i) => (i.body.ne?.length ?? 0) > 0) ? ["ne"] : []),
+            ...(meta.items.some((i) => (i.body.en?.length ?? 0) > 0) ? ["en"] : []),
+          ],
+          isAccessibleForFree: true,
+          url: window.location.href.split("#")[0],
+          ...(metaSubject && metaSubject.id !== meta.node.id
+            ? { isPartOf: { "@type": "Course", name: metaSubject.titleEn } }
+            : {}),
+          provider: { "@type": "Organization", name: "Neponix" },
+        }
+      : null,
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset language choice when navigating to another topic.
   useEffect(() => {
@@ -93,7 +112,9 @@ export function Topic() {
           <Breadcrumbs
             items={[
               { label: titleOf(subject, locale), to: `/subjects/${subject.id}` },
-              ...(chapter && chapter.id !== subject.id ? [{ label: titleOf(chapter, locale) }] : []),
+              ...(chapter && chapter.id !== subject.id
+                ? [{ label: titleOf(chapter, locale), to: `/chapters/${chapter.id}` }]
+                : []),
               { label: titleOf(node, locale) },
             ]}
           />
@@ -102,22 +123,7 @@ export function Topic() {
             <p className="topic__other" lang={locale === "ne" ? "en" : "ne"}>
               {otherTitleOf(node, locale)}
             </p>
-            {hasBoth ? (
-              <fieldset className="lang-switch">
-                <legend className="visually-hidden">{t("readIn")}</legend>
-                {(["ne", "en"] as const).map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    lang={l}
-                    aria-pressed={readIn === l}
-                    onClick={() => setReadIn(l)}
-                  >
-                    {l === "ne" ? "नेपाली" : "English"}
-                  </button>
-                ))}
-              </fieldset>
-            ) : null}
+            {hasBoth ? <LangSwitch value={readIn} onChange={setReadIn} /> : null}
           </header>
 
           {children.length > 0 ? (
@@ -143,6 +149,12 @@ export function Topic() {
           {items.map((item) =>
             item.role === "example" ? (
               <WorkedExample key={item.versionId} item={item} readIn={readIn} />
+            ) : item.role === "resource" ? (
+              <DocumentCard
+                key={item.versionId}
+                item={item}
+                description={<DocumentDescription item={item} readIn={readIn} />}
+              />
             ) : (
               <ContentSection key={item.versionId} item={item} readIn={readIn} />
             ),
@@ -237,7 +249,7 @@ function ChapterNav({ chapter, currentId }: { chapter: OutlineNode; currentId: s
     <aside className="chapter-nav no-print" aria-labelledby="chapter-nav-title">
       <p className="chapter-nav__eyebrow">{t("inThisChapter")}</p>
       <h2 id="chapter-nav-title" className="chapter-nav__title">
-        {titleOf(chapter, locale)}
+        <Link to={`/chapters/${chapter.id}`}>{titleOf(chapter, locale)}</Link>
       </h2>
       {ready.length > 0 ? (
         <div className="chapter-nav__progress">
@@ -267,124 +279,17 @@ function ChapterNav({ chapter, currentId }: { chapter: OutlineNode; currentId: s
           );
         })}
       </ol>
+      {chapter.counts.notes + chapter.counts.examples > 0 ? (
+        <Link to={`/chapters/${chapter.id}`} className="link-arrow chapter-nav__all">
+          {t("chapterOpen")} <ArrowRight size={16} aria-hidden />
+        </Link>
+      ) : null}
       {chapter.counts.practice > 0 ? (
         <Link to={`/practice/${chapter.id}`} className="button button--block chapter-nav__practice">
           <PencilLine size={18} aria-hidden /> {t("practiceChapter")}
         </Link>
       ) : null}
     </aside>
-  );
-}
-
-function FallbackNote({ shown, wanted }: { shown: Locale; wanted: Locale }) {
-  const { t, locale } = useT();
-  if (shown === wanted) return null;
-  return (
-    <p className="fallback">
-      {t("onlyIn", { lang: translate(locale, shown === "ne" ? "nepali" : "english") })}
-    </p>
-  );
-}
-
-function ContentSection({ item, readIn }: { item: PublishedItem; readIn: Locale }) {
-  const { t } = useT();
-  const { content, shown } = pick<Blocks>(item.body, readIn);
-  const isNote = item.role === "note";
-  return (
-    <section className={`learn-card${isNote ? " learn-card--note" : ""}`}>
-      <div className="learn-card__label">
-        {isNote ? t("notesLabel") : t("lessonLabel")}
-        {isNote ? (
-          <button type="button" className="learn-card__action no-print" onClick={() => window.print()}>
-            <Printer size={14} aria-hidden /> {t("printNotes")}
-          </button>
-        ) : null}
-      </div>
-      <FallbackNote shown={shown} wanted={readIn} />
-      <BlocksView blocks={content ?? []} locale={shown} />
-      <div className="learn-card__foot no-print">
-        <ReportButton versionId={item.versionId} />
-      </div>
-    </section>
-  );
-}
-
-function WorkedExample({ item, readIn }: { item: PublishedItem; readIn: Locale }) {
-  const { t } = useT();
-  const [open, setOpen] = useState(false);
-  const { content, shown } = pick<Blocks>(item.body, readIn);
-  const answer = item.answer;
-  const marks = item.meta.marks;
-  return (
-    <section className="learn-card learn-card--example">
-      <div className="learn-card__label">
-        {t("workedExample")}
-        {marks ? (
-          <span className="marks-pill">{t(marks === 1 ? "mark1" : "marks", { n: marks })}</span>
-        ) : null}
-      </div>
-      <FallbackNote shown={shown} wanted={readIn} />
-      <BlocksView blocks={content ?? []} locale={shown} />
-      {item.body.options?.length ? (
-        <ol className="options">
-          {item.body.options.map((o) => (
-            <li
-              key={o.id}
-              className={open && answer?.type === "mcq" && answer.correct === o.id ? "is-correct" : ""}
-            >
-              <InlinesView inlines={pick(o, shown).content ?? []} />
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {answer && !open ? <p className="try-first">{t("tryFirst")}</p> : null}
-      {answer ? (
-        <Button
-          variant={open ? "ghost" : "secondary"}
-          icon={open ? EyeOff : Eye}
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-        >
-          {open ? t("hideSolution") : t("showSolution")}
-        </Button>
-      ) : null}
-      {open && answer ? (
-        <div className="solution">
-          {answer.type === "numeric" ? (
-            <p className="solution__answer">
-              {answer.value}
-              {answer.unit ? ` ${answer.unit}` : ""}
-            </p>
-          ) : null}
-          {answer.type === "short_exact" ? (
-            <p className="solution__answer">{answer.accepted.join(" / ")}</p>
-          ) : null}
-          {"modelAnswer" in answer ? (
-            <BlocksView blocks={pick(answer.modelAnswer, shown).content ?? []} locale={shown} />
-          ) : null}
-          {"scheme" in answer ? (
-            <div className="scheme">
-              <p className="scheme__title">{t("markingScheme")}</p>
-              <ol>
-                {answer.scheme.map((s, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: scheme steps are identified by their order.
-                  <li key={i}>
-                    <span className="marks-pill">{t(s.marks === 1 ? "mark1" : "marks", { n: s.marks })}</span>
-                    <BlocksView blocks={pick(s.step, shown).content ?? []} locale={shown} />
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ) : null}
-          {answer.explanation ? (
-            <BlocksView blocks={pick(answer.explanation, shown).content ?? []} locale={shown} />
-          ) : null}
-        </div>
-      ) : null}
-      <div className="learn-card__foot no-print">
-        <ReportButton versionId={item.versionId} />
-      </div>
-    </section>
   );
 }
 

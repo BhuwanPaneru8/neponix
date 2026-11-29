@@ -4,14 +4,15 @@ import type { Database, Tx } from "../../db/client.js";
 import type { AuthUser, StaffRole } from "../../lib/auth.js";
 import { forbidden, notFound } from "../../lib/errors.js";
 import { recordAudit } from "../ops/audit.js";
+import { checkDocument } from "./documents.js";
 import { processImage } from "./images.js";
 import { type ImageRenditions, type MediaRow, mediaRepo as repo } from "./repo.js";
-import { imageKey, type MediaStorage } from "./storage.js";
+import { documentKey, imageKey, type MediaStorage } from "./storage.js";
 
 export const MEDIA_UPLOADERS: readonly StaffRole[] = ["author", "teacher", "academic_admin", "owner"];
 
 function toAsset(row: MediaRow): MediaAsset {
-  const r = row.renditions as Partial<ImageRenditions>;
+  const r = row.renditions as Partial<ImageRenditions> & { pages?: number };
   return {
     id: row.id,
     kind: row.kind,
@@ -19,12 +20,13 @@ function toAsset(row: MediaRow): MediaAsset {
     width: r.width ?? null,
     height: r.height ?? null,
     bytes: r.bytes ?? null,
+    pages: r.pages ?? null,
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-/** Media module: image upload and processing (C-09). Video upload follows the video host (ADR-0002). */
+/** Media module: images (C-09) and PDF documents (D-076). Video follows the video host (ADR-0002). */
 export function createMediaService(db: Database, storage: MediaStorage) {
   const tx = <T>(work: (t: Tx) => Promise<T>): Promise<T> => db.orm.transaction(work);
 
@@ -70,6 +72,51 @@ export function createMediaService(db: Database, storage: MediaStorage) {
         throw err;
       }
     },
+
+    /** Stores a checked PDF as a document asset (D-076). */
+    uploadDocument: async (actor: AuthUser, data: Buffer): Promise<MediaAsset> => {
+      if (!actor.roles.some((r) => MEDIA_UPLOADERS.includes(r))) throw forbidden();
+      const { pages } = await checkDocument(data);
+      const id = randomUUID();
+      const key = documentKey(id);
+      await storage.put(key, data);
+      try {
+        return await tx(async (t) => {
+          const row = await repo.insert(t, {
+            id,
+            provider: storage.provider,
+            kind: "document",
+            createdBy: actor.id,
+            renditions: { bytes: data.length, pages, format: "pdf" },
+          });
+          await recordAudit(t, {
+            actorUserId: actor.id,
+            action: "media.upload",
+            targetType: "media",
+            targetId: id,
+          });
+          return toAsset(row);
+        });
+      } catch (err) {
+        await storage.delete?.(key);
+        throw err;
+      }
+    },
+
+    listDocuments: async (limit: number): Promise<MediaList> => ({
+      items: (await repo.listImages(db.orm, limit, "document")).map(toAsset),
+    }),
+
+    /** Size and page count of a stored document, or null when there is no such document (D-076). */
+    documentFacts: async (id: string): Promise<{ bytes: number; pages: number } | null> => {
+      const row = await repo.get(db.orm, id);
+      if (!row || row.kind !== "document" || row.status !== "ready") return null;
+      const r = row.renditions as { bytes?: number; pages?: number };
+      return r.bytes && r.pages ? { bytes: r.bytes, pages: r.pages } : null;
+    },
+
+    /** Bytes of a document's PDF for public delivery, or null. */
+    documentFile: (id: string): Promise<Buffer | null> => storage.get(documentKey(id)),
 
     get: async (id: string): Promise<MediaAsset> => {
       const row = await repo.get(db.orm, id);

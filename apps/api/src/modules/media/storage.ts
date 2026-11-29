@@ -48,4 +48,7 @@ export function createLocalStorage(root: string): MediaStorage {
   };
 }
 
+/** The stored PDF of a document asset (D-076). */
+export const documentKey = (assetId: string) => join("documents", `${assetId}.pdf`);
+
 export const imageKey = (assetId: string, width: number) => join("images", assetId, `${width}.webp`);

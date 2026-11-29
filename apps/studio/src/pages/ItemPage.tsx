@@ -47,6 +47,7 @@ import {
 } from "../components/ui.js";
 import { AnswerEditor } from "../editor/AnswerEditor.js";
 import { BlockEditor } from "../editor/BlockEditor.js";
+import { DocumentEditor } from "../editor/DocumentEditor.js";
 import { MetaEditor } from "../editor/MetaEditor.js";
 import { PlacementsPanel } from "../editor/PlacementsPanel.js";
 import { Preview } from "../editor/Preview.js";
@@ -405,9 +406,27 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
           ) : null}
           {editable ? (
             <>
+              {item.kind === "document" ? (
+                <Card title="File" description="The PDF students open or download, and what it is.">
+                  <DocumentEditor
+                    value={draft.body.document}
+                    onChange={(document) => change({ body: { ...draft.body, document } })}
+                  />
+                </Card>
+              ) : null}
               <Card
-                title={item.kind === "question" ? "Question" : "Content"}
-                description="Write in Nepali, English or both. Put maths between dollar signs: $x^2$."
+                title={
+                  item.kind === "question"
+                    ? "Question"
+                    : item.kind === "document"
+                      ? "Description (optional)"
+                      : "Content"
+                }
+                description={
+                  item.kind === "document"
+                    ? "One or two lines on what the file covers, shown above the download."
+                    : "Write in Nepali, English or both. Put maths between dollar signs: $x^2$."
+                }
                 actions={
                   <div className="row row--wrap" style={{ gap: "var(--space-2)" }}>
                     {otherHasBody ? (
@@ -468,6 +487,9 @@ function ItemView({ detail, version }: { detail: ItemDetail; version: ItemVersio
                 <MetaEditor
                   meta={draft.meta}
                   isQuestion={item.kind === "question"}
+                  {...(item.kind === "document"
+                    ? { titleHint: "Students see this name, e.g. “Sets: formula sheet”" }
+                    : {})}
                   onChange={(meta) => change({ meta })}
                 />
               </Card>
@@ -593,8 +615,19 @@ function ReadOnlyNote({ state, isAuthor }: { state: VersionState; isAuthor: bool
   return <Alert title="Read-only">{text[state]}</Alert>;
 }
 
-const CHECKLIST: { key: string; label: string; questionOnly?: boolean; bilingualOnly?: boolean }[] = [
+const CHECKLIST: {
+  key: string;
+  label: string;
+  questionOnly?: boolean;
+  bilingualOnly?: boolean;
+  documentOnly?: boolean;
+}[] = [
   { key: "accurate", label: "Content and answer are accurate" },
+  {
+    key: "fileReadable",
+    label: "File opens, every page is readable and nothing is cut off",
+    documentOnly: true,
+  },
   { key: "aligned", label: "Matches the official syllabus" },
   { key: "clear", label: "Clear language, suitable for Grade 10" },
   { key: "solutionVerified", label: "Solution and marking scheme verified", questionOnly: true },
@@ -621,7 +654,10 @@ function ReviewPanel({
   const queue = useQuery({ queryKey: ["review-queue"], queryFn: api.reviewQueue, staleTime: 30_000 });
   const nextInQueue = queue.data?.find((q) => q.id !== itemId);
   const visibleChecklist = CHECKLIST.filter(
-    (c) => (!c.questionOnly || kind === "question") && (!c.bilingualOnly || isBilingual),
+    (c) =>
+      (!c.questionOnly || kind === "question") &&
+      (!c.bilingualOnly || isBilingual) &&
+      (!c.documentOnly || kind === "document"),
   );
   const review = useMutation({
     mutationFn: ({ decision }: { decision: "approve" | "changes_requested"; goNext?: boolean }) =>

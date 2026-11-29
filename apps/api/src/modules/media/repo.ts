@@ -5,6 +5,12 @@ import { firstOrThrow } from "../../lib/db.js";
 
 // Data access for the media module. Only this module reads or writes media_assets.
 
+export interface DocumentFacts {
+  bytes: number;
+  pages: number;
+  format: "pdf";
+}
+
 export interface ImageRenditions {
   width: number;
   height: number;
@@ -30,7 +36,9 @@ export type MediaRow = Omit<
 export const mediaRepo = {
   async insert(
     t: Tx,
-    values: { id: string; provider: string; kind: "image"; renditions: ImageRenditions; createdBy: string },
+    values:
+      | { id: string; provider: string; kind: "image"; renditions: ImageRenditions; createdBy: string }
+      | { id: string; provider: string; kind: "document"; renditions: DocumentFacts; createdBy: string },
   ): Promise<MediaRow> {
     return firstOrThrow(
       await t
@@ -45,11 +53,11 @@ export const mediaRepo = {
     return row;
   },
 
-  listImages: (t: Queryable, limit: number) =>
+  listImages: (t: Queryable, limit: number, kind: "image" | "document" = "image") =>
     t
       .select(columns)
       .from(mediaAssets)
-      .where(and(eq(mediaAssets.kind, "image"), eq(mediaAssets.status, "ready")))
+      .where(and(eq(mediaAssets.kind, kind), eq(mediaAssets.status, "ready")))
       .orderBy(desc(mediaAssets.createdAt))
       .limit(limit),
 };

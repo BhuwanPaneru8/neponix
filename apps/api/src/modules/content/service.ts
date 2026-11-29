@@ -128,6 +128,8 @@ export interface ContentDeps {
   resolveNodeCodes: (curriculumId: string, codes: readonly string[]) => Promise<Map<string, string>>;
   /** Identity: names and emails of people. */
   usersByIds: (ids: readonly string[]) => Promise<UserRef[]>;
+  /** Media: the true size and page count of an uploaded PDF, or null if there is none (D-076). */
+  documentFacts?: (assetId: string) => Promise<{ bytes: number; pages: number } | null>;
 }
 
 export const REPORT_VIEWERS: readonly StaffRole[] = ["academic_admin", "owner"];
@@ -154,12 +156,25 @@ export function createContentService(db: Database, deps: ContentDeps) {
       throw badRequest("answer_type_mismatch", `Answer must be of type ${questionType}`);
   }
 
+  /**
+   * Only documents carry a file, and its size and page count always come from the stored upload,
+   * never from the client (D-076).
+   */
+  async function checkedBody<B extends CreateItem["body"] | undefined>(kind: string, body: B): Promise<B> {
+    if (!body?.document) return body;
+    if (kind !== "document") throw badRequest("document_not_allowed", "Only documents have a file");
+    const facts = await deps.documentFacts?.(body.document.assetId);
+    if (!facts) throw badRequest("invalid_document_file", "Upload the PDF again; the file was not found");
+    return { ...body, document: { ...body.document, ...facts } };
+  }
+
   return {
     /** Creates an item with its first draft version, authored by the actor. */
     createItem: (actor: AuthUser, input: CreateItem): Promise<ItemVersion> =>
       tx(async (t) => {
         requireRole(actor, CONTENT_CREATORS);
         checkAnswerMatches(input.questionType, input.answer);
+        const body = await checkedBody(input.kind, input.body);
         const itemId = await repo.insertItem(t, {
           kind: input.kind,
           questionType: input.questionType,
@@ -169,7 +184,7 @@ export function createContentService(db: Database, deps: ContentDeps) {
           itemId,
           versionNo: 1,
           authorId: actor.id,
-          body: input.body,
+          body,
           answer: input.answer,
           meta: input.meta,
         });
@@ -210,8 +225,9 @@ export function createContentService(db: Database, deps: ContentDeps) {
         enforce("edit", version, actor);
         const item = await requireItem(t, version.itemId);
         checkAnswerMatches(item.questionType, input.answer);
+        const body = await checkedBody(item.kind, input.body);
         const patch = {
-          ...(input.body !== undefined ? { body: input.body } : {}),
+          ...(body !== undefined ? { body } : {}),
           ...(input.answer !== undefined ? { answer: input.answer } : {}),
           ...(input.meta !== undefined ? { meta: input.meta } : {}),
           lastEditedBy: actor.id,
@@ -368,7 +384,14 @@ export function createContentService(db: Database, deps: ContentDeps) {
     place: (actor: AuthUser, itemId: string, input: CreatePlacement): Promise<Placement> =>
       tx(async (t) => {
         requireRole(actor, CONTENT_CREATORS);
-        await requireItem(t, itemId);
+        const item = await requireItem(t, itemId);
+        // A file is listed as a resource, and only files are (D-076).
+        if ((item.kind === "document") !== (input.role === "resource")) {
+          throw badRequest(
+            "invalid_role",
+            item.kind === "document" ? "Place a document as a resource" : "Only documents are resources",
+          );
+        }
         try {
           const position = input.position ?? (await repo.nextPlacementPosition(t, input.nodeId));
           const row = await repo.insertPlacement(t, {
@@ -614,10 +637,11 @@ export function createContentService(db: Database, deps: ContentDeps) {
     publishedCounts: async (nodeIds: readonly string[]): Promise<Map<string, NodeCounts>> => {
       const counts = new Map<string, NodeCounts>();
       for (const row of await repo.publishedPlacementCounts(db.orm, nodeIds)) {
-        const c = counts.get(row.nodeId) ?? { lessons: 0, notes: 0, examples: 0, practice: 0 };
+        const c = counts.get(row.nodeId) ?? { lessons: 0, notes: 0, examples: 0, practice: 0, resources: 0 };
         if (row.role === "lesson") c.lessons += row.n;
         else if (row.role === "note") c.notes += row.n;
         else if (row.role === "example") c.examples += row.n;
+        else if (row.role === "resource") c.resources += row.n;
         else c.practice += row.n;
         counts.set(row.nodeId, c);
       }
@@ -625,12 +649,12 @@ export function createContentService(db: Database, deps: ContentDeps) {
     },
 
     /**
-     * Lessons, then worked examples, then notes placed on a node, as students see them. Practice
+     * Lessons, then worked examples, then notes, then files placed on a node, as students see them. Practice
      * items are left out: their answer keys must never reach the page before an attempt (M3).
      */
     publishedOnNode: async (nodeId: string): Promise<PublishedItem[]> => {
-      const rows = await repo.publishedOnNode(db.orm, nodeId, ["lesson", "example", "note"]);
-      const order: Record<string, number> = { lesson: 0, example: 1, note: 2 };
+      const rows = await repo.publishedOnNode(db.orm, nodeId, ["lesson", "example", "note", "resource"]);
+      const order: Record<string, number> = { lesson: 0, example: 1, note: 2, resource: 3 };
       return rows
         .sort((a, b) => (order[a.role] ?? 9) - (order[b.role] ?? 9))
         .map((r) => ({

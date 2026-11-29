@@ -2,6 +2,7 @@ import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { Link } from "react-router";
 import { useT } from "../lib/i18n.js";
+import { useJsonLd, usePageMeta } from "../lib/title.js";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "ghost";
@@ -79,6 +80,7 @@ export function EmptyState({
 
 export function NotFound() {
   const { t } = useT();
+  usePageMeta({ title: t("notFound"), noindex: true });
   return (
     <div className="state">
       <p className="state__title">{t("notFound")}</p>
@@ -140,6 +142,16 @@ export function ScoreRing({ value, label }: { value: number; label: string }) {
 export function Breadcrumbs({ items }: { items: { label: string; to?: string }[] }) {
   const { t } = useT();
   const parent = [...items].reverse().find((item) => item.to);
+  useJsonLd("breadcrumbs", {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: item.label,
+      ...(item.to ? { item: new URL(item.to, window.location.origin).href } : {}),
+    })),
+  });
   return (
     <nav className="crumbs" aria-label={t("breadcrumb")}>
       {parent?.to ? (

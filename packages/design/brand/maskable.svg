@@ -1,12 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t">
-  <title id="t">Logo</title>
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4c66ef"/><stop offset="1" stop-color="#262f6d"/></linearGradient></defs>
-  <rect width="64" height="64" fill="url(#bg)"/>
-  <g transform="translate(9.6 9.6) scale(0.7)">
-  <circle cx="45" cy="15" r="5" fill="#fba825"/>
-  <path d="M8 22 Q19 17.5 31 21.5 V49 Q19 45 8 49 Z" fill="#ffffff"/>
-  <path d="M33 21.5 Q45 17.5 56 22 V49 Q45 45 33 49 Z" fill="#ffffff"/>
-  <path d="M11.5 44 L21 33 L26 38 L31 32 L33 32 L38 27 L52.5 44 Q45 41.6 33 44.6 L31 44.6 Q19 41.6 11.5 44 Z" fill="#3649d6"/>
-  <path d="M38 27 L41.4 31 L38 30 L35.2 31.4 Z M21 33 L23.6 36 L21 35.2 L18.8 36 Z" fill="#c4d2ff"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Neponix">
+  <!-- Full-bleed for Android adaptive icons; the mark stays inside the 80% safe zone. -->
+  <rect width="64" height="64" fill="#2f45c9"/>
+  <g fill="#fff" transform="translate(32 32) scale(0.72) translate(-32 -32) translate(12 18.04) scale(0.04717)"><path d="M0 0H142L432 380V0H552V592H432L128 195V592H0Z"/><path d="M574 0V292H848Z"/><path d="M574 300V592H848Z"/></g>
 </svg>

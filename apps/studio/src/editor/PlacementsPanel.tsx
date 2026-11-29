@@ -12,6 +12,7 @@ function flatten(nodes: NodeTree[], depth = 0): { node: NodeTree; depth: number 
 function rolesFor(kind: ItemKind): PlacementRole[] {
   if (kind === "lesson") return ["lesson"];
   if (kind === "note") return ["note"];
+  if (kind === "document") return ["resource"];
   return ["practice", "example"];
 }
 

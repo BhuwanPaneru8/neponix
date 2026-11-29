@@ -1,6 +1,9 @@
 import "@elearning/design/tokens.css";
 import "@elearning/design/base.css";
 import "@elearning/design/content.css";
+// Headings: Mukta (Ek Type, SIL OFL), self-hosted, Latin only (21 KB). Nepali headings use the
+// phone's own Devanagari font (Noto Sans Devanagari on Android) to save students' data (D-070).
+import "@fontsource/mukta/latin-700.css";
 import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

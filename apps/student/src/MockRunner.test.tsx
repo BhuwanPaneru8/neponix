@@ -220,3 +220,40 @@ describe("MockRunner (P-08)", () => {
     expect(stored.sessions[0].responses).toHaveLength(2);
   });
 });
+
+describe("unfinished mock attempts (D-069)", () => {
+  it("saves answers on the phone and resumes them, with the clock still running", async () => {
+    const user = userEvent.setup();
+    const first = render(<App initialPath={`/mocks/${mockId}`} />);
+    await user.click(await screen.findByRole("button", { name: /Begin exam/ }));
+    await user.click(screen.getByRole("radio", { name: /4/ }));
+    await user.click(screen.getByRole("button", { name: /Next question/ }));
+    // The app closes mid-exam.
+    first.unmount();
+
+    // Ten minutes later the learner comes back to the same paper.
+    const later = Date.now() + 10 * 60_000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    render(<App initialPath={`/mocks/${mockId}`} />);
+    expect(await screen.findByText("You have an unfinished attempt")).toBeTruthy();
+    // 180-minute paper, 10 minutes gone: about 170 minutes left, never the full time again.
+    expect(screen.getByText(/2:(49:5\d|50:00) left/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Continue/ }));
+    // Back on the question they were on, with the earlier answer kept.
+    expect(screen.getByText(/Question 2 of 2/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Previous/ }));
+    expect((screen.getByRole("radio", { name: /4/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("offers a fresh start and forgets the saved attempt", async () => {
+    const user = userEvent.setup();
+    const first = render(<App initialPath={`/mocks/${mockId}`} />);
+    await user.click(await screen.findByRole("button", { name: /Begin exam/ }));
+    await user.click(screen.getByRole("radio", { name: /4/ }));
+    first.unmount();
+    render(<App initialPath={`/mocks/${mockId}`} />);
+    await user.click(await screen.findByRole("button", { name: "Start again" }));
+    expect(localStorage.getItem("learn.mock-attempts.v1")).toBeNull();
+    expect(screen.getByRole("button", { name: /Begin exam/ })).toBeTruthy();
+  });
+});

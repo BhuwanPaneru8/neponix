@@ -19,6 +19,10 @@
     "./calendar": {
       "types": "./dist/calendar.d.ts",
       "default": "./dist/calendar.js"
+    },
+    "./chapter-resources": {
+      "types": "./dist/chapter-resources.d.ts",
+      "default": "./dist/chapter-resources.js"
     }
   },
   "files": [

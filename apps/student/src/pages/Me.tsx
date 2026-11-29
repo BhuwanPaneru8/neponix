@@ -270,7 +270,7 @@ export function Me() {
               <ul className="offline-list">
                 {packs.map((pack) => (
                   <li key={pack.chapterId} className="offline-row">
-                    <Link to={`/learn/${pack.chapterId}`} className="offline-row__link">
+                    <Link to={`/chapters/${pack.chapterId}`} className="offline-row__link">
                       <span className="offline-row__title">{titleOf(pack, locale)}</span>
                       <span className="offline-row__meta">{t("offlineSavedSize", { kb: pack.sizeKb })}</span>
                     </Link>

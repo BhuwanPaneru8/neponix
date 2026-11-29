@@ -23,7 +23,7 @@ describe("districts", () => {
 
 describe("outline", () => {
   it("orders topics depth-first and keeps chapter-level leaves", () => {
-    const zero = { lessons: 0, notes: 0, examples: 0, practice: 0 };
+    const zero = { lessons: 0, notes: 0, examples: 0, practice: 0, resources: 0 };
     const leaf = (id: string, kind = "topic") => ({
       id,
       kind,

@@ -14,7 +14,7 @@ const ids = {
   lessonVersion: "00000000-0000-4000-8000-000000000100",
   exampleVersion: "00000000-0000-4000-8000-000000000101",
 };
-const zero = { lessons: 0, notes: 0, examples: 0, practice: 0 };
+const zero = { lessons: 0, notes: 0, examples: 0, practice: 0, resources: 0 };
 const node = (
   id: string,
   kind: string,
@@ -84,6 +84,55 @@ const venPage = {
   ],
 };
 
+const strip = ({ counts: _c, children: _ch, ...rest }: ReturnType<typeof node>) => rest;
+const noteItem = {
+  itemId: "i3",
+  versionId: "00000000-0000-4000-8000-000000000102",
+  kind: "note",
+  questionType: null,
+  role: "note",
+  body: { ne: para("भेनका मुख्य कुरा"), en: para("Venn key points") },
+  meta: {},
+  answer: null,
+  publishedAt: "2026-11-27T00:00:00.000Z",
+};
+const docItem = (title: string, type: string, versionId: string) => ({
+  itemId: `doc-${versionId}`,
+  versionId,
+  kind: "document",
+  questionType: null,
+  role: "resource",
+  body: {
+    en: para(`${title} description`),
+    document: {
+      assetId: "00000000-0000-4000-8000-0000000000d1",
+      type,
+      language: "both",
+      pages: 12,
+      bytes: 1468006,
+    },
+  },
+  meta: { title },
+  answer: null,
+  publishedAt: "2026-11-27T00:00:00.000Z",
+});
+
+/** GET /v1/chapters/:id for Sets (D-075). */
+const setsChapter = {
+  chapter: { ...strip(sets), curriculumId: ids.curriculum, counts: sets.counts },
+  path: [strip(maths)],
+  topics: [venn, union].map((t) => ({ ...strip(t), counts: t.counts })),
+  notes: [{ node: strip(venn), item: noteItem }],
+  examples: [{ node: strip(venn), item: venPage.items[1] }],
+  files: [
+    {
+      node: strip(venn),
+      item: docItem("Sets formula sheet", "formula_sheet", "00000000-0000-4000-8000-0000000000f1"),
+    },
+  ],
+  practice: { total: 3, pastPaper: 1 },
+};
+
 let reports: unknown[];
 beforeEach(() => {
   // jsdom lacks the modal dialog API; open and close are enough for these tests.
@@ -122,6 +171,7 @@ beforeEach(() => {
           children: [],
           items: [],
         });
+      if (input === `/v1/chapters/${ids.sets}`) return Response.json(setsChapter);
       if (input === "/v1/reports" && init?.method === "POST") {
         reports.push(JSON.parse(String(init.body)));
         return Response.json({ id: "r" }, { status: 201 });
@@ -158,10 +208,11 @@ describe("student app", () => {
       await screen.findByRole("heading", { level: 1, name: "राम्रोसँग सिक्नुहोस्। अझ धेरै हासिल गर्नुहोस्।" }),
     ).toBeTruthy();
     // The class picker comes from the live catalog.
-    // The class card (the footer also links each class, further down the page).
-    await user.click((await screen.findAllByRole("link", { name: /एसईई/ }))[0] as HTMLElement);
-    expect(await screen.findByRole("heading", { name: "विषयहरू" })).toBeTruthy();
-    expect(screen.getAllByText("अनिवार्य गणित").length).toBeGreaterThan(0);
+    // The class directory lists subjects from the live catalog, and leads to the class hub.
+    expect(await screen.findByRole("tab", { name: "एसईई", selected: true })).toBeTruthy();
+    expect((await screen.findAllByText("अनिवार्य गणित")).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("link", { name: /एसईई: विषय, अभ्यास र मोडेल परीक्षा/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "एसईई" })).toBeTruthy();
     // Nothing was forced: still not onboarded.
     expect(JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}").onboarded).not.toBe(true);
   });
@@ -388,5 +439,186 @@ describe("site navigation (D-067)", () => {
       within(crumbs).getAllByRole("link", { name: "Compulsory Mathematics" })[0]?.getAttribute("href"),
     ).toBe(`/subjects/${ids.maths}`);
     expect(document.title).toBe("Venn diagrams · Neponix");
+  });
+});
+
+describe("search-engine metadata (D-068)", () => {
+  const meta = (key: string) =>
+    document.head.querySelector<HTMLMetaElement>(`meta[name="${key}"], meta[property="${key}"]`)?.content;
+
+  it("describes a lesson, gives it one canonical address and marks it as a free lesson", async () => {
+    onboard();
+    render(<App initialPath={`/learn/${ids.venn}`} />);
+    await screen.findByRole("heading", { level: 1, name: "Venn diagrams" });
+    expect(meta("description")).toBe(
+      "Venn diagrams (Compulsory Mathematics): lesson, worked examples and practice, in Nepali and English.",
+    );
+    expect(meta("robots")).toBe("index, follow");
+    expect(meta("og:title")).toBe("Venn diagrams · Neponix");
+    expect(document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href).toBe(
+      `${window.location.origin}/learn/${ids.venn}`,
+    );
+    const lesson = JSON.parse(document.getElementById("ld-lesson")?.textContent ?? "{}");
+    expect(lesson).toMatchObject({
+      "@type": "LearningResource",
+      name: "Venn diagrams",
+      isAccessibleForFree: true,
+    });
+    const crumbs = JSON.parse(document.getElementById("ld-breadcrumbs")?.textContent ?? "{}");
+    expect(crumbs["@type"]).toBe("BreadcrumbList");
+    expect(crumbs.itemListElement[0]).toMatchObject({ position: 1, name: "Compulsory Mathematics" });
+  });
+
+  it("keeps personal pages out of search results", async () => {
+    onboard();
+    render(<App initialPath="/me" />);
+    await screen.findByRole("heading", { name: "Me" });
+    expect(meta("robots")).toBe("noindex, follow");
+  });
+});
+
+describe("class hub (D-072)", () => {
+  it("gathers a class's subjects, chapter practice and status in one page", async () => {
+    onboard();
+    render(<App initialPath="/classes/see" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "SEE" })).toBeTruthy();
+    expect(screen.getByText("Syllabus 2078")).toBeTruthy();
+    expect(screen.getByText("2 subjects · 1 chapters · 2 topics")).toBeTruthy();
+    // With no class chosen yet, the first class is the learner's.
+    expect(screen.getByText("Your class")).toBeTruthy();
+    const subjects = screen.getByRole("region", { name: "Subjects" });
+    expect(
+      within(subjects)
+        .getByRole("link", { name: /Compulsory Mathematics/ })
+        .getAttribute("href"),
+    ).toBe(`/subjects/${ids.maths}`);
+    const practice = screen.getByRole("region", { name: "Practise by chapter" });
+    const sets = within(practice).getByRole("link", { name: /Sets/ });
+    expect(sets.getAttribute("href")).toBe(`/practice/${ids.sets}`);
+    expect(within(sets).getByText("3 practice questions")).toBeTruthy();
+    expect(document.title).toBe("SEE · Neponix");
+  });
+
+  it("shows not found for a class that doesn't exist", async () => {
+    onboard();
+    render(<App initialPath="/classes/no-such-class" />);
+    expect(await screen.findByText("We couldn't find this page")).toBeTruthy();
+  });
+});
+
+describe("chapter page (D-075)", () => {
+  it("gathers a chapter's topics, key points, worked examples and practice in one page", async () => {
+    onboard();
+    const user = userEvent.setup();
+    render(<App initialPath={`/chapters/${ids.sets}`} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Sets" })).toBeTruthy();
+    expect(document.title).toBe("Sets · Compulsory Mathematics · Neponix");
+    expect(screen.getByText("2 topics")).toBeTruthy();
+    expect(screen.getByText("1 key-point note")).toBeTruthy();
+    expect(screen.getByText("1 worked example")).toBeTruthy();
+    expect(screen.getByText("0 of 2 topics done")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Start the chapter/ }).getAttribute("href")).toBe(
+      `/learn/${ids.venn}`,
+    );
+
+    // Only the sections that have something are in the section menu.
+    const menu = screen.getByRole("navigation", { name: "Sections of this chapter" });
+    expect(
+      within(menu)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Topics", "Key points", "Worked examples", "Files", "Practice"]);
+
+    const notes = screen.getByRole("region", { name: "Key points" });
+    expect(within(notes).getByText("Venn key points")).toBeTruthy();
+    expect(within(notes).getByRole("link", { name: "Venn diagrams" }).getAttribute("href")).toBe(
+      `/learn/${ids.venn}`,
+    );
+    expect(within(notes).getByRole("button", { name: "Print or save as PDF" })).toBeTruthy();
+    // The notes exist in both languages, so the sheet can be read in Nepali.
+    await user.click(within(notes).getByRole("button", { name: "नेपाली" }));
+    expect(within(notes).getByText("भेनका मुख्य कुरा")).toBeTruthy();
+
+    const examples = screen.getByRole("region", { name: "Worked examples" });
+    expect(within(examples).queryByText("5")).toBeNull();
+    await user.click(within(examples).getByRole("button", { name: "Show the solution" }));
+    expect(within(examples).getByText("5")).toBeTruthy();
+
+    const practice = screen.getByRole("region", { name: "Practice" });
+    expect(within(practice).getByText("3 practice questions · 1 asked in a past exam")).toBeTruthy();
+    expect(within(practice).getByRole("link").getAttribute("href")).toBe(`/practice/${ids.sets}`);
+  });
+
+  it("continues from the first unfinished topic", async () => {
+    onboard({ doneTopics: [ids.venn] });
+    render(<App initialPath={`/chapters/${ids.sets}`} />);
+    const next = await screen.findByRole("link", { name: /Continue: Union/ });
+    expect(next.getAttribute("href")).toBe(`/learn/${ids.union}`);
+    expect(screen.getByText("1 of 2 topics done")).toBeTruthy();
+  });
+
+  it("is linked from the topic's breadcrumb and from search", async () => {
+    onboard();
+    render(<App initialPath={`/learn/${ids.venn}`} />);
+    const crumbs = await screen.findByRole("navigation", { name: "You are here" });
+    // Both the phone's back link and the full trail lead to the chapter.
+    const toChapter = within(crumbs).getAllByRole("link", { name: "Sets" });
+    expect(toChapter.map((a) => a.getAttribute("href"))).toEqual(
+      toChapter.map(() => `/chapters/${ids.sets}`),
+    );
+    cleanup();
+    render(<App initialPath="/search?q=sets" />);
+    const hit = await screen.findByRole("link", { name: /^Sets/ });
+    expect(hit.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
+  });
+
+  it("shows not found for a chapter that doesn't exist", async () => {
+    onboard();
+    render(<App initialPath="/chapters/00000000-0000-4000-8000-000000000999" />);
+    expect(await screen.findByText("We couldn't find this page")).toBeTruthy();
+  });
+});
+
+describe("document files (D-076)", () => {
+  it("lists a chapter's files with type, pages, size and language before download", async () => {
+    onboard();
+    render(<App initialPath={`/chapters/${ids.sets}`} />);
+    const files = await screen.findByRole("region", { name: "Files" });
+    const card = within(files).getByRole("region", { name: "Sets formula sheet" });
+    expect(within(card).getByText("Formula sheet")).toBeTruthy();
+    expect(within(card).getByText(/Venn diagrams/)).toBeTruthy();
+    expect(within(card).getByText("12 pages")).toBeTruthy();
+    expect(within(card).getByText("1.4 MB")).toBeTruthy();
+    expect(within(card).getByText("In Nepali and English")).toBeTruthy();
+    const open = within(card).getByRole("link", { name: "Open Sets formula sheet (PDF, 1.4 MB)" });
+    expect(open.getAttribute("href")).toBe("/v1/media/documents/00000000-0000-4000-8000-0000000000d1.pdf");
+    const download = within(card).getByRole("link", { name: "Download Sets formula sheet (PDF, 1.4 MB)" });
+    expect(download.getAttribute("download")).toBe("Sets formula sheet.pdf");
+    expect(screen.getByText("1 file")).toBeTruthy();
+  });
+
+  it("gathers whole-subject files, such as model papers, in the class hub", async () => {
+    onboard();
+    const withFiles = { ...maths, counts: { ...maths.counts, resources: 1 } };
+    const base = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === `/v1/curricula/${ids.curriculum}/outline`)
+        return Response.json({ program: {}, subjects: [withFiles, science] });
+      if (input === `/v1/nodes/${ids.maths}`)
+        return Response.json({
+          node: { ...withFiles, children: undefined, curriculumId: ids.curriculum },
+          path: [],
+          children: [],
+          items: [docItem("SEE model paper 2081", "model_paper", "00000000-0000-4000-8000-0000000000f2")],
+        });
+      return (base as typeof fetch)(input, init);
+    });
+    render(<App initialPath="/classes/see" />);
+    const files = await screen.findByRole("region", { name: "Files" });
+    const card = within(files).getByRole("region", { name: "SEE model paper 2081" });
+    expect(within(card).getByText("Model question paper")).toBeTruthy();
+    expect(within(card).getByText(/Compulsory Mathematics/)).toBeTruthy();
+    const menu = screen.getByRole("navigation", { name: "Sections of this class" });
+    expect(within(menu).getByRole("link", { name: "Files" })).toBeTruthy();
   });
 });

@@ -70,6 +70,12 @@ export const routes: RouteObject[] = [
               { path: "/", element: <Home /> },
               { path: "/subjects", element: <Subjects /> },
               {
+                // Everything for one grade in one place (D-072).
+                path: "/classes/:code",
+                lazy: async () => ({ Component: (await import("./pages/ClassHub.js")).ClassHub }),
+                hydrateFallbackElement: <Skeleton lines={8} />,
+              },
+              {
                 path: "/search",
                 lazy: async () => ({ Component: (await import("./pages/Search.js")).SearchPage }),
                 hydrateFallbackElement: <Skeleton lines={4} />,
@@ -90,6 +96,12 @@ export const routes: RouteObject[] = [
                 hydrateFallbackElement: <Skeleton lines={4} />,
               },
               { path: "/subjects/:id", element: <SubjectPage /> },
+              {
+                // Everything for one chapter: topics, key points, worked examples, practice (D-075).
+                path: "/chapters/:id",
+                lazy: async () => ({ Component: (await import("./pages/Chapter.js")).Chapter }),
+                hydrateFallbackElement: <Skeleton lines={8} />,
+              },
               {
                 path: "/learn/:id",
                 // Lessons carry the maths renderer and its fonts, so they load only when opened.

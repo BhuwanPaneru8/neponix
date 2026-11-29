@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BookOpen,
   CircleAlert,
+  FileText,
   type LucideIcon,
   NotebookPen,
   SquareCheckBig,
@@ -294,7 +295,12 @@ export const QUESTION_LABELS: Record<QuestionType, string> = {
 export const typeLabel = (item: Pick<ItemSummary, "kind" | "questionType">) =>
   item.questionType ? QUESTION_LABELS[item.questionType] : item.kind === "lesson" ? "Lesson" : "Note";
 
-const TYPE_ICONS = { lesson: NotebookPen, question: SquareCheckBig, note: StickyNote } as const;
+const TYPE_ICONS = {
+  lesson: NotebookPen,
+  question: SquareCheckBig,
+  note: StickyNote,
+  document: FileText,
+} as const;
 
 export function TypeIcon({ kind }: { kind: ItemSummary["kind"] }) {
   const Icon = TYPE_ICONS[kind];

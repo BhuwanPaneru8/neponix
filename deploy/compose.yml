@@ -37,6 +37,7 @@ services:
       DATABASE_URL: postgres://neponix:${POSTGRES_PASSWORD}@postgres:5432/neponix
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: https://${APP_DOMAIN}
+      PUBLIC_SITE_URL: https://${APP_DOMAIN}
       CORS_ORIGINS: https://${APP_DOMAIN},https://${STUDIO_DOMAIN}
       MEDIA_DIR: /data/media
       TRUST_PROXY: 172.30.0.0/24
@@ -49,6 +50,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_SITE_URL: https://${APP_DOMAIN}
     image: neponix-web:latest
     restart: unless-stopped
     depends_on:

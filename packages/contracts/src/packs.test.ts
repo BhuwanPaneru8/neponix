@@ -21,7 +21,7 @@ describe("ChapterPack & extractPackMediaUrls", () => {
           titleNe: "शीर्षक",
           titleEn: "Topic",
           curriculumId: CURR1,
-          counts: { lessons: 1, notes: 0, examples: 0, practice: 1 },
+          counts: { lessons: 1, notes: 0, examples: 0, practice: 1, resources: 0 },
         },
         path: [],
         children: [],

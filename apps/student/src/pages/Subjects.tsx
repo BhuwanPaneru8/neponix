@@ -1,8 +1,18 @@
 import type { OutlineNode } from "@elearning/contracts";
 import { computeTopicMastery, type MasteryStatus, type TopicMastery } from "@elearning/contracts/mastery";
-import { Check, CheckCircle2, ChevronRight, Circle, Download, PencilLine } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpenText,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Circle,
+  Download,
+  PencilLine,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { DocumentCard } from "../components/DocumentCard.js";
 import { Breadcrumbs, ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
 import { useCurriculum, useNodePage, useOfflinePacks, useOutlineOf } from "../lib/data.js";
@@ -12,7 +22,7 @@ import { hasLearning, topicsInOrder } from "../lib/outline.js";
 import { allResponses, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { subjectStyle } from "../lib/subjects.js";
-import { useDocumentTitle } from "../lib/title.js";
+import { useDocumentTitle, usePageMeta } from "../lib/title.js";
 import { SubjectCard } from "./Home.js";
 
 const MASTERY_LABEL: Record<MasteryStatus, StringKey> = {
@@ -58,6 +68,14 @@ export function Subjects() {
           ))}
         </nav>
       ) : null}
+      {program ? (
+        <p className="subjects-hub-link">
+          <Link to={`/classes/${encodeURIComponent(program.code)}`} className="link-arrow">
+            {t("hubOpenClass", { class: locale === "ne" ? program.nameNe : program.nameEn })}{" "}
+            <ArrowRight size={16} aria-hidden />
+          </Link>
+        </p>
+      ) : null}
       {catalog.error || outline.error ? (
         <ErrorState onRetry={() => void (catalog.error ? catalog.refetch() : outline.refetch())} />
       ) : catalog.isPending || outline.isPending ? (
@@ -89,7 +107,16 @@ export function SubjectPage() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
   const subject = outline.data?.subjects.find((s) => s.id === id);
-  useDocumentTitle(subject ? titleOf(subject, locale) : null);
+  usePageMeta({
+    title: subject ? titleOf(subject, locale) : null,
+    description:
+      subject && program
+        ? t("metaSubject", {
+            subject: titleOf(subject, locale),
+            class: locale === "ne" ? program.nameNe : program.nameEn,
+          })
+        : null,
+  });
   if (nodePage.error instanceof HttpError && nodePage.error.status === 404) return <NotFound />;
   if (nodePage.error || outline.error)
     return (
@@ -105,6 +132,8 @@ export function SubjectPage() {
     );
   if (!subject) return <NotFound />;
   const done = new Set(prefs.doneTopics);
+  // Files for the whole subject, such as the syllabus and model papers (D-076).
+  const subjectFiles = (nodePage.data?.items ?? []).filter((item) => item.role === "resource");
   const topics = topicsInOrder([subject]).filter(({ topic }) => hasLearning(topic));
   const masteryByNode = new Map<string, TopicMastery>(
     computeTopicMastery(allResponses(sessions)).map((m) => [m.nodeId, m]),
@@ -131,7 +160,7 @@ export function SubjectPage() {
             ? [
                 {
                   label: locale === "ne" ? program.nameNe : program.nameEn,
-                  to: `/subjects?class=${encodeURIComponent(program.code)}`,
+                  to: `/classes/${encodeURIComponent(program.code)}`,
                 },
               ]
             : []),
@@ -145,6 +174,18 @@ export function SubjectPage() {
             done={topics.filter(({ topic }) => done.has(topic.id)).length}
             total={topics.length}
           />
+          {subjectFiles.length > 0 ? (
+            <section className="subject-files" aria-labelledby="subject-files-title">
+              <h2 id="subject-files-title" className="subject-files__title">
+                {t("subjectFilesTitle")}
+              </h2>
+              <div className="doc-list doc-list--compact">
+                {subjectFiles.map((item) => (
+                  <DocumentCard key={item.versionId} item={item} />
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
         <ol className="chapters">
           {subject.children.map((chapter, i) => (
@@ -193,7 +234,13 @@ function Chapter({
       <div className="chapter__head">
         <span className="chapter__n">{n(index)}</span>
         <span className="chapter__titles">
-          <span className="chapter__title">{titleOf(chapter, locale)}</span>
+          {ready ? (
+            <Link to={`/chapters/${chapter.id}`} className="chapter__title chapter__title--link">
+              {titleOf(chapter, locale)}
+            </Link>
+          ) : (
+            <span className="chapter__title">{titleOf(chapter, locale)}</span>
+          )}
           <span className="chapter__sub">
             {ready ? t(topics.length === 1 ? "topic1" : "topics", { n: topics.length }) : t("comingSoon")}
             {chapter.counts.practice > 0
@@ -252,6 +299,13 @@ function Chapter({
             );
           })}
         </ul>
+      ) : null}
+      {chapter.counts.notes + chapter.counts.examples + chapter.counts.resources > 0 ? (
+        <Link to={`/chapters/${chapter.id}`} className="chapter__practice chapter__practice--resources">
+          <BookOpenText size={18} aria-hidden />
+          <span>{t("chapterOpen")}</span>
+          <ChevronRight size={18} aria-hidden className="chapter__practice-go" />
+        </Link>
       ) : null}
       {chapter.counts.practice > 0 ? (
         <Link to={`/practice/${chapter.id}`} className="chapter__practice">

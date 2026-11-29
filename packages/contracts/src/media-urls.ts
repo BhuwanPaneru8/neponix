@@ -6,6 +6,9 @@
 export const IMAGE_WIDTHS = [480, 960, 1440] as const;
 export type ImageWidth = (typeof IMAGE_WIDTHS)[number];
 
+/** Public URL of a document's PDF (D-076). The file never changes, so it is cached for a year. */
+export const documentSrc = (assetId: string): string => `/v1/media/documents/${assetId}.pdf`;
+
 /** Public URL of one rendition. Renditions never change, so they are cached for a year. */
 export const imageSrc = (assetId: string, width: ImageWidth): string =>
   `/v1/media/images/${assetId}/${width}.webp`;

@@ -1,6 +1,7 @@
 import type {
   Catalog,
   ChapterPack,
+  ChapterResources,
   CheckResult,
   ConsentRecord,
   ConsentStatus,
@@ -56,6 +57,8 @@ export const api = {
   outline: (curriculumId: string, signal?: AbortSignal) =>
     get<Outline>(`/v1/curricula/${curriculumId}/outline`, signal),
   node: (id: string, signal?: AbortSignal) => get<NodePage>(`/v1/nodes/${id}`, signal),
+  chapter: (chapterId: string, signal?: AbortSignal) =>
+    get<ChapterResources>(`/v1/chapters/${chapterId}`, signal),
   chapterPack: (chapterId: string, signal?: AbortSignal) =>
     get<ChapterPack>(`/v1/packs/chapters/${chapterId}`, signal),
   practiceSet: (nodeId: string, signal?: AbortSignal) =>

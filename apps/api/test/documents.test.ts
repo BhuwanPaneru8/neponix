@@ -1,0 +1,204 @@
+import type { FastifyInstance } from "fastify";
+import { PDFDocument } from "pdf-lib";
+import sharp from "sharp";
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildTestApp } from "./support/app.js";
+import { createUser, testDatabaseUrl, useTestDatabase } from "./support/db.js";
+
+/** A real PDF with the given number of pages. */
+async function pdf(pages: number, { objectStreams = true } = {}): Promise<Buffer> {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) doc.addPage([595, 842]).drawText(`Page ${i + 1}`, { x: 50, y: 780 });
+  return Buffer.from(await doc.save({ useObjectStreams: objectStreams }));
+}
+
+/** A PDF whose trailer says it is encrypted (password-protected), as a reader would see it. */
+async function lockedPdf(): Promise<Buffer> {
+  const text = (await pdf(1, { objectStreams: false })).toString("latin1");
+  return Buffer.from(text.replace("trailer\n<<", "trailer\n<<\n/Encrypt 1 0 R"), "latin1");
+}
+
+const para = (v: string) => [{ type: "paragraph", inlines: [{ t: "text", v }] }];
+
+describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
+  const ctx = useTestDatabase();
+  let app: FastifyInstance;
+
+  beforeEach(async () => {
+    const [author, reviewer, admin] = await Promise.all([
+      createUser(ctx.db, "Author"),
+      createUser(ctx.db, "Reviewer"),
+      createUser(ctx.db, "Admin"),
+    ]);
+    app = await buildTestApp(ctx.db, {
+      author: { id: author, roles: ["author"] },
+      reviewer: { id: reviewer, roles: ["reviewer"] },
+      admin: { id: admin, roles: ["academic_admin"] },
+    });
+  });
+
+  const upload = (user: string | null, body: Buffer, type = "application/pdf") =>
+    app.inject({
+      method: "POST",
+      url: "/v1/studio/media/documents",
+      headers: { "content-type": type, ...(user ? { "x-test-user": user } : {}) },
+      payload: body,
+    });
+
+  const studio = (user: string, method: "GET" | "POST" | "PATCH", url: string, body?: object) =>
+    app.inject({
+      method,
+      url: `/v1/studio${url}`,
+      headers: { "x-test-user": user },
+      ...(body ? { payload: body } : {}),
+    });
+  const ok = async (res: Awaited<ReturnType<typeof studio>>) => {
+    if (res.statusCode >= 400) throw new Error(`${res.statusCode}: ${res.body}`);
+    return res.json();
+  };
+
+  it("stores a PDF unchanged with its page count, and serves it with long caching", async () => {
+    const file = await pdf(3);
+    const res = await upload("author", file);
+    expect(res.statusCode).toBe(201);
+    const asset = res.json();
+    expect(asset).toMatchObject({ kind: "document", status: "ready", pages: 3, bytes: file.length });
+
+    const got = await app.inject({ method: "GET", url: `/v1/media/documents/${asset.id}.pdf` });
+    expect(got.statusCode).toBe(200);
+    expect(got.headers["content-type"]).toBe("application/pdf");
+    expect(got.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+    expect(got.headers["x-content-type-options"]).toBe("nosniff");
+    expect(got.headers["content-disposition"]).toMatch(/^inline/);
+    // Exactly the bytes the author uploaded.
+    expect(Buffer.compare(got.rawPayload, file)).toBe(0);
+
+    const list = await ok(await studio("author", "GET", "/media/documents"));
+    expect(list.items.map((i: { id: string }) => i.id)).toEqual([asset.id]);
+  });
+
+  it("checks the real file, refuses locked or broken PDFs, and limits who can upload", async () => {
+    const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#fff" } })
+      .png()
+      .toBuffer();
+    expect((await upload("author", png)).json().code).toBe("unsupported_document");
+    expect((await upload("author", Buffer.from("%PDF-1.7\nnot really a pdf"))).json().code).toBe(
+      "invalid_document",
+    );
+    const locked = await upload("author", await lockedPdf());
+    expect(locked.statusCode).toBe(400);
+    expect(locked.json().code).toBe("encrypted_document");
+    expect((await upload("reviewer", await pdf(1))).statusCode).toBe(403);
+    expect((await upload(null, await pdf(1))).statusCode).toBe(401);
+    // An image sent here is still checked by its bytes, and other body types are refused.
+    expect((await upload("author", png, "image/png")).json().code).toBe("unsupported_document");
+    expect((await upload("author", Buffer.from("hello"), "application/zip")).statusCode).toBe(415);
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/v1/media/documents/00000000-0000-4000-8000-000000000000.pdf",
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (await app.inject({ method: "GET", url: "/v1/media/documents/../../etc/passwd" })).statusCode,
+    ).toBe(404);
+  });
+
+  it("publishes a document item through review and lists it on its chapter", async () => {
+    const asset = (await upload("author", await pdf(2))).json();
+    const program = await ok(
+      await studio("admin", "POST", "/programs", { code: "see", nameNe: "एसईई", nameEn: "SEE" }),
+    );
+    const curriculum = await ok(
+      await studio("admin", "POST", `/programs/${program.id}/curricula`, { versionLabel: "2078" }),
+    );
+    await ok(await studio("admin", "POST", `/curricula/${curriculum.id}/activate`));
+    const node = (parentId: string | null, kind: string, code: string) =>
+      studio("admin", "POST", `/curricula/${curriculum.id}/nodes`, {
+        parentId,
+        kind,
+        code,
+        titleNe: code,
+        titleEn: code,
+      }).then(ok);
+    const maths = await node(null, "subject", "maths");
+    const sets = await node(maths.id, "chapter", "sets");
+
+    // Size and pages come from the stored file, whatever the client says.
+    const version = await ok(
+      await studio("author", "POST", "/items", {
+        kind: "document",
+        body: {
+          en: para("All the formulas of the chapter."),
+          document: { assetId: asset.id, type: "formula_sheet", language: "both", pages: 999, bytes: 1 },
+        },
+        meta: { title: "Sets formula sheet" },
+      }),
+    );
+    expect(version.body.document).toMatchObject({ pages: 2, bytes: asset.bytes, type: "formula_sheet" });
+
+    // A file only belongs to a document, and must exist.
+    const bad = await studio("author", "POST", "/items", {
+      kind: "note",
+      body: {
+        en: para("x"),
+        document: { assetId: asset.id, type: "notes", language: "en", pages: 1, bytes: 1 },
+      },
+      meta: {},
+    });
+    expect(bad.json().code).toBe("document_not_allowed");
+    const missing = await studio("author", "POST", "/items", {
+      kind: "document",
+      body: {
+        document: {
+          assetId: "00000000-0000-4000-8000-000000000000",
+          type: "notes",
+          language: "en",
+          pages: 1,
+          bytes: 1,
+        },
+      },
+      meta: { title: "Ghost" },
+    });
+    expect(missing.json().code).toBe("invalid_document_file");
+
+    // An empty document cannot be submitted.
+    const empty = await ok(
+      await studio("author", "POST", "/items", { kind: "document", body: {}, meta: {} }),
+    );
+    const refused = await studio("author", "POST", `/versions/${empty.id}/submit`);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.body).toContain("Upload the PDF file");
+
+    // Documents are placed as resources, and only documents are.
+    expect(
+      (
+        await studio("author", "POST", `/items/${version.itemId}/placements`, {
+          nodeId: sets.id,
+          role: "note",
+        })
+      ).json().code,
+    ).toBe("invalid_role");
+    await ok(
+      await studio("author", "POST", `/items/${version.itemId}/placements`, {
+        nodeId: sets.id,
+        role: "resource",
+      }),
+    );
+
+    await ok(await studio("author", "POST", `/versions/${version.id}/submit`));
+    await ok(await studio("reviewer", "POST", `/versions/${version.id}/review`, { decision: "approve" }));
+    await ok(await studio("admin", "POST", `/versions/${version.id}/publish`));
+
+    const outline = (
+      await app.inject({ method: "GET", url: `/v1/curricula/${curriculum.id}/outline` })
+    ).json();
+    expect(outline.subjects[0].counts.resources).toBe(1);
+    const chapter = (await app.inject({ method: "GET", url: `/v1/chapters/${sets.id}` })).json();
+    expect(chapter.files).toHaveLength(1);
+    expect(chapter.files[0].item.body.document).toMatchObject({ assetId: asset.id, pages: 2 });
+    expect(chapter.files[0].item.meta.title).toBe("Sets formula sheet");
+  });
+});

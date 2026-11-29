@@ -40,7 +40,7 @@ const TABS: NavItem[] = [
 
 /** Pages that belong to a section without living under its address (lessons are part of Subjects). */
 const SECTION_ALIASES: Record<string, string[]> = {
-  "/subjects": ["/learn/"],
+  "/subjects": ["/learn/", "/classes/"],
   "/me": ["/account", "/help"],
 };
 function inSection(to: string, pathname: string, isActive: boolean): boolean {
@@ -266,7 +266,7 @@ function SiteFooter() {
             <ul>
               {programs.map((p) => (
                 <li key={p.id}>
-                  <Link to={`/subjects?class=${encodeURIComponent(p.code)}`}>
+                  <Link to={`/classes/${encodeURIComponent(p.code)}`}>
                     {locale === "ne" ? p.nameNe : p.nameEn}
                   </Link>
                 </li>
@@ -309,37 +309,11 @@ function SiteFooter() {
           </ul>
         </nav>
       </div>
-      <div className="site-footer__mountains" aria-hidden>
-        <Mountains />
-      </div>
       <div className="site-footer__bottom">
         <span>© {new Date().getFullYear()} Neponix</span>
         <span>{t("footerMadeFor")}</span>
       </div>
     </footer>
-  );
-}
-
-/** The brand's Himalaya line (D-051), drawn with currentColor so it follows the theme. */
-export function Mountains({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 1200 120"
-      preserveAspectRatio="none"
-      focusable="false"
-      aria-hidden="true"
-    >
-      <path
-        d="M0 120 L0 92 L90 64 L150 80 L240 30 L300 58 L360 44 L450 86 L540 22 L610 52 L660 40 L760 88 L850 36 L920 62 L990 18 L1060 60 L1130 48 L1200 76 L1200 120 Z"
-        fill="currentColor"
-        opacity="0.5"
-      />
-      <path
-        d="M0 120 L0 104 L120 82 L210 98 L330 70 L420 96 L520 64 L640 100 L760 72 L880 98 L1000 66 L1100 94 L1200 84 L1200 120 Z"
-        fill="currentColor"
-      />
-    </svg>
   );
 }
 

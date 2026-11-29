@@ -123,7 +123,12 @@ export function SearchPage() {
 function ResultRow({ hit }: { hit: Hit }) {
   const { t, locale } = useT();
   const { node, group, program, subject, trail } = hit;
-  const to = group === "topics" ? `/learn/${node.id}` : `/subjects/${subject.id}`;
+  const to =
+    group === "topics"
+      ? `/learn/${node.id}`
+      : group === "chapters"
+        ? `/chapters/${node.id}`
+        : `/subjects/${subject.id}`;
   const where = [locale === "ne" ? program.nameNe : program.nameEn, ...trail.map((n) => titleOf(n, locale))];
   const soon = group === "topics" && !hasLearning(node);
   return (

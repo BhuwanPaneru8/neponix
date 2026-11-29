@@ -230,6 +230,7 @@ export function ItemsPage() {
           <option value="question">Questions</option>
           <option value="lesson">Lessons</option>
           <option value="note">Notes</option>
+          <option value="document">Documents (PDF)</option>
         </select>
         <label className="check">
           <input
@@ -388,7 +389,7 @@ function NewItemMenu({ openOnMount }: { openOnMount: boolean }) {
       return api.createItem(
         isQuestion
           ? { kind: "question", questionType: choice as QuestionType }
-          : { kind: choice as "lesson" | "note", questionType: null },
+          : { kind: choice as "lesson" | "note" | "document", questionType: null },
       );
     },
     onSuccess: (version) => navigate(`/items/${version.itemId}`),
@@ -444,6 +445,17 @@ function NewItemMenu({ openOnMount }: { openOnMount: boolean }) {
             </span>
             <span>
               Note<small>Short revision note or formula sheet</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="menu__item"
+            onClick={() => create.mutate("document")}
+          >
+            <TypeIcon kind="document" />
+            <span>
+              Document (PDF)<small>Notes, model paper, solutions or syllabus as a file</small>
             </span>
           </button>
           {create.error ? <ErrorNote error={create.error} /> : null}

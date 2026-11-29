@@ -18,15 +18,17 @@ export function MetaEditor({
   meta,
   isQuestion,
   onChange,
+  titleHint = "Shown in Studio lists",
 }: {
   meta: ItemMeta;
   isQuestion: boolean;
+  titleHint?: string;
   onChange: (m: ItemMeta) => void;
 }) {
   const num = (v: string) => (v === "" ? undefined : Number(v));
   return (
     <div className="row row--wrap">
-      <Field label="Title" hint="Shown in Studio lists">
+      <Field label="Title" hint={titleHint}>
         <input
           value={meta.title ?? ""}
           onChange={(e) => onChange(withField(meta, "title", e.target.value))}

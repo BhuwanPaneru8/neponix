@@ -85,13 +85,14 @@ Work done outside the planned sequence (learner accounts and sync, staff governa
 |---|---|
 | ✅ Implemented | Learner data export and account deletion (D-066); Mastery and revision; mocks; offline chapter packs; optional learner accounts with a consent gate; cloud sync; staff governance; audit log page; mistake-report triage page; classrooms; platform notices; BS dates |
 | ⚠️ Partial | Guardian consent is declared, not verified (needs the SMS gateway); BS table verified only at year starts; classroom activity counts are platform-wide |
-| ⚠️ Partial | Public website (D-067): open pages, landing, site navigation, search, About and Privacy are done; every learner screen has a wide-screen layout (lesson with chapter panel, practice by chapter, two-column Me); prerendering and sitemaps for search engines are not |
+| ⚠️ Partial | Public website (D-067): open pages, landing, site navigation, search, About and Privacy are done; every learner screen has a wide-screen layout (lesson with chapter panel, practice by chapter, two-column Me); live sitemap, robots.txt, per-page metadata, structured data and a default link preview are done (D-068); per-page link previews for apps that don't run JavaScript are not |
 | ❌ Not implemented | hosting, staging, backups, error tracking (ADR-0002); payments; analytics metric definitions; video (L-05) |
 | 🧾 Debt | Indexes, CHECKs and triggers from migrations 0003–0007 are not modelled in the Drizzle schema (harmless; document them when touched); classrooms SQL belongs in a `repo.ts` (D-062); staff_role enum order differs between the database and the schema |
 
 **Next, in order (charter P0 first):**
+0. **From the NoteSwift benchmark (D-074):** ✅ chapter resources: the chapter page (D-075). ✅ PDF document files (D-076). Next: a bulk import of the founder's PDFs, then Today's practice (P0), then saved items and a weekly goal (P1), then teacher-scheduled class tests (P1). These need no server, so they come before hosting.
 1. **Ship-readiness:** ✅ ADR-0002 hosting decided (Oracle Always Free) and the deploy kit was verified locally (`deploy/`). ✅ Account deletion and data export (D-066). Still to do: **the server itself**. Oracle has no free Arm capacity in Hyderabad, a retry script (`deploy/oci-launch.sh`) is waiting for it, and a Nepali VPS paid in rupees is the fallback. Then the first deploy, the offsite backup remote, uptime alerts and error tracking. Video host and SMS gateway are still open.
-2. **SEO for the public website (charter Part H):** the site structure is done (D-067); still needed: prerendered HTML for subject, chapter and lesson pages so search engines can read them, with sitemaps and bilingual metadata.
+2. **SEO for the public website (charter Part H):** the site structure (D-067) and the search-engine foundation (D-068) are done; still needed: per-page link previews for Facebook, Viber and WhatsApp (edge tag injection or prerendering), then submitting the sitemap in Google Search Console once the site is live.
 3. **Real content pipeline:** load the Class 10 Compulsory Maths master sheet and model papers through CSV import and review in Studio.
 4. **M5 Android:** a packaged app (TWA) once staging exists.
 

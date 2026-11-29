@@ -9,6 +9,8 @@ import { defineConfig } from "vitest/config";
 
 // The API the dev and preview servers forward /v1 to. End-to-end tests point it at their own API.
 const api = process.env.API_PROXY_TARGET ?? "http://localhost:4010";
+// The public site address for link-preview tags in index.html (D-068); set it when building for a server.
+process.env.VITE_SITE_URL ||= "http://localhost:5183";
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const LEGACY_KATEX_FONT_RE = /,?\s*url\([^)]+\.(?:woff|ttf)\)\s*format\(["'](?:woff|truetype)["']\)/g;
 

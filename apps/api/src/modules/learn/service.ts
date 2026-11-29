@@ -2,8 +2,10 @@ import {
   type Catalog,
   type ChapterPack,
   type ChapterPackPracticeSet,
+  type ChapterResources,
   type CheckAnswer,
   type CreateContentReport,
+  chapterResources,
   extractPackMediaUrls,
   type Node,
   type NodeCounts,
@@ -19,12 +21,13 @@ import { notFound } from "../../lib/errors.js";
 import type { AcademicsService } from "../academics/service.js";
 import type { ContentService } from "../content/service.js";
 
-const ZERO: NodeCounts = { lessons: 0, notes: 0, examples: 0, practice: 0 };
+const ZERO: NodeCounts = { lessons: 0, notes: 0, examples: 0, practice: 0, resources: 0 };
 const add = (a: NodeCounts, b: NodeCounts): NodeCounts => ({
   lessons: a.lessons + b.lessons,
   notes: a.notes + b.notes,
   examples: a.examples + b.examples,
   practice: a.practice + b.practice,
+  resources: a.resources + b.resources,
 });
 const pathNode = (n: Node): PathNode => ({
   id: n.id,
@@ -120,6 +123,57 @@ export function createLearnService(academics: AcademicsService, content: Content
     };
   }
 
+  /** Loads a chapter subtree with its published items and practice, as one offline pack. */
+  async function buildChapterPack(chapterId: string, { refuseSubject = false } = {}): Promise<ChapterPack> {
+    const curriculumId = await academics.curriculumOfNode(chapterId);
+    if (!curriculumId) throw notFound("Chapter");
+    const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const root = byId.get(chapterId);
+    if (!root || (refuseSubject && root.kind === "subject")) throw notFound("Chapter");
+    const counts = await rolledUpCounts(nodes);
+
+    const subtree: Node[] = [];
+    const seen = new Set<string>();
+    const visit = (node: Node) => {
+      if (seen.has(node.id)) return;
+      seen.add(node.id);
+      subtree.push(node);
+      for (const child of nodes.filter((n) => n.parentId === node.id).sort(byPosition)) {
+        visit(child);
+      }
+    };
+    visit(root);
+
+    const nodePages = await Promise.all(
+      subtree.map((n) => buildNodePage(n, curriculumId, nodes, byId, counts)),
+    );
+    const order = subtree.map((n) => n.id);
+    const questions = await content.practiceOnNodes(order);
+    const byNode = new Map<string, PracticeQuestion[]>();
+    for (const q of questions) {
+      const list = byNode.get(q.nodeId) ?? [];
+      list.push(q);
+      byNode.set(q.nodeId, list);
+    }
+    const practiceSets: ChapterPackPracticeSet[] = [];
+    for (const id of order) {
+      const list = byNode.get(id);
+      if (list && list.length > 0) practiceSets.push({ nodeId: id, questions: list });
+    }
+
+    return {
+      packVersion: 1,
+      chapterId,
+      generatedAt: new Date().toISOString(),
+      chapter: pathNode(root),
+      nodes: nodePages,
+      practiceSets,
+      mediaUrls: extractPackMediaUrls(nodePages, practiceSets),
+      itemCount: nodePages.reduce((sum, p) => sum + p.items.length, 0),
+    };
+  }
+
   return {
     catalog: async (): Promise<Catalog> => ({ programs: await academics.catalog() }),
 
@@ -146,55 +200,14 @@ export function createLearnService(academics: AcademicsService, content: Content
     },
 
     /** Bundles an entire chapter subtree (lessons, notes, worked examples, practice) for offline storage. */
-    chapterPack: async (chapterId: string): Promise<ChapterPack> => {
-      const curriculumId = await academics.curriculumOfNode(chapterId);
-      if (!curriculumId) throw notFound("Chapter");
-      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
-      const byId = new Map(nodes.map((n) => [n.id, n]));
-      const root = byId.get(chapterId);
-      if (!root) throw notFound("Chapter");
-      const counts = await rolledUpCounts(nodes);
+    chapterPack: (chapterId: string) => buildChapterPack(chapterId),
 
-      const subtree: Node[] = [];
-      const seen = new Set<string>();
-      const visit = (node: Node) => {
-        if (seen.has(node.id)) return;
-        seen.add(node.id);
-        subtree.push(node);
-        for (const child of nodes.filter((n) => n.parentId === node.id).sort(byPosition)) {
-          visit(child);
-        }
-      };
-      visit(root);
-
-      const nodePages = await Promise.all(
-        subtree.map((n) => buildNodePage(n, curriculumId, nodes, byId, counts)),
-      );
-      const order = subtree.map((n) => n.id);
-      const questions = await content.practiceOnNodes(order);
-      const byNode = new Map<string, PracticeQuestion[]>();
-      for (const q of questions) {
-        const list = byNode.get(q.nodeId) ?? [];
-        list.push(q);
-        byNode.set(q.nodeId, list);
-      }
-      const practiceSets: ChapterPackPracticeSet[] = [];
-      for (const id of order) {
-        const list = byNode.get(id);
-        if (list && list.length > 0) practiceSets.push({ nodeId: id, questions: list });
-      }
-
-      return {
-        packVersion: 1,
-        chapterId,
-        generatedAt: new Date().toISOString(),
-        chapter: pathNode(root),
-        nodes: nodePages,
-        practiceSets,
-        mediaUrls: extractPackMediaUrls(nodePages, practiceSets),
-        itemCount: nodePages.reduce((sum, p) => sum + p.items.length, 0),
-      };
-    },
+    /**
+     * A chapter's topics, notes, worked examples and practice summary in one response (D-075).
+     * Subjects are refused: they would be the whole syllabus, which the outline already covers.
+     */
+    chapterResources: async (chapterId: string): Promise<ChapterResources> =>
+      chapterResources(await buildChapterPack(chapterId, { refuseSubject: true })),
 
     report: (input: CreateContentReport) => content.createReport(input, null),
 
