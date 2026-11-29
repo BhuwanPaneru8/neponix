@@ -15,9 +15,20 @@ async function returningLearner(page: Page, locale: "ne" | "en" = "ne") {
   }, locale);
 }
 
+/** A bottom-tab link (on a phone the same words also appear in the footer). */
+const tab = (page: Page, name: string) => page.locator(".tabbar").getByRole("link", { name, exact: true });
+
 test("J-A: first visit to the first lesson, without an account", async ({ page }) => {
   const started = Date.now();
   await page.goto("/");
+  // Visitors see what Neponix is first; personalising is one tap away, never forced (D-067).
+  await expect(
+    page.getByRole("heading", { level: 1, name: "राम्रोसँग सिक्नुहोस्। अझ धेरै हासिल गर्नुहोस्।" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: /पढ्न सुरु गर्नुहोस्/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/welcome$/);
   await expect(page.getByRole("heading", { name: "कुन भाषामा पढ्न चाहनुहुन्छ?" })).toBeVisible();
   await expect(page.getByText("खाता बनाउनु पर्दैन।")).toBeVisible();
@@ -45,7 +56,7 @@ test("J-A: first visit to the first lesson, without an account", async ({ page }
   await page.getByRole("link", { name: /अर्को शीर्षक/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "दुई समूहका समस्या" })).toBeVisible();
 
-  await page.getByRole("link", { name: "गृह", exact: true }).click();
+  await tab(page, "गृह").click();
   await expect(page.getByRole("link", { name: /पढाइ जारी राख्नुहोस्/ })).toContainText("दुई समूहका समस्या");
   await expect(page.getByText("१/३ शीर्षक पूरा").first()).toBeVisible();
 });
@@ -53,13 +64,13 @@ test("J-A: first visit to the first lesson, without an account", async ({ page }
 test("the whole app switches to English, and lessons can be read in either language", async ({ page }) => {
   await returningLearner(page);
   await page.goto("/me");
-  await page.getByRole("button", { name: "English" }).click();
-  await page.getByRole("link", { name: "Subjects", exact: true }).click();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await tab(page, "Subjects").click();
   await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
   await page.getByRole("link", { name: /Compulsory Mathematics/ }).click();
   await page.getByRole("link", { name: "Venn diagrams" }).click();
   await expect(page.getByText(/A Venn diagram shows sets/)).toBeVisible();
-  await page.getByRole("button", { name: "नेपाली" }).click();
+  await page.getByRole("button", { name: "नेपाली", exact: true }).click();
   await expect(page.getByText(/भेन चित्रले समूहहरूलाई/)).toBeVisible();
 });
 
@@ -166,7 +177,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/");
     await expect(page.getByRole("link", { name: /यहाँबाट सुरु गर्नुहोस्/ })).toBeVisible();
     await check("home");
-    await page.getByRole("link", { name: "विषय", exact: true }).click();
+    await tab(page, "विषय").click();
     await expect(page.getByRole("heading", { name: "विषयहरू" })).toBeVisible();
     await check("subjects");
     await page.getByRole("link", { name: /अनिवार्य गणित/ }).click();
@@ -175,12 +186,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("link", { name: "भेन चित्र" }).click();
     await expect(page.locator(".katex").first()).toBeVisible();
     await check("lesson");
-    await page.getByRole("link", { name: "म", exact: true }).click();
+    await tab(page, "म").click();
     await check("me");
     await page.getByRole("link", { name: /साइन इन वा खाता बनाउनुहोस्/ }).click();
     await expect(page.getByRole("heading", { name: "विद्यार्थी खाता" })).toBeVisible();
     await check("account");
-    await page.getByRole("link", { name: "अभ्यास", exact: true }).click();
+    await tab(page, "अभ्यास").click();
     await check("practice tab");
     await page.goto("/progress");
     await check("progress");
@@ -194,6 +205,22 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "जाँच गर्नुहोस्" }).click();
     await expect(page.locator(".feedback")).toBeVisible();
     await check("practice feedback");
+    await page.goto("/exams");
+    await expect(page.getByRole("heading", { level: 1, name: "मोडेल परीक्षा" })).toBeVisible();
+    await check("exams");
+    await page.goto("/search?q=समूह");
+    await expect(page.getByText(/नतिजा/)).toBeVisible();
+    await check("search");
+    await page.goto("/privacy");
+    await check("privacy");
+    // The visitor landing page.
+    await page.evaluate(() => {
+      const prefs = JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}");
+      localStorage.setItem("learn.prefs.v1", JSON.stringify({ ...prefs, onboarded: false }));
+    });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await check("landing");
   });
 }
 
@@ -203,7 +230,7 @@ test("M5: downloads a chapter pack and reads its lesson offline", async ({ page,
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
 
-  await page.getByRole("link", { name: "Subjects", exact: true }).click();
+  await tab(page, "Subjects").click();
   await expect(page).toHaveURL(/\/subjects$/);
   await page.locator(".subject-card", { hasText: "Compulsory Mathematics" }).click();
   await page.getByRole("button", { name: "Save offline" }).first().click();
@@ -213,7 +240,7 @@ test("M5: downloads a chapter pack and reads its lesson offline", async ({ page,
   await expect(page.getByRole("heading", { name: "Downloaded chapters" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Sets/ })).toBeVisible();
 
-  await page.getByRole("link", { name: "Subjects", exact: true }).click();
+  await tab(page, "Subjects").click();
   await expect(page).toHaveURL(/\/subjects$/);
   await page.locator(".subject-card", { hasText: "Compulsory Mathematics" }).click();
   await expect(page).toHaveURL(/\/subjects\/.+/);

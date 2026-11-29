@@ -1,4 +1,5 @@
 import {
+  AccountExport,
   AdminStaffQuery,
   AdminStaffRecord,
   ConsentRecord,
@@ -15,6 +16,7 @@ import {
   SuspendStaffRequest,
   UpdateStaffRolesRequest,
 } from "@elearning/contracts";
+import rateLimit, { type FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
@@ -138,8 +140,20 @@ export function identityRoutes(identity: IdentityService, auth: AuthResolver): F
 }
 
 /** Learner consent endpoints (S-06, M6), mounted under `/v1`. */
-export function learnerIdentityRoutes(identity: IdentityService, auth: AuthResolver): FastifyPluginAsyncZod {
+export function learnerIdentityRoutes(
+  identity: IdentityService,
+  auth: AuthResolver,
+  exportSources: Parameters<IdentityService["exportAccount"]>[1],
+  rateLimitStore?: FastifyRateLimitStoreCtor,
+): FastifyPluginAsyncZod {
   return async (app) => {
+    await app.register(rateLimit, {
+      global: false,
+      skipOnError: true,
+      hook: "preHandler",
+      keyGenerator: (request) => request.user?.id ?? request.ip,
+      ...(rateLimitStore ? { store: rateLimitStore } : {}),
+    });
     const authed = { onRequest: requireUser(auth) };
     const actor = (request: { user?: AuthUser }): AuthUser => {
       if (!request.user) throw new Error("user guard did not run");
@@ -150,6 +164,22 @@ export function learnerIdentityRoutes(identity: IdentityService, auth: AuthResol
       if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
       return payload;
     });
+
+    // Download everything the server holds about the signed-in learner (D-066).
+    app.get(
+      "/me/export",
+      {
+        ...authed,
+        config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+        schema: { tags: ["identity"], response: { 200: AccountExport } },
+      },
+      async (req, reply) => {
+        const data = await identity.exportAccount(actor(req).id, exportSources);
+        const day = data.exportedAt.slice(0, 10);
+        reply.header("content-disposition", `attachment; filename="neponix-my-data-${day}.json"`);
+        return data;
+      },
+    );
 
     app.get(
       "/consents",

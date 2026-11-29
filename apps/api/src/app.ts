@@ -157,15 +157,17 @@ export async function buildApp({
       await v1.register(publicOpsRoutes(db));
       await v1.register(learnRoutes(createLearnService(academics, content), rateLimitStore));
       await v1.register(assessmentPublicRoutes(assessment, rateLimitStore));
-      await v1.register(learnerIdentityRoutes(identity, auth));
-      await v1.register(classroomStudentRoutes(classrooms, auth, rateLimitStore));
+      const sync = createSyncService(db, { assertMayStoreLearningData: identity.assertMayStoreLearningData });
       await v1.register(
-        syncRoutes(
-          createSyncService(db, { assertMayStoreLearningData: identity.assertMayStoreLearningData }),
+        learnerIdentityRoutes(
+          identity,
           auth,
+          { practice: sync.exportAll, classrooms: classrooms.listMine },
           rateLimitStore,
         ),
       );
+      await v1.register(classroomStudentRoutes(classrooms, auth, rateLimitStore));
+      await v1.register(syncRoutes(sync, auth, rateLimitStore));
       await v1.register(
         async (studio) => {
           studio.addHook("onRequest", async (request) => {

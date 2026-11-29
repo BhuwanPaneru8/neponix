@@ -1,14 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import {
-  createBrowserRouter,
-  createMemoryRouter,
-  Link,
-  Navigate,
-  Outlet,
-  type RouteObject,
-  useLocation,
-} from "react-router";
+import { createBrowserRouter, createMemoryRouter, Link, Outlet, type RouteObject } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { Shell } from "./components/Shell.js";
 import { ErrorState, NotFound, Skeleton } from "./components/ui.js";
@@ -48,22 +40,15 @@ function RouteError() {
   );
 }
 
-/** First-time visitors go through onboarding; there is never a forced sign-in (S-01). */
-function OnboardingGate() {
-  const prefs = usePrefs();
-  const { pathname } = useLocation();
-  if (!prefs.onboarded && pathname !== "/help") return <Navigate to="/welcome" replace />;
-  return <Outlet />;
-}
-
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
     errorElement: <RouteError />,
     children: [
+      // Personalising (language, subjects) is an offer, never a gate: every page is open to
+      // visitors, so lessons can be read and shared without any setup (D-067, S-01).
       { path: "/welcome", element: <Onboarding /> },
       {
-        element: <OnboardingGate />,
         children: [
           {
             // Practice runs in focus mode, outside the tab bar.
@@ -82,6 +67,26 @@ export const routes: RouteObject[] = [
             children: [
               { path: "/", element: <Home /> },
               { path: "/subjects", element: <Subjects /> },
+              {
+                path: "/search",
+                lazy: async () => ({ Component: (await import("./pages/Search.js")).SearchPage }),
+                hydrateFallbackElement: <Skeleton lines={4} />,
+              },
+              {
+                path: "/exams",
+                lazy: async () => ({ Component: (await import("./pages/Exams.js")).Exams }),
+                hydrateFallbackElement: <Skeleton lines={4} />,
+              },
+              {
+                path: "/about",
+                lazy: async () => ({ Component: (await import("./pages/Info.js")).About }),
+                hydrateFallbackElement: <Skeleton lines={4} />,
+              },
+              {
+                path: "/privacy",
+                lazy: async () => ({ Component: (await import("./pages/Info.js")).Privacy }),
+                hydrateFallbackElement: <Skeleton lines={4} />,
+              },
               { path: "/subjects/:id", element: <SubjectPage /> },
               {
                 path: "/learn/:id",

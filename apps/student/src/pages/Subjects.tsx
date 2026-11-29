@@ -2,16 +2,17 @@ import type { OutlineNode } from "@elearning/contracts";
 import { computeTopicMastery, type MasteryStatus, type TopicMastery } from "@elearning/contracts/mastery";
 import { Check, CheckCircle2, ChevronRight, Circle, Download, PencilLine } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
-import { AppBar } from "../components/Shell.js";
-import { ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
-import { useOfflinePacks, useOutline } from "../lib/data.js";
+import { Link, useParams, useSearchParams } from "react-router";
+import { Breadcrumbs, ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
+import { HttpError } from "../lib/api.js";
+import { useCurriculum, useNodePage, useOfflinePacks, useOutlineOf } from "../lib/data.js";
 import { otherTitleOf, type StringKey, titleOf, useT } from "../lib/i18n.js";
 import type { DownloadedPackMeta } from "../lib/offline-packs.js";
 import { hasLearning, topicsInOrder } from "../lib/outline.js";
 import { allResponses, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { subjectStyle } from "../lib/subjects.js";
+import { useDocumentTitle } from "../lib/title.js";
 import { SubjectCard } from "./Home.js";
 
 const MASTERY_LABEL: Record<MasteryStatus, StringKey> = {
@@ -20,22 +21,49 @@ const MASTERY_LABEL: Record<MasteryStatus, StringKey> = {
   strong: "masteryStrong",
 };
 
-/** Subjects (screen 3). */
+/**
+ * Subjects (screen 3), by class. `?class=<program code>` picks the class shown, so every class has
+ * a shareable address; browsing another class never changes the learner's own choice (D-067).
+ */
 export function Subjects() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const prefs = usePrefs();
-  const { outline, catalog, isLoading, retry } = useOutline();
+  const [params] = useSearchParams();
+  const { catalog, program: own } = useCurriculum();
+  const programs = catalog.data?.programs ?? [];
+  const program = programs.find((p) => p.code === params.get("class")) ?? own;
+  const outline = useOutlineOf(program?.curriculumId ?? null);
   const done = new Set(prefs.doneTopics);
+  useDocumentTitle(
+    program
+      ? `${t("subjectsTitle")} · ${locale === "ne" ? program.nameNe : program.nameEn}`
+      : t("subjectsTitle"),
+  );
   return (
-    <div className="page">
+    <div className="page page--wide">
       <h1 className="page-title">{t("subjectsTitle")}</h1>
       <p className="muted page-sub">{t("subjectsIntro")}</p>
+      {programs.length > 1 ? (
+        <nav className="class-tabs" aria-label={t("classPicker")}>
+          {programs.map((p) => (
+            <Link
+              key={p.id}
+              to={`/subjects?class=${encodeURIComponent(p.code)}`}
+              className="class-tabs__tab"
+              aria-current={p.id === program?.id ? "page" : undefined}
+              replace
+            >
+              {locale === "ne" ? p.nameNe : p.nameEn}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       {catalog.error || outline.error ? (
-        <ErrorState onRetry={() => void retry()} />
-      ) : isLoading ? (
+        <ErrorState onRetry={() => void (catalog.error ? catalog.refetch() : outline.refetch())} />
+      ) : catalog.isPending || outline.isPending ? (
         <Skeleton lines={4} />
       ) : (
-        <div className="stack">
+        <div className="subject-grid">
           {outline.data?.subjects.map((s) => (
             <SubjectCard key={s.id} subject={s} done={done} />
           ))}
@@ -50,18 +78,31 @@ export function SubjectPage() {
   const { id = "" } = useParams();
   const prefs = usePrefs();
   const { sessions } = usePractice();
-  const { outline, catalog, isLoading, retry } = useOutline();
+  const { t, locale } = useT();
+  // The subject's own class comes from the subject itself, so any link to it works (D-067).
+  const nodePage = useNodePage(id);
+  const curriculumId = nodePage.data?.node.curriculumId ?? null;
+  const outline = useOutlineOf(curriculumId);
+  const { catalog } = useCurriculum();
+  const program = catalog.data?.programs.find((p) => p.curriculumId === curriculumId);
   const { byChapterId, downloadPack } = useOfflinePacks();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
-  if (catalog.error || outline.error) return <ErrorState onRetry={() => void retry()} />;
-  if (isLoading)
+  const subject = outline.data?.subjects.find((s) => s.id === id);
+  useDocumentTitle(subject ? titleOf(subject, locale) : null);
+  if (nodePage.error instanceof HttpError && nodePage.error.status === 404) return <NotFound />;
+  if (nodePage.error || outline.error)
+    return (
+      <div className="page">
+        <ErrorState onRetry={() => void (nodePage.error ? nodePage.refetch() : outline.refetch())} />
+      </div>
+    );
+  if (nodePage.isPending || outline.isPending)
     return (
       <div className="page">
         <Skeleton lines={6} />
       </div>
     );
-  const subject = outline.data?.subjects.find((s) => s.id === id);
   if (!subject) return <NotFound />;
   const done = new Set(prefs.doneTopics);
   const topics = topicsInOrder([subject]).filter(({ topic }) => hasLearning(topic));
@@ -82,28 +123,45 @@ export function SubjectPage() {
   };
 
   return (
-    <div className="page">
-      <AppBar back="/subjects" />
-      <SubjectHeader
-        subject={subject}
-        done={topics.filter(({ topic }) => done.has(topic.id)).length}
-        total={topics.length}
+    <div className="page page--wide">
+      <Breadcrumbs
+        items={[
+          { label: t("navSubjects"), to: "/subjects" },
+          ...(program
+            ? [
+                {
+                  label: locale === "ne" ? program.nameNe : program.nameEn,
+                  to: `/subjects?class=${encodeURIComponent(program.code)}`,
+                },
+              ]
+            : []),
+          { label: titleOf(subject, locale) },
+        ]}
       />
-      <ol className="chapters">
-        {subject.children.map((chapter, i) => (
-          <Chapter
-            key={chapter.id}
-            chapter={chapter}
-            index={i + 1}
-            done={done}
-            masteryByNode={masteryByNode}
-            downloaded={byChapterId.get(chapter.id)}
-            downloading={downloadingId === chapter.id}
-            downloadFailed={failedId === chapter.id}
-            onDownload={() => void handleDownload(chapter.id)}
+      <div className="subject-layout">
+        <div className="subject-layout__side">
+          <SubjectHeader
+            subject={subject}
+            done={topics.filter(({ topic }) => done.has(topic.id)).length}
+            total={topics.length}
           />
-        ))}
-      </ol>
+        </div>
+        <ol className="chapters">
+          {subject.children.map((chapter, i) => (
+            <Chapter
+              key={chapter.id}
+              chapter={chapter}
+              index={i + 1}
+              done={done}
+              masteryByNode={masteryByNode}
+              downloaded={byChapterId.get(chapter.id)}
+              downloading={downloadingId === chapter.id}
+              downloadFailed={failedId === chapter.id}
+              onDownload={() => void handleDownload(chapter.id)}
+            />
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }

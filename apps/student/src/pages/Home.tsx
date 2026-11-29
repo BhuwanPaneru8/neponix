@@ -1,4 +1,5 @@
 import type { OutlineNode } from "@elearning/contracts";
+import { formatBsDate } from "@elearning/contracts/calendar";
 import { computeTopicMastery, dueTopics } from "@elearning/contracts/mastery";
 import {
   ArrowRight,
@@ -11,7 +12,6 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Link } from "react-router";
-import { Logo } from "../components/Logo.js";
 import { EmptyState, ErrorState, Progress } from "../components/ui.js";
 import { computeStudyActivity } from "../lib/activity.js";
 import { useOutline } from "../lib/data.js";
@@ -20,16 +20,25 @@ import { hasLearning, type TopicRef, topicsInOrder } from "../lib/outline.js";
 import { allResponses, mistakesOf, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { subjectStyle } from "../lib/subjects.js";
+import { useDocumentTitle } from "../lib/title.js";
+import { Landing } from "./Landing.js";
 
 function greetingKey() {
   const hour = new Date().getHours();
   return hour < 12 ? "greetingMorning" : hour < 17 ? "greetingDay" : "greetingEvening";
 }
 
-/** Home (screen 2): what to do next, the path ahead, then the learner's subjects with progress. */
+/** Home: the landing page for visitors, the learner's own dashboard once they have personalised. */
 export function Home() {
+  const prefs = usePrefs();
+  return prefs.onboarded ? <Dashboard /> : <Landing />;
+}
+
+/** Learner home (screen 2): what to do next, the path ahead, then their subjects with progress. */
+function Dashboard() {
   const { t, locale } = useT();
   const prefs = usePrefs();
+  useDocumentTitle(t("navHome"));
   const { outline, catalog } = useOutline();
   const { sessions } = usePractice();
   const mistakeCount = mistakesOf(sessions).length;
@@ -70,126 +79,123 @@ export function Home() {
   const allDone = ready.length > 0 && !firstOpen;
 
   return (
-    <div className="page home">
-      <header className="home__top">
-        <span className="brand-lockup">
-          <Logo size={32} />
-          <span className="brand-lockup__name">{t("appName")}</span>
-        </span>
-        {masteries.length > 0 ? (
-          <Link to="/progress" className="section__link">
-            {t("seeProgress")}
-          </Link>
-        ) : null}
-      </header>
+    <div className="page page--wide home">
       <div className="home-hero">
-        <p className="home-hero__greeting">{t(greetingKey())}</p>
+        <p className="home-hero__greeting">
+          {t(greetingKey())}
+          <span className="home-hero__date"> · {formatBsDate(new Date(), locale)}</span>
+        </p>
         <h1 className="home-hero__title">{t("homeIntro")}</h1>
       </div>
-
-      {activity.streakDays > 0 || activity.todayQuestions > 0 ? (
-        <Link to="/progress" className="activity-strip">
-          <div className="activity-strip__meta">
-            <span className="activity-strip__streak">
-              <Flame size={16} aria-hidden />
-              {t(activity.streakDays === 1 ? "streakDay1" : "streakDays", { n: activity.streakDays })}
-            </span>
-            <span className="activity-strip__today">
-              {t(activity.todayQuestions === 1 ? "todayQuestion1" : "todayQuestions", {
-                n: activity.todayQuestions,
-              })}
-            </span>
-          </div>
-          <div className="activity-strip__days" aria-hidden>
-            {activity.weekDays.map((day) => (
-              <span
-                key={day.dayKey}
-                className={`activity-day${day.count > 0 ? " activity-day--done" : ""}${day.isToday ? " activity-day--today" : ""}`}
-              >
-                <span className="activity-day__dot" />
-                <span className="activity-day__label">{weekdayLabels[day.weekday] ?? ""}</span>
-              </span>
-            ))}
-          </div>
-        </Link>
-      ) : null}
 
       {outline.isPending || catalog.isPending ? (
         <HomeSkeleton />
       ) : (
-        <>
-          {current ? (
-            <Link to={`/learn/${current.topic.id}`} className="next-card">
-              <span className="next-card__eyebrow">
-                {continuing ? t("continueLearning") : t("startHere")}
-              </span>
-              <span className="next-card__title">{titleOf(current.topic, locale)}</span>
-              <span className="next-card__meta">
-                {titleOf(current.subject, locale)} · {titleOf(current.parent, locale)}
-              </span>
-              <span className="next-card__cta">
-                <PlayCircle size={20} aria-hidden />
-                {t("openLesson")}
-                <ArrowRight size={18} aria-hidden />
-              </span>
-            </Link>
-          ) : null}
-          {allDone ? (
-            <div className="notice notice--success">
-              <CheckCircle2 size={20} aria-hidden />
-              <p>{t("allTopicsDone")}</p>
-            </div>
-          ) : null}
-          {dueCount > 0 ? (
-            <Link to="/practice/revision" className="home-mistakes home-revision">
-              <span className="home-mistakes__icon" aria-hidden>
-                <RefreshCw size={18} />
-              </span>
-              <span className="home-mistakes__text">
-                <strong>{t("revisionTitle")}</strong>
-                <span>{t(dueCount === 1 ? "revisionDueCount1" : "revisionDueCount", { n: dueCount })}</span>
-              </span>
-              <ChevronRight size={18} aria-hidden className="home-mistakes__chevron" />
-            </Link>
-          ) : null}
-          {mistakeCount > 0 ? (
-            <Link to="/practice/mistakes" className="home-mistakes">
-              <span className="home-mistakes__icon" aria-hidden>
-                <RotateCcw size={18} />
-              </span>
-              <span className="home-mistakes__text">
-                <strong>{t("mistakesTitle")}</strong>
-                <span>{t(mistakeCount === 1 ? "mistakesCount1" : "mistakesCount", { n: mistakeCount })}</span>
-              </span>
-              <ChevronRight size={18} aria-hidden className="home-mistakes__chevron" />
-            </Link>
-          ) : null}
-
-          {upNext.length > 0 ? (
-            <section className="section">
-              <h2 className="section__title">{t("upNext")}</h2>
-              <ol className="path">
-                {upNext.map((ref, i) => (
-                  <PathStep key={ref.topic.id} refItem={ref} n={i + 1} />
-                ))}
-              </ol>
-            </section>
-          ) : null}
-
-          <section className="section">
-            <div className="section__head">
-              <h2 className="section__title">{t("yourSubjects")}</h2>
-              <Link to="/subjects" className="section__link">
-                {t("allSubjects")}
+        <div className="home-grid">
+          <div className="home-grid__main">
+            {current ? (
+              <Link to={`/learn/${current.topic.id}`} className="next-card">
+                <span className="next-card__eyebrow">
+                  {continuing ? t("continueLearning") : t("startHere")}
+                </span>
+                <span className="next-card__title">{titleOf(current.topic, locale)}</span>
+                <span className="next-card__meta">
+                  {titleOf(current.subject, locale)} · {titleOf(current.parent, locale)}
+                </span>
+                <span className="next-card__cta">
+                  <PlayCircle size={20} aria-hidden />
+                  {t("openLesson")}
+                  <ArrowRight size={18} aria-hidden />
+                </span>
               </Link>
-            </div>
-            <div className="stack">
-              {mine.map((s) => (
-                <SubjectCard key={s.id} subject={s} done={done} />
-              ))}
-            </div>
-          </section>
-        </>
+            ) : null}
+            {allDone ? (
+              <div className="notice notice--success">
+                <CheckCircle2 size={20} aria-hidden />
+                <p>{t("allTopicsDone")}</p>
+              </div>
+            ) : null}
+            {dueCount > 0 ? (
+              <Link to="/practice/revision" className="home-mistakes home-revision">
+                <span className="home-mistakes__icon" aria-hidden>
+                  <RefreshCw size={18} />
+                </span>
+                <span className="home-mistakes__text">
+                  <strong>{t("revisionTitle")}</strong>
+                  <span>{t(dueCount === 1 ? "revisionDueCount1" : "revisionDueCount", { n: dueCount })}</span>
+                </span>
+                <ChevronRight size={18} aria-hidden className="home-mistakes__chevron" />
+              </Link>
+            ) : null}
+            {mistakeCount > 0 ? (
+              <Link to="/practice/mistakes" className="home-mistakes">
+                <span className="home-mistakes__icon" aria-hidden>
+                  <RotateCcw size={18} />
+                </span>
+                <span className="home-mistakes__text">
+                  <strong>{t("mistakesTitle")}</strong>
+                  <span>
+                    {t(mistakeCount === 1 ? "mistakesCount1" : "mistakesCount", { n: mistakeCount })}
+                  </span>
+                </span>
+                <ChevronRight size={18} aria-hidden className="home-mistakes__chevron" />
+              </Link>
+            ) : null}
+
+            {upNext.length > 0 ? (
+              <section className="section">
+                <h2 className="section__title">{t("upNext")}</h2>
+                <ol className="path">
+                  {upNext.map((ref, i) => (
+                    <PathStep key={ref.topic.id} refItem={ref} n={i + 1} />
+                  ))}
+                </ol>
+              </section>
+            ) : null}
+          </div>
+          <aside className="home-grid__aside">
+            {activity.streakDays > 0 || activity.todayQuestions > 0 ? (
+              <Link to="/progress" className="activity-strip">
+                <div className="activity-strip__meta">
+                  <span className="activity-strip__streak">
+                    <Flame size={16} aria-hidden />
+                    {t(activity.streakDays === 1 ? "streakDay1" : "streakDays", { n: activity.streakDays })}
+                  </span>
+                  <span className="activity-strip__today">
+                    {t(activity.todayQuestions === 1 ? "todayQuestion1" : "todayQuestions", {
+                      n: activity.todayQuestions,
+                    })}
+                  </span>
+                </div>
+                <div className="activity-strip__days" aria-hidden>
+                  {activity.weekDays.map((day) => (
+                    <span
+                      key={day.dayKey}
+                      className={`activity-day${day.count > 0 ? " activity-day--done" : ""}${day.isToday ? " activity-day--today" : ""}`}
+                    >
+                      <span className="activity-day__dot" />
+                      <span className="activity-day__label">{weekdayLabels[day.weekday] ?? ""}</span>
+                    </span>
+                  ))}
+                </div>
+              </Link>
+            ) : null}
+
+            <section className="section">
+              <div className="section__head">
+                <h2 className="section__title">{t("yourSubjects")}</h2>
+                <Link to="/subjects" className="section__link">
+                  {t("allSubjects")}
+                </Link>
+              </div>
+              <div className="stack">
+                {mine.map((s) => (
+                  <SubjectCard key={s.id} subject={s} done={done} />
+                ))}
+              </div>
+            </section>
+          </aside>
+        </div>
       )}
     </div>
   );

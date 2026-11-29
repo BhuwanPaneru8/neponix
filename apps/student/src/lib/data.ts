@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useSyncExternalStore } from "react";
 import { api, HttpError } from "./api.js";
 import {
@@ -62,6 +62,39 @@ export function useOutline() {
     outline,
     isLoading: catalog.isPending || (curriculumId !== null && outline.isPending),
     retry: () => (catalog.error ? catalog.refetch() : outline.refetch()),
+  };
+}
+
+/** The outline of one curriculum, whichever program it belongs to (public links, D-067). */
+export function useOutlineOf(curriculumId: string | null) {
+  return useQuery({
+    queryKey: ["outline", curriculumId],
+    queryFn: ({ signal }) => api.outline(curriculumId as string, signal),
+    enabled: curriculumId !== null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Every program with its outline, for site-wide search and the class picker (D-067). */
+export function useAllOutlines() {
+  const catalog = useQuery({
+    queryKey: ["catalog"],
+    queryFn: ({ signal }) => api.catalog(signal),
+    staleTime: 10 * 60_000,
+  });
+  const programs = catalog.data?.programs ?? [];
+  const outlines = useQueries({
+    queries: programs.map((p) => ({
+      queryKey: ["outline", p.curriculumId],
+      queryFn: ({ signal }: { signal: AbortSignal }) => api.outline(p.curriculumId, signal),
+      staleTime: 5 * 60_000,
+    })),
+  });
+  return {
+    catalog,
+    entries: programs.map((program, i) => ({ program, outline: outlines[i]?.data })),
+    isLoading: catalog.isPending || outlines.some((o) => o.isPending),
+    error: catalog.error ?? outlines.find((o) => o.error)?.error ?? null,
   };
 }
 

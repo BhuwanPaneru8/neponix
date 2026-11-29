@@ -115,6 +115,13 @@ beforeEach(() => {
       if (input === `/v1/curricula/${ids.curriculum}/outline`)
         return Response.json({ program: {}, subjects: [maths, science] });
       if (input === `/v1/nodes/${ids.venn}`) return Response.json(venPage);
+      if (input === `/v1/nodes/${ids.maths}`)
+        return Response.json({
+          node: { ...maths, children: undefined, curriculumId: ids.curriculum },
+          path: [],
+          children: [],
+          items: [],
+        });
       if (input === "/v1/reports" && init?.method === "POST") {
         reports.push(JSON.parse(String(init.body)));
         return Response.json({ id: "r" }, { status: 201 });
@@ -144,9 +151,31 @@ const onboard = (prefs: object = {}) => {
 };
 
 describe("student app", () => {
-  it("onboards in three steps without an account, then suggests where to start", async () => {
+  it("shows visitors a landing page with their class, and opens lessons without any setup", async () => {
     const user = userEvent.setup();
     render(<App initialPath="/" />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "राम्रोसँग सिक्नुहोस्। अझ धेरै हासिल गर्नुहोस्।" }),
+    ).toBeTruthy();
+    // The class picker comes from the live catalog.
+    // The class card (the footer also links each class, further down the page).
+    await user.click((await screen.findAllByRole("link", { name: /एसईई/ }))[0] as HTMLElement);
+    expect(await screen.findByRole("heading", { name: "विषयहरू" })).toBeTruthy();
+    expect(screen.getAllByText("अनिवार्य गणित").length).toBeGreaterThan(0);
+    // Nothing was forced: still not onboarded.
+    expect(JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}").onboarded).not.toBe(true);
+  });
+
+  it("finds subjects, chapters and topics from the site search, in either language", async () => {
+    render(<App initialPath="/search?q=venn" />);
+    expect(await screen.findByText(/१ नतिजा/)).toBeTruthy();
+    const result = screen.getByRole("link", { name: /भेन चित्र/ });
+    expect(result.getAttribute("href")).toBe(`/learn/${ids.venn}`);
+  });
+
+  it("onboards in three steps without an account, then suggests where to start", async () => {
+    const user = userEvent.setup();
+    render(<App initialPath="/welcome" />);
     expect(await screen.findByText("कुन भाषामा पढ्न चाहनुहुन्छ?")).toBeTruthy();
     expect(screen.getByText("खाता बनाउनु पर्दैन।")).toBeTruthy();
 
@@ -218,7 +247,7 @@ describe("student app", () => {
     render(<App initialPath="/me" />);
     await user.click(await screen.findByRole("button", { name: "नेपाली" }));
     expect(screen.getByRole("heading", { name: "म" })).toBeTruthy();
-    await user.click(screen.getByRole("link", { name: "गृह" }));
+    await user.click(screen.getAllByRole("link", { name: "गृह" })[0] as HTMLElement);
     expect(await screen.findByText("१/२ शीर्षक पूरा")).toBeTruthy();
     expect(document.documentElement.lang).toBe("ne");
   });
@@ -273,9 +302,75 @@ describe("navigation", () => {
     const user = userEvent.setup();
     render(<App initialPath="/" />);
     await screen.findByText("Start here");
-    await user.click(screen.getByRole("link", { name: "Me" }));
+    await user.click(screen.getAllByRole("link", { name: "Me" })[0] as HTMLElement);
     expect(await screen.findByRole("heading", { name: "Me" })).toBeTruthy();
-    await user.click(screen.getByRole("link", { name: "Home" }));
+    await user.click(screen.getAllByRole("link", { name: "Home" })[0] as HTMLElement);
     expect(await screen.findByText("Start here")).toBeTruthy();
+  });
+});
+
+describe("account data (D-066)", () => {
+  const signedInFetch = (deletePassword: string, calls: string[]) =>
+    vi.fn(async (input: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? "GET"} ${input}`);
+      if (input === "/v1/auth/get-session")
+        return Response.json({ user: { id: "u1", name: "Asha", email: "asha@example.com" } });
+      if (input === "/v1/catalog") return Response.json({ programs: [] });
+      if (input === "/v1/me/export")
+        return new Response(JSON.stringify({ format: "neponix-account-export" }), {
+          headers: { "content-disposition": 'attachment; filename="neponix-my-data-2026-11-29.json"' },
+        });
+      if (input === "/v1/auth/delete-user") {
+        const { password } = JSON.parse(String(init?.body));
+        return password === deletePassword
+          ? Response.json({ success: true })
+          : Response.json({ message: "Invalid password" }, { status: 400 });
+      }
+      return Response.json({ title: "Not found" }, { status: 404 });
+    });
+
+  it("downloads the learner's data as a file", async () => {
+    onboard();
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", signedInFetch("right-password-123", calls));
+    const createObjectURL = vi.fn(() => "blob:export");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(<App initialPath="/me" />);
+    await user.click(await screen.findByRole("button", { name: "Download my data" }));
+    expect(calls).toContain("GET /v1/me/export");
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  it("deletes the account only with the right password, then clears this phone", async () => {
+    onboard();
+    localStorage.setItem("learn.practice.v1", JSON.stringify({ version: 1, sessions: [{ id: "s1" }] }));
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", signedInFetch("right-password-123", calls));
+    const user = userEvent.setup();
+    render(<App initialPath="/me" />);
+    await user.click(await screen.findByRole("button", { name: "Delete my account" }));
+    const dialog = screen.getByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Delete permanently" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    expect(
+      (within(dialog).getByLabelText("Also clear progress saved on this phone") as HTMLInputElement).checked,
+    ).toBe(true);
+
+    await user.type(within(dialog).getByLabelText("Enter your password to confirm"), "wrong-password");
+    await user.click(confirm);
+    expect(await within(dialog).findByText("That password isn't right.")).toBeTruthy();
+    expect(localStorage.getItem("learn.practice.v1")).not.toBeNull();
+
+    const field = within(dialog).getByLabelText("Enter your password to confirm");
+    await user.clear(field);
+    await user.type(field, "right-password-123");
+    await user.click(confirm);
+    expect(await screen.findByText("कुन भाषामा पढ्न चाहनुहुन्छ?")).toBeTruthy();
+    expect(localStorage.getItem("learn.prefs.v1")).toBeNull();
+    expect(localStorage.getItem("learn.practice.v1")).toBeNull();
+    expect(calls.filter((c) => c === "POST /v1/auth/delete-user")).toHaveLength(2);
   });
 });

@@ -26,7 +26,7 @@ export interface AuthOptions {
 export function createAuth(options: AuthOptions) {
   const { db, environment } = options;
   const auth = betterAuth({
-    appName: "E-Learning Platform",
+    appName: "Neponix",
     baseURL: options.baseURL,
     basePath: "/v1/auth",
     secret: options.secret,
@@ -48,6 +48,29 @@ export function createAuth(options: AuthOptions) {
       maxPasswordLength: 128,
     },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
+    // Learners delete their own account with their current password (D-066). Every learner table
+    // cascades from users; audit entries keep the action but lose the actor (D-035).
+    user: {
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          if ((await identityRepo.rolesOf(db.orm, user.id)).length > 0) {
+            throw new APIError("FORBIDDEN", {
+              message: "Staff accounts are removed by an administrator.",
+            });
+          }
+        },
+        afterDelete: async (user) => {
+          // The person is gone, so the entry has no actor and no contact details.
+          await recordAudit(db.orm, {
+            actorUserId: null,
+            action: "account.deleted",
+            targetType: "user",
+            targetId: user.id,
+          });
+        },
+      },
+    },
     rateLimit: {
       enabled: environment !== "test",
       window: 60,
@@ -56,11 +79,19 @@ export function createAuth(options: AuthOptions) {
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 10 },
         "/change-password": { window: 60, max: 5 },
+        "/delete-user": { window: 60, max: 5 },
       },
     },
     hooks: {
       // Enforce revoking other sessions on password change server-side (SR-1) and block suspended sign-in.
       before: createAuthMiddleware(async (ctx) => {
+        // Deleting an account always needs the password, never just a session (D-066).
+        if (ctx.path.startsWith("/delete-user")) {
+          const password = (ctx.body as Record<string, unknown> | undefined)?.password;
+          if (ctx.path !== "/delete-user" || typeof password !== "string" || password.length === 0) {
+            throw new APIError("BAD_REQUEST", { message: "Enter your password to delete your account." });
+          }
+        }
         if (ctx.path === "/change-password" && ctx.body && typeof ctx.body === "object") {
           (ctx.body as Record<string, unknown>).revokeOtherSessions = true;
         }

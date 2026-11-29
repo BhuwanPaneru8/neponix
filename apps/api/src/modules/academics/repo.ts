@@ -31,7 +31,8 @@ export const academicsRepo = {
       })
       .from(programs)
       .innerJoin(curricula, and(eq(curricula.programId, programs.id), eq(curricula.status, "active")))
-      .orderBy(asc(programs.code)),
+      // The order admins set programs up in (SEE first for the launch), then code (D-067).
+      .orderBy(asc(programs.createdAt), asc(programs.code)),
 
   listPrograms: (tx: Queryable): Promise<Program[]> =>
     tx

@@ -1,0 +1,77 @@
+import { randomUUID } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
+import { createAuth } from "../src/modules/identity/auth.js";
+import { tempMediaStorage } from "./support/app.js";
+import { testDatabaseUrl, useTestDatabase } from "./support/db.js";
+
+const ORIGIN = "http://localhost:5183";
+
+describe.skipIf(!testDatabaseUrl)("learner sync", () => {
+  const ctx = useTestDatabase();
+  let app: FastifyInstance;
+  let cookie: string;
+
+  beforeEach(async () => {
+    const { resolver, routes } = createAuth({
+      db: ctx.db,
+      secret: "test-secret-that-is-at-least-32-characters-long",
+      baseURL: "http://localhost:4010",
+      trustedOrigins: [ORIGIN],
+      environment: "test",
+    });
+    app = await buildApp({
+      config: { LOG_LEVEL: "silent", CORS_ORIGINS: [ORIGIN], APP_VERSION: "test", NODE_ENV: "test" },
+      db: ctx.db,
+      auth: resolver,
+      authRoutes: routes,
+      mediaStorage: tempMediaStorage(),
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/auth/sign-up/email",
+      headers: { origin: ORIGIN, "content-type": "application/json" },
+      payload: { email: "ram@example.com", password: "correct-horse-battery-staple", name: "Ram" },
+    });
+    const raw = res.headers["set-cookie"];
+    cookie = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((c) => c.split(";")[0]).join("; ");
+    await push({}, "/v1/consents", { kind: "terms", version: "2026-v1", grantedBy: "self", birthYear: 2004 });
+  });
+
+  function push(body: object, url = "/v1/sync", payload?: object) {
+    return app.inject({
+      method: "POST",
+      url,
+      headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
+      payload: payload ?? { sessions: [], topicCompletions: [], ...body },
+    });
+  }
+
+  // Regression: a JS Date in a raw SQL fragment was sent as "Fri Nov 20 2026 …" and every
+  // topic-completion push failed with 500.
+  it("stores topic completions, and the most recent change wins", async () => {
+    const nodeId = randomUUID();
+    const first = await push({ topicCompletions: [{ nodeId, completedAt: "2026-11-20T08:00:00.000Z" }] });
+    expect(first.statusCode).toBe(200);
+    expect(first.json().acceptedCompletions).toBe(1);
+
+    // Un-marking it later is accepted…
+    const removed = await push({
+      topicCompletions: [
+        { nodeId, completedAt: "2026-11-20T08:00:00.000Z", removedAt: "2026-11-21T08:00:00.000Z" },
+      ],
+    });
+    expect(removed.json().acceptedCompletions).toBe(1);
+
+    // …but an older copy from another phone does not overwrite it.
+    const stale = await push({ topicCompletions: [{ nodeId, completedAt: "2026-11-19T08:00:00.000Z" }] });
+    expect(stale.statusCode).toBe(200);
+    expect(stale.json().acceptedCompletions).toBe(0);
+
+    const pulled = await app.inject({ method: "GET", url: "/v1/sync", headers: { cookie } });
+    expect(pulled.json().topicCompletions).toEqual([
+      { nodeId, completedAt: "2026-11-20T08:00:00.000Z", removedAt: "2026-11-21T08:00:00.000Z" },
+    ]);
+  });
+});

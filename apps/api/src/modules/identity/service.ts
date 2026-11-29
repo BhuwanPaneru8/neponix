@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  type AccountExport,
   type AdminStaffQuery,
   type AdminStaffRecord,
   type ConsentRecord,
@@ -13,6 +14,8 @@ import {
   type ResetStaffPasswordResponse,
   type StaffMember,
   type StaffRole,
+  type StudentClassroom,
+  type SyncPullResponse,
 } from "@elearning/contracts";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -336,6 +339,35 @@ export function createIdentityService(db: Database) {
         requiresParentalConsent: needsParentalConsent(birthYear),
         hasParentalConsent: activeConsents.some((c) => c.kind === "parental" && c.revokedAt === null),
         activeConsents,
+      };
+    },
+
+    /**
+     * Everything the server holds about this learner (D-066). Practice and class data come from
+     * their own modules through `sources`, so identity never reads their tables.
+     */
+    async exportAccount(
+      userId: string,
+      sources: {
+        practice: (userId: string) => Promise<Pick<SyncPullResponse, "sessions" | "topicCompletions">>;
+        classrooms: (userId: string) => Promise<StudentClassroom[]>;
+      },
+    ): Promise<AccountExport> {
+      const record = await identityRepo.accountRecord(db.orm, userId);
+      if (!record) throw notFound("Account");
+      const [practice, classrooms] = await Promise.all([
+        sources.practice(userId),
+        sources.classrooms(userId),
+      ]);
+      return {
+        format: "neponix-account-export",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        account: { ...record.user, createdAt: record.user.createdAt.toISOString() },
+        profile: record.profile,
+        consents: record.consents,
+        practice: { sessions: practice.sessions, topicCompletions: practice.topicCompletions },
+        classrooms,
       };
     },
 

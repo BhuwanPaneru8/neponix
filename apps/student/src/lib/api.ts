@@ -138,6 +138,23 @@ export const api = {
       credentials: "include",
     });
   },
+  /** Everything the server holds about the signed-in learner, as a JSON file to save (D-066). */
+  downloadMyData: async (): Promise<{ blob: Blob; filename: string }> => {
+    const res = await fetch("/v1/me/export", { credentials: "include" });
+    if (!res.ok) throw new HttpError(res.status, `Export failed (${res.status})`);
+    const match = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "");
+    return { blob: await res.blob(), filename: match?.[1] ?? "neponix-my-data.json" };
+  },
+  /** Permanently deletes the account and its server data; always needs the current password. */
+  deleteAccount: async (password: string): Promise<void> => {
+    const res = await fetch("/v1/auth/delete-user", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Delete failed (${res.status})`);
+  },
   consentStatus: (signal?: AbortSignal) => get<ConsentStatus>("/v1/consents", signal, "include"),
   recordConsent: async (payload: RecordConsentRequest): Promise<ConsentRecord> => {
     const res = await fetch("/v1/consents", {

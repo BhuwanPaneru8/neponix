@@ -18,6 +18,18 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:student"],
       "port": 5183
+    },
+    {
+      "name": "api-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["PORT=4011", "npm", "run", "dev:api"],
+      "port": 4011
+    },
+    {
+      "name": "student-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["API_PROXY_TARGET=http://localhost:4011", "npm", "run", "dev:student"],
+      "port": 5183
     }
   ]
 }

@@ -269,6 +269,31 @@ export const identityRepo = {
     return { items: sliced, total };
   },
 
+  /** The account, profile and full consent history (revoked ones included) for a data export. */
+  async accountRecord(db: Reader, userId: string) {
+    const [user] = await db
+      .select({ id: users.id, name: users.name, email: users.email, createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, userId));
+    if (!user) return undefined;
+    const [profile] = await db
+      .select({
+        preferredLocale: profiles.preferredLocale,
+        grade: profiles.grade,
+        schoolName: profiles.schoolName,
+        districtCode: profiles.districtCode,
+        birthYear: profiles.birthYear,
+      })
+      .from(profiles)
+      .where(eq(profiles.userId, userId));
+    const consentRows = await db
+      .select()
+      .from(consents)
+      .where(eq(consents.userId, userId))
+      .orderBy(asc(consents.grantedAt));
+    return { user, profile: profile ?? null, consents: consentRows.map(toConsentRecord) };
+  },
+
   async getConsentState(
     db: Reader,
     userId: string,

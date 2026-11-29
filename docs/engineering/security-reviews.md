@@ -13,6 +13,7 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 | SR-7 | Staff governance: roles, suspension, password reset, session revocation (D-060) | Permissions, authentication | **Awaiting human review** |
 | SR-8 | Teacher role and classrooms (D-059) | Permissions, **minors' data** | **Awaiting human review** |
 | SR-10 | Production hosting: Caddy edge, Compose networks, secrets file, backups (ADR-0002) | Infrastructure, secrets, backups | **Awaiting human review** |
+| SR-11 | Learner data export and self-service account deletion (D-066) | **Minors' data**, authentication, destructive operation | **Awaiting human review** |
 | SR-9 | Backend hardening: trusted proxy, client IP, shared rate-limit store, idempotency keys, ops metrics and notices | Abuse protection, operations | **Awaiting human review** |
 
 ## SR-1: staff sign-in
@@ -132,3 +133,12 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] Backups contain minors' data. The offsite bucket is private, and the Customer Secret Key on the VM can reach only that bucket.
 - [ ] `TRUST_PROXY` is the Compose edge subnet (`172.30.0.0/24`), so only Caddy's `X-Forwarded-For` is trusted.
 - [ ] Add a Content-Security-Policy header once it is tested with KaTeX and the service worker.
+
+## SR-11: data export and account deletion (D-066)
+
+- `GET /v1/me/export` returns only the caller's own rows. Tested: no credential material (password hash or session token) in the output. `no-store`, attachment, 5 per minute per learner.
+- `POST /v1/auth/delete-user` needs the current password. A missing password returns 400, a wrong one is refused, staff get 403. The `/delete-user/callback` token route is refused outright, because no email-verification flow is configured.
+- Tested: after deletion, no rows remain in users, profiles, consents, sessions, accounts, or the learner_* tables. The old cookie returns 401, and sign-in fails.
+- [ ] Confirm the order of Better Auth's delete with our `beforeDelete` and `afterDelete` hooks: a failed audit write must not block deletion.
+- [ ] Backups still contain deleted accounts for up to 14 days (`backup.sh`). The privacy notice must say so.
+- [ ] Decide how support verifies a guardian's deletion request when the learner has lost the password.

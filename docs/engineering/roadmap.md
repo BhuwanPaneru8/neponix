@@ -83,14 +83,15 @@ Work done outside the planned sequence (learner accounts and sync, staff governa
 
 | Status | Item |
 |---|---|
-| ✅ Implemented | Mastery and revision; mocks; offline chapter packs; optional learner accounts with a consent gate; cloud sync; staff governance; audit log page; mistake-report triage page; classrooms; platform notices; BS dates |
+| ✅ Implemented | Learner data export and account deletion (D-066); Mastery and revision; mocks; offline chapter packs; optional learner accounts with a consent gate; cloud sync; staff governance; audit log page; mistake-report triage page; classrooms; platform notices; BS dates |
 | ⚠️ Partial | Guardian consent is declared, not verified (needs the SMS gateway); BS table verified only at year starts; classroom activity counts are platform-wide |
-| ❌ Not implemented | Public website and SEO layer (charter Part A/H); account deletion and data export (**P0 before launch**); hosting, staging, backups, error tracking (ADR-0002); payments; analytics metric definitions; video (L-05) |
+| ⚠️ Partial | Public website (D-067): open pages, landing, site navigation, search, About and Privacy are done; prerendering and sitemaps for search engines are not |
+| ❌ Not implemented | hosting, staging, backups, error tracking (ADR-0002); payments; analytics metric definitions; video (L-05) |
 | 🧾 Debt | Indexes, CHECKs and triggers from migrations 0003–0007 are not modelled in the Drizzle schema (harmless; document them when touched); classrooms SQL belongs in a `repo.ts` (D-062); staff_role enum order differs between the database and the schema |
 
 **Next, in order (charter P0 first):**
-1. **Ship-readiness:** ✅ ADR-0002 hosting decided (Oracle Always Free) and the deploy kit was verified locally (`deploy/`). Still to do: the first deploy on the Oracle VM, the offsite backup remote, uptime alerts and error tracking, account deletion and export. Video host and SMS gateway are still open.
-2. **Public website and SEO (charter Part A/H):** server-rendered public pages for subjects, chapters, lessons and questions that work without an account, with sitemaps and bilingual metadata.
+1. **Ship-readiness:** ✅ ADR-0002 hosting decided (Oracle Always Free) and the deploy kit was verified locally (`deploy/`). ✅ Account deletion and data export (D-066). Still to do: **the server itself**. Oracle has no free Arm capacity in Hyderabad, a retry script (`deploy/oci-launch.sh`) is waiting for it, and a Nepali VPS paid in rupees is the fallback. Then the first deploy, the offsite backup remote, uptime alerts and error tracking. Video host and SMS gateway are still open.
+2. **SEO for the public website (charter Part H):** the site structure is done (D-067); still needed: prerendered HTML for subject, chapter and lesson pages so search engines can read them, with sitemaps and bilingual metadata.
 3. **Real content pipeline:** load the Class 10 Compulsory Maths master sheet and model papers through CSV import and review in Studio.
 4. **M5 Android:** a packaged app (TWA) once staging exists.
 

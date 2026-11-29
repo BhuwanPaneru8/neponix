@@ -17,6 +17,9 @@ export function createSyncService(db: Database, deps: SyncDeps) {
   return {
     pull: (userId: string): Promise<SyncPullResponse> => pullUserState(db.orm, userId),
 
+    /** Every session and topic completion, uncapped, for the learner's data export (D-066). */
+    exportAll: (userId: string): Promise<SyncPullResponse> => pullUserState(db.orm, userId, { limit: null }),
+
     push: async (userId: string, input: SyncPushRequest): Promise<SyncPushResponse> => {
       await deps.assertMayStoreLearningData(userId);
       return db.orm.transaction(async (tx) => {

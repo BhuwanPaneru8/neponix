@@ -296,8 +296,8 @@ const STRINGS = {
   help: { ne: "सहायता", en: "Help" },
   privacy: { ne: "गोपनीयता", en: "Privacy" },
   privacyText: {
-    ne: "अहिले तपाईंको प्रगति र प्रोफाइल यही फोनमा मात्र सुरक्षित छ। हामीले कुनै व्यक्तिगत जानकारी लिएका छैनौं। खाता बनाएर अर्को फोनमा पनि प्रगति राख्ने सुविधा पछि आउनेछ।",
-    en: "For now, your progress and profile are saved on this phone only. We have not collected any personal information. Accounts that keep your progress across phones are coming later.",
+    ne: 'खाता नबनाई पढ्दा तपाईंको प्रगति यही फोनमा मात्र रहन्छ। खाता बनाए मात्र प्रगति हाम्रो सर्भरमा ब्याकअप हुन्छ, र "तपाईंको डाटा" बाट जुनसुकै बेला डाउनलोड वा मेटाउन सकिन्छ।',
+    en: 'Without an account, your progress stays on this phone only. If you create an account, your progress is backed up to our servers, and you can download or delete it any time under "Your data".',
   },
   resetDevice: { ne: "यस फोनबाट सबै डाटा हटाउनुहोस्", en: "Clear all data on this phone" },
   resetConfirm: {
@@ -350,6 +350,35 @@ const STRINGS = {
   },
   offlineDownloadsTotal: { ne: "{n} अध्याय · {kb} KB", en: "{n} chapters · {kb} KB" },
   offlineDownloadsTotal1: { ne: "{n} अध्याय · {kb} KB", en: "{n} chapter · {kb} KB" },
+  yourData: { ne: "तपाईंको डाटा", en: "Your data" },
+  yourDataText: {
+    ne: "तपाईंको खातामा Neponix ले राखेका सबै कुराको प्रति डाउनलोड गर्नुहोस्, वा खाता नै मेटाउनुहोस्।",
+    en: "Download a copy of everything Neponix keeps on your account, or delete the account.",
+  },
+  downloadMyData: { ne: "मेरो डाटा डाउनलोड गर्नुहोस्", en: "Download my data" },
+  preparingDownload: { ne: "तयार हुँदैछ...", en: "Preparing..." },
+  downloadFailed: {
+    ne: "डाउनलोड गर्न सकिएन। इन्टरनेट जाँच गरेर फेरि प्रयास गर्नुहोस्।",
+    en: "Couldn't download. Check your internet and try again.",
+  },
+  deleteAccount: { ne: "खाता मेटाउनुहोस्", en: "Delete my account" },
+  deleteAccountText: {
+    ne: "यसले तपाईंको खाता र हाम्रो सर्भरमा भएका सबै प्रगति (अभ्यासको इतिहास, पूरा भएका शीर्षक, कक्षा र अनुमति) सधैंका लागि मेटाउँछ। यो फिर्ता गर्न सकिँदैन।",
+    en: "This permanently deletes your account and everything saved on our servers: practice history, finished topics, classes and consents. It can't be undone.",
+  },
+  deleteAccountPassword: { ne: "पुष्टि गर्न आफ्नो पासवर्ड लेख्नुहोस्", en: "Enter your password to confirm" },
+  deleteAlsoDevice: {
+    ne: "यो फोनमा सुरक्षित प्रगति पनि मेटाउनुहोस्",
+    en: "Also clear progress saved on this phone",
+  },
+  deleteAccountConfirm: { ne: "सधैंका लागि मेटाउनुहोस्", en: "Delete permanently" },
+  deletingAccount: { ne: "मेटाउँदैछ...", en: "Deleting..." },
+  deleteWrongPassword: { ne: "पासवर्ड मिलेन।", en: "That password isn't right." },
+  deleteFailed: {
+    ne: "खाता मेटाउन सकिएन। इन्टरनेट जाँच गरेर फेरि प्रयास गर्नुहोस्।",
+    en: "Couldn't delete the account. Check your internet and try again.",
+  },
+  accountDeleted: { ne: "तपाईंको खाता मेटाइयो।", en: "Your account has been deleted." },
   cloudSyncTitle: { ne: "क्लाउड ब्याकअप र सिंक", en: "Cloud backup & sync" },
   cloudSyncGuest: {
     ne: "तपाईंको प्रगति यही फोनमा सुरक्षित छ। खाता नबनाई सबै पाठ र अभ्यास प्रयोग गर्न सकिन्छ।",
@@ -409,6 +438,169 @@ const STRINGS = {
   nothingYet: {
     ne: "अहिले कुनै पाठ्यक्रम उपलब्ध छैन। चाँडै फर्केर हेर्नुहोस्।",
     en: "No course is available yet. Please check back soon.",
+  },
+  // ── Site frame, navigation and public pages (D-067) ──────────────────────
+  seeAll: { ne: "सबै हेर्नुहोस्", en: "See all" },
+  breadcrumb: { ne: "तपाईं यहाँ हुनुहुन्छ", en: "You are here" },
+  skipToContent: { ne: "मुख्य सामग्रीमा जानुहोस्", en: "Skip to main content" },
+  mainNav: { ne: "मुख्य मेनु", en: "Main menu" },
+  navExams: { ne: "मोडेल परीक्षा", en: "Mock exams" },
+  navProgress: { ne: "प्रगति", en: "Progress" },
+  navSearch: { ne: "खोज्नुहोस्", en: "Search" },
+  switchLanguage: { ne: "भाषा बदल्नुहोस्", en: "Change language" },
+  searchPlaceholder: { ne: "विषय, अध्याय वा शीर्षक खोज्नुहोस्", en: "Search subjects, chapters, topics" },
+  searchTitle: { ne: "खोज", en: "Search" },
+  searchHint: {
+    ne: "विषय, अध्याय वा शीर्षकको नाम नेपाली वा अंग्रेजीमा लेख्नुहोस्।",
+    en: "Type the name of a subject, chapter or topic, in Nepali or English.",
+  },
+  searchResultsFor: { ne: '"{q}" का लागि {n} नतिजा', en: '{n} results for "{q}"' },
+  searchResultsFor1: { ne: '"{q}" का लागि १ नतिजा', en: '1 result for "{q}"' },
+  searchNoResults: { ne: '"{q}" भेटिएन।', en: 'Nothing found for "{q}".' },
+  searchNoResultsHint: {
+    ne: "अर्को शब्द प्रयोग गर्नुहोस्, वा तल विषय हेर्नुहोस्।",
+    en: "Try another word, or browse the subjects below.",
+  },
+  searchGroupSubjects: { ne: "विषय", en: "Subjects" },
+  searchGroupChapters: { ne: "अध्याय", en: "Chapters" },
+  searchGroupTopics: { ne: "शीर्षक", en: "Topics" },
+  footerTagline: {
+    ne: "नेपालका विद्यार्थीका लागि पाठ्यक्रम अनुसारको पढाइ, अभ्यास र परीक्षा तयारी। नि:शुल्क।",
+    en: "Syllabus-based lessons, practice and exam preparation for students in Nepal. Free.",
+  },
+  footerLearn: { ne: "पढाइ", en: "Learn" },
+  footerSupport: { ne: "सहयोग", en: "Support" },
+  footerAbout: { ne: "Neponix बारे", en: "About Neponix" },
+  footerPrivacy: { ne: "गोपनीयता", en: "Privacy" },
+  footerMadeFor: { ne: "नेपालका विद्यार्थीका लागि बनाइएको", en: "Made for students in Nepal" },
+  classPicker: { ne: "कक्षा", en: "Class" },
+
+  landingEyebrow: {
+    ne: "नि:शुल्क · नेपाली र अंग्रेजी · कम डाटामा चल्ने",
+    en: "Free · Nepali & English · Light on data",
+  },
+  landingTitleA: { ne: "राम्रोसँग सिक्नुहोस्।", en: "Learn better." },
+  landingTitleB: { ne: "अझ धेरै हासिल गर्नुहोस्।", en: "Achieve more." },
+  landingSubjectsTitle: { ne: "विषयबाट सुरु गर्नुहोस्", en: "Start with a subject" },
+  landingSubjectsIn: { ne: "{class} का विषयहरू", en: "Subjects in {class}" },
+  landingTopicsCount: { ne: "{n} शीर्षक", en: "{n} topics" },
+  landingStep: { ne: "चरण {n}", en: "Step {n}" },
+  searchShortcut: { ne: "खोज्न / थिच्नुहोस्", en: "Press / to search" },
+  footerClasses: { ne: "कक्षा", en: "Classes" },
+  footerLanguage: { ne: "भाषा", en: "Language" },
+  landingSub: {
+    ne: "SEE र कक्षा ११–१२ का पाठ, हल गरिएका उदाहरण, तुरुन्तै जाँचिने अभ्यास र मोडेल परीक्षा, एकै ठाउँमा।",
+    en: "Lessons, worked examples, instantly checked practice and mock exams for SEE and Classes 11–12, all in one place.",
+  },
+  landingStart: { ne: "पढ्न सुरु गर्नुहोस्", en: "Start learning" },
+  landingBrowse: { ne: "विषयहरू हेर्नुहोस्", en: "Browse subjects" },
+  landingNoAccount: {
+    ne: "खाता चाहिँदैन। सिधै पढ्न सक्नुहुन्छ।",
+    en: "No account needed. Start reading right away.",
+  },
+  landingClassesTitle: { ne: "आफ्नो कक्षा छान्नुहोस्", en: "Choose your class" },
+  landingSubjectsCount: { ne: "{n} विषय", en: "{n} subjects" },
+  landingSubjectsCount1: { ne: "१ विषय", en: "1 subject" },
+  landingHowTitle: { ne: "Neponix ले कसरी मद्दत गर्छ", en: "How Neponix helps you" },
+  landingLearnTitle: { ne: "बुझेर पढ्नुहोस्", en: "Understand the lesson" },
+  landingLearnText: {
+    ne: "पाठ्यक्रम अनुसारका छोटा पाठ र चरणबद्ध हल गरिएका उदाहरण।",
+    en: "Short, syllabus-based lessons with step-by-step worked examples.",
+  },
+  landingPracticeTitle: { ne: "अभ्यास गर्नुहोस्", en: "Practise with feedback" },
+  landingPracticeText: {
+    ne: "हरेक उत्तर तुरुन्तै जाँचिन्छ, र गलत भए किन गलत भयो भनेर बुझाइन्छ।",
+    en: "Every answer is checked at once, with an explanation when it's wrong.",
+  },
+  landingReviseTitle: { ne: "कमजोर ठाउँ दोहोर्याउनुहोस्", en: "Revise what's weak" },
+  landingReviseText: {
+    ne: "गल्ती भएका प्रश्न र कमजोर शीर्षक सही समयमा फेरि अभ्यासका लागि आउँछन्।",
+    en: "Mistakes and weak topics come back for practice at the right time.",
+  },
+  landingMockTitle: { ne: "परीक्षाको तयारी गर्नुहोस्", en: "Prepare for the exam" },
+  landingMockText: {
+    ne: "SEE ढाँचाका समय तोकिएका मोडेल परीक्षा, र कुन शीर्षकमा कति अंक आयो भन्ने विवरण।",
+    en: "Timed mock exams in the SEE format, with marks broken down by topic.",
+  },
+  landingNepalTitle: { ne: "नेपालका विद्यार्थीका लागि बनाइएको", en: "Built for students in Nepal" },
+  landingNepalFree: { ne: "मुख्य पढाइ सधैं नि:शुल्क", en: "Core learning is always free" },
+  landingNepalLang: { ne: "हरेक पाठ नेपाली वा अंग्रेजीमा", en: "Every lesson in Nepali or English" },
+  landingNepalData: {
+    ne: "सामान्य एन्ड्रोइड फोन र कम डाटामा चल्छ",
+    en: "Works on ordinary Android phones and little data",
+  },
+  landingNepalOffline: {
+    ne: "डाउनलोड गरेका अध्याय इन्टरनेट बिना पनि पढ्न मिल्छ",
+    en: "Downloaded chapters open without internet",
+  },
+  landingCtaTitle: { ne: "आजै पहिलो पाठ सुरु गर्नुहोस्", en: "Start your first lesson today" },
+  landingCtaText: {
+    ne: "भाषा र विषय छान्नुहोस्। एक मिनेट पनि लाग्दैन।",
+    en: "Pick your language and subjects. It takes less than a minute.",
+  },
+
+  examsTitle: { ne: "मोडेल परीक्षा", en: "Mock exams" },
+  examsIntro: {
+    ne: "वास्तविक परीक्षा जस्तै समय तोकेर अभ्यास गर्नुहोस्। उत्तर बुझाएपछि मात्र अंक र सही उत्तर देखिन्छ।",
+    en: "Practise under real exam timing. Marks and answers appear only after you submit.",
+  },
+  examsEmpty: {
+    ne: "यो कक्षाका लागि मोडेल परीक्षा छिट्टै आउँदैछ।",
+    en: "Mock exams for this class are coming soon.",
+  },
+  examsPracticeLink: { ne: "अभ्यासबाट पनि मोडेल परीक्षा खोल्न सकिन्छ", en: "Mock exams" },
+
+  aboutTitle: { ne: "Neponix बारे", en: "About Neponix" },
+  aboutLead: {
+    ne: "Neponix नेपालका विद्यार्थीका लागि बनाइएको सिकाइ प्लेटफर्म हो। हाम्रो लक्ष्य: जुनसुकै ठाउँ र आर्थिक अवस्थाका विद्यार्थीले पनि राम्रो पढाइ पाऊन्।",
+    en: "Neponix is a learning platform built for students in Nepal. Our goal: good learning for every student, wherever they live and whatever their family can afford.",
+  },
+  aboutHowTitle: { ne: "हामी कसरी काम गर्छौं", en: "How we work" },
+  aboutHow1: {
+    ne: "पाठ र प्रश्न राष्ट्रिय पाठ्यक्रम अनुसार तयार गरिन्छन्।",
+    en: "Lessons and questions follow the national curriculum.",
+  },
+  aboutHow2: {
+    ne: "हरेक पाठ र प्रश्न प्रकाशित हुनुअघि लेखकबाहेक अर्को शिक्षकले जाँच्छन्।",
+    en: "Every lesson and question is checked by a second teacher before it is published.",
+  },
+  aboutHow3: {
+    ne: "गल्ती भेटिए जुनसुकै पाठबाट रिपोर्ट गर्न सकिन्छ, र हामी त्यही संस्करण सच्याउँछौं।",
+    en: "Anyone can report a mistake from any lesson, and we fix that exact version.",
+  },
+  aboutHow4: {
+    ne: "मुख्य पढाइ नि:शुल्क छ, र रहनेछ।",
+    en: "Core learning is free, and will stay free.",
+  },
+
+  privacyTitle: { ne: "गोपनीयता", en: "Privacy" },
+  privacyLead: {
+    ne: "हामी तपाईंको जानकारी कसरी राख्छौं, सरल भाषामा।",
+    en: "How we handle your information, in plain language.",
+  },
+  privacyDeviceTitle: { ne: "खाता बिना", en: "Without an account" },
+  privacyDeviceText: {
+    ne: 'भाषा, विषय, पूरा गरेका शीर्षक र अभ्यासको इतिहास तपाईंकै फोनमा मात्र रहन्छ। हामीलाई केही पठाइँदैन। "म" पृष्ठबाट जुनसुकै बेला मेटाउन सकिन्छ।',
+    en: "Your language, subjects, finished topics and practice history stay on your phone only. Nothing is sent to us. You can clear it any time from the Me page.",
+  },
+  privacyAccountTitle: { ne: "खाता बनाएमा", en: "With an account" },
+  privacyAccountText: {
+    ne: "नाम, इमेल, जन्म वर्ष र प्रगति अर्को फोनमा पनि काम गरोस् भनेर हाम्रो सर्भरमा राखिन्छ। १६ वर्षमुनिका विद्यार्थीको प्रगति अभिभावकको अनुमति पछि मात्र राखिन्छ।",
+    en: "Your name, email, birth year and progress are kept on our servers so they work on another phone too. For learners under 16, progress is saved only after a parent or guardian agrees.",
+  },
+  privacyControlTitle: { ne: "तपाईंको नियन्त्रण", en: "You stay in control" },
+  privacyControlText: {
+    ne: '"म" → "तपाईंको डाटा" बाट आफ्नो सबै डाटा डाउनलोड गर्न वा खाता मेटाउन सकिन्छ। मेटाइएको खाता ब्याकअपबाट १४ दिनभित्र हट्छ।',
+    en: "From Me → Your data you can download everything we hold or delete your account. A deleted account leaves our backups within 14 days.",
+  },
+  privacyTeachersTitle: { ne: "शिक्षक र कक्षा", en: "Teachers and classes" },
+  privacyTeachersText: {
+    ne: "कक्षामा जोडिनुभयो भने तपाईंको शिक्षकले नाम र अभ्यासको सारांश मात्र देख्नुहुन्छ, इमेल वा जन्म वर्ष देख्नुहुन्न।",
+    en: "If you join a class, your teacher sees only your name and a summary of your practice, never your email or birth year.",
+  },
+  privacyNoSale: {
+    ne: "हामी तपाईंको जानकारी बेच्दैनौं, र विज्ञापनका लागि प्रयोग गर्दैनौं।",
+    en: "We never sell your information or use it for advertising.",
   },
 } satisfies Record<string, Record<Locale, string>>;
 

@@ -362,6 +362,14 @@ describe("practice session", () => {
             ],
           });
         if (input === `/v1/curricula/${curriculum}/outline`) return Response.json(outlineResponse);
+        // A subject page asks for its own node to learn which class it belongs to (D-067).
+        if (input === `/v1/nodes/${subject}`)
+          return Response.json({
+            node: { ...outlineResponse.subjects[0], children: undefined, curriculumId: curriculum },
+            path: [],
+            children: [],
+            items: [],
+          });
         if (input.startsWith("/v1/practice/revision?nodes="))
           return Response.json({ questions: [questions[0]] });
         if (input === "/v1/practice/check")

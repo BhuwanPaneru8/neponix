@@ -6,7 +6,6 @@ import {
   ArrowRight,
   BookOpen,
   CircleCheckBig,
-  Clock,
   FileCheck2,
   History,
   RefreshCw,
@@ -21,6 +20,7 @@ import { relativeDay } from "../lib/dates.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { topicsInOrder } from "../lib/outline.js";
 import { allResponses, mistakesOf, sessionScore, usePractice } from "../lib/practice.js";
+import { MockCard } from "./Exams.js";
 
 /** Practice destination: spaced revision, mistakes to fix (P-05), and recent sessions. */
 export function PracticeHome() {
@@ -125,23 +125,17 @@ export function PracticeHome() {
 
       {mocks.length > 0 ? (
         <section className="section">
-          <h2 className="section__title">
-            <FileCheck2 size={18} aria-hidden className="inline-icon" /> {t("mockExamsTitle")}
-          </h2>
+          <div className="section__head">
+            <h2 className="section__title">
+              <FileCheck2 size={18} aria-hidden className="inline-icon" /> {t("mockExamsTitle")}
+            </h2>
+            <Link to="/exams" className="section__link">
+              {t("seeAll")}
+            </Link>
+          </div>
           <div className="stack">
-            {mocks.map((mock) => (
-              <Link key={mock.id} to={`/mocks/${mock.id}`} className="mock-card">
-                <div className="mock-card__body">
-                  <span className="mock-card__eyebrow">{mock.examName}</span>
-                  <span className="mock-card__title">{titleOf(mock, locale)}</span>
-                  <span className="mock-card__meta">
-                    <Clock size={14} aria-hidden /> {t("mockDurationMin", { n: mock.durationMin })} ·{" "}
-                    {t("marks", { n: mock.totalMarks })} ·{" "}
-                    {t("mockQuestionsCount", { n: mock.questionCount })}
-                  </span>
-                </div>
-                <ArrowRight size={18} aria-hidden className="home-mistakes__chevron" />
-              </Link>
+            {mocks.slice(0, 3).map((mock) => (
+              <MockCard key={mock.id} mock={mock} />
             ))}
           </div>
         </section>

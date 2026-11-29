@@ -119,7 +119,7 @@ export async function upsertTopicCompletions(
           removedAt: removedDate,
           updatedAt: now,
         },
-        setWhere: sql`${incomingEffective}::timestamptz >= GREATEST(${learnerTopicProgress.completedAt}, COALESCE(${learnerTopicProgress.removedAt}, ${learnerTopicProgress.completedAt}))`,
+        setWhere: sql`${incomingEffective.toISOString()}::timestamptz >= GREATEST(${learnerTopicProgress.completedAt}, COALESCE(${learnerTopicProgress.removedAt}, ${learnerTopicProgress.completedAt}))`,
       })
       .returning({ nodeId: learnerTopicProgress.nodeId });
     acceptedCompletions += rows.length;
@@ -155,13 +155,18 @@ export async function upsertProfilePrefs(tx: Tx, userId: string, prefs: SyncPref
     });
 }
 
-export async function pullUserState(q: Queryable, userId: string): Promise<SyncPullResponse> {
-  const sessionRows = await q
+/** A learner's synced state. `limit: null` returns every session (used by the data export, D-066). */
+export async function pullUserState(
+  q: Queryable,
+  userId: string,
+  { limit = MAX_PULL_SESSIONS }: { limit?: number | null } = {},
+): Promise<SyncPullResponse> {
+  const sessionQuery = q
     .select()
     .from(learnerSessions)
     .where(eq(learnerSessions.userId, userId))
-    .orderBy(desc(learnerSessions.startedAt))
-    .limit(MAX_PULL_SESSIONS);
+    .orderBy(desc(learnerSessions.startedAt));
+  const sessionRows = limit === null ? await sessionQuery : await sessionQuery.limit(limit);
 
   const sessionIds = sessionRows.map((s) => s.id);
   const responseRows =

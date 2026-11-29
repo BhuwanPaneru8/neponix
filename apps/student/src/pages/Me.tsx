@@ -4,6 +4,7 @@ import {
   ChevronRight,
   Cloud,
   Download,
+  FileDown,
   GraduationCap,
   HelpCircle,
   Languages,
@@ -12,10 +13,12 @@ import {
   ShieldCheck,
   SunMoon,
   Trash2,
+  UserX,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { DeleteAccountSheet } from "../components/DeleteAccountSheet.js";
 import { Button } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { useOfflinePacks, useOutline } from "../lib/data.js";
@@ -48,6 +51,10 @@ export function Me() {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => getLastSyncedAt());
   const [confirmSwitch, setConfirmSwitch] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
+  const [accountDeleted, setAccountDeleted] = useState(false);
   const theme = prefs.theme ?? "auto";
 
   const handleSync = async () => {
@@ -62,6 +69,40 @@ export function Me() {
     } finally {
       setSyncing(false);
     }
+  };
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    setDownloadFailed(false);
+    try {
+      const { blob, filename } = await api.downloadMyData();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setDownloadFailed(true);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleAccountDeleted = async (alsoClearDevice: boolean) => {
+    setConfirmDelete(false);
+    clearSyncMeta();
+    setLastSyncedAt(null);
+    if (alsoClearDevice) {
+      resetPrefs();
+      clearPractice();
+      void clearAllPacks();
+    }
+    await queryClient.invalidateQueries({ queryKey: ["auth-session"] });
+    if (alsoClearDevice) navigate("/welcome", { replace: true });
+    else setAccountDeleted(true);
   };
 
   const handleSwitchLearner = async () => {
@@ -276,9 +317,31 @@ export function Me() {
                 {t("cloudSyncFailed")}
               </p>
             ) : null}
+            <div className="settings-subsection">
+              <h3 className="settings-subsection__title">{t("yourData")}</h3>
+              <p className="subtle">{t("yourDataText")}</p>
+              <div className="row" style={{ flexWrap: "wrap" }}>
+                <Button icon={FileDown} disabled={downloading} onClick={() => void handleDownload()}>
+                  {downloading ? t("preparingDownload") : t("downloadMyData")}
+                </Button>
+                <Button icon={UserX} className="button--danger" onClick={() => setConfirmDelete(true)}>
+                  {t("deleteAccount")}
+                </Button>
+              </div>
+              {downloadFailed ? (
+                <p className="offline-err" role="status">
+                  {t("downloadFailed")}
+                </p>
+              ) : null}
+            </div>
           </>
         ) : (
           <div className="stack">
+            {accountDeleted ? (
+              <p className="subtle" role="status">
+                {t("accountDeleted")}
+              </p>
+            ) : null}
             <p className="muted">{t("cloudSyncGuest")}</p>
             <Link to="/account" className="button button--primary" style={{ alignSelf: "flex-start" }}>
               {t("signInOrCreate")}
@@ -317,6 +380,12 @@ export function Me() {
             navigate("/welcome", { replace: true });
           }}
           onCancel={() => setConfirmReset(false)}
+        />
+      ) : null}
+      {confirmDelete ? (
+        <DeleteAccountSheet
+          onDeleted={(alsoClearDevice) => void handleAccountDeleted(alsoClearDevice)}
+          onCancel={() => setConfirmDelete(false)}
         />
       ) : null}
       {confirmSwitch ? (

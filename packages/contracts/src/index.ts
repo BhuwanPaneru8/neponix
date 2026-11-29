@@ -1,4 +1,5 @@
 export * from "./academics.js";
+export * from "./account.js";
 export * from "./blocks.js";
 export * from "./calendar.js";
 export * from "./classrooms.js";

@@ -1,4 +1,4 @@
-import { AlertCircle, type LucideIcon } from "lucide-react";
+import { AlertCircle, ChevronLeft, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { Link } from "react-router";
 import { useT } from "../lib/i18n.js";
@@ -130,5 +130,35 @@ export function ScoreRing({ value, label }: { value: number; label: string }) {
         {n(Math.round(pct * 100))}%
       </span>
     </div>
+  );
+}
+
+/**
+ * Where am I? The full trail on wide screens; on phones one "‹ parent" link, which is what a thumb
+ * needs. The last item is the current page.
+ */
+export function Breadcrumbs({ items }: { items: { label: string; to?: string }[] }) {
+  const { t } = useT();
+  const parent = [...items].reverse().find((item) => item.to);
+  return (
+    <nav className="crumbs" aria-label={t("breadcrumb")}>
+      {parent?.to ? (
+        <Link to={parent.to} className="crumbs__back">
+          <ChevronLeft size={18} aria-hidden />
+          <span>{parent.label}</span>
+        </Link>
+      ) : null}
+      <ol className="crumbs__list">
+        {items.map((item, i) => (
+          <li key={item.to ?? item.label}>
+            {item.to && i < items.length - 1 ? (
+              <Link to={item.to}>{item.label}</Link>
+            ) : (
+              <span aria-current={i === items.length - 1 ? "page" : undefined}>{item.label}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
