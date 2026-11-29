@@ -560,6 +560,25 @@ const STRINGS = {
     ne: "{class}: हरेक विषय, पाठ, अभ्यास प्रश्न र मोडेल परीक्षा एकै ठाउँमा, नि:शुल्क।",
     en: "{class}: every subject, lesson, practice question and mock exam in one place, free.",
   },
+  // Today's practice (D-078): one short daily set chosen for the learner.
+  todayTitle: { ne: "आजको अभ्यास", en: "Today's practice" },
+  todayLength: { ne: "करिब १० मिनेट", en: "About 10 minutes" },
+  todayMistakes: { ne: "{n} प्रश्न फेरि प्रयास", en: "{n} questions to try again" },
+  todayMistakes1: { ne: "{n} प्रश्न फेरि प्रयास", en: "{n} question to try again" },
+  todayDue: { ne: "{n} शीर्षक दोहोर्याउने", en: "{n} topics to revise" },
+  todayDue1: { ne: "{n} शीर्षक दोहोर्याउने", en: "{n} topic to revise" },
+  todayCurrent: { ne: "अहिले पढ्दै गरेको", en: "What you're learning now" },
+  todayStart: { ne: "सुरु गर्नुहोस्", en: "Start" },
+  todayDoneTitle: { ne: "आजको अभ्यास सकियो", en: "Today's practice is done" },
+  todayDoneText: {
+    ne: "भोलि नयाँ प्रश्न आउँछन्। अझै गर्न चाहनुहुन्छ भने तल छान्नुहोस्।",
+    en: "A new set comes tomorrow. Want more? Pick something below.",
+  },
+  todayEmpty: {
+    ne: "अहिले अभ्यास गर्ने प्रश्न छैनन्। पहिले एउटा पाठ पढ्नुहोस्, अनि फेरि आउनुहोस्।",
+    en: "There's nothing to practise yet. Read a lesson first, then come back.",
+  },
+  backToHome: { ne: "गृहमा फर्कनुहोस्", en: "Back to home" },
   // Document files (D-076): notes, papers and solutions as PDFs.
   docType_notes: { ne: "नोट्स", en: "Notes" },
   docType_formula_sheet: { ne: "सूत्र पाना", en: "Formula sheet" },

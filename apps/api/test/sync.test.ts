@@ -74,4 +74,27 @@ describe.skipIf(!testDatabaseUrl)("learner sync", () => {
       { nodeId, completedAt: "2026-11-20T08:00:00.000Z", removedAt: "2026-11-21T08:00:00.000Z" },
     ]);
   });
+
+  it("keeps a day's 'today' practice session (D-078)", async () => {
+    const id = randomUUID();
+    const res = await push({
+      sessions: [
+        {
+          id,
+          kind: "today",
+          nodeId: null,
+          titleNe: "आजको अभ्यास",
+          titleEn: "Today's practice",
+          startedAt: "2026-11-30T08:00:00.000Z",
+          finishedAt: "2026-11-30T08:09:00.000Z",
+          responses: [],
+        },
+      ],
+    });
+    expect(res.statusCode).toBe(200);
+    const pulled = await app.inject({ method: "GET", url: "/v1/sync", headers: { cookie } });
+    expect(pulled.json().sessions.map((s: { id: string; kind: string }) => [s.id, s.kind])).toEqual([
+      [id, "today"],
+    ]);
+  });
 });

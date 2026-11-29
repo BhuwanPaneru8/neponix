@@ -622,3 +622,14 @@ describe("document files (D-076)", () => {
     expect(within(menu).getByRole("link", { name: "Files" })).toBeTruthy();
   });
 });
+
+describe("today's practice (D-078)", () => {
+  it("offers one short daily set on Home, starting with the learner's current topic", async () => {
+    onboard();
+    render(<App initialPath="/" />);
+    const card = await screen.findByRole("link", { name: /Today's practice/ });
+    expect(card.getAttribute("href")).toBe("/practice/today");
+    expect(within(card).getByText("About 10 minutes")).toBeTruthy();
+    expect(within(card).getByText("What you're learning now")).toBeTruthy();
+  });
+});

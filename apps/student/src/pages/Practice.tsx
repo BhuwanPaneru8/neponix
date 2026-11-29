@@ -30,6 +30,7 @@ import {
   usePractice,
 } from "../lib/practice.js";
 import { usePageMeta } from "../lib/title.js";
+import { mergeToday, type TodayPlan, useTodayPlan } from "../lib/today.js";
 import { uuidv7 } from "../lib/uuid.js";
 
 type Question = Omit<PracticeQuestion, "nodeId"> & { nodeId?: string };
@@ -52,7 +53,14 @@ export function PracticeSession() {
 function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void }) {
   const retry = nodeId === "mistakes";
   const revision = nodeId === "revision";
-  const virtual = retry || revision;
+  const today = nodeId === "today";
+  const virtual = retry || revision || today;
+  // Today's set is chosen once, when its syllabus is known, and then kept for the whole session.
+  const live = useTodayPlan();
+  const [todayPlan, setTodayPlan] = useState<TodayPlan | null>(null);
+  useEffect(() => {
+    if (today && !todayPlan && live.plan) setTodayPlan(live.plan);
+  }, [today, todayPlan, live.plan]);
   const { t, locale } = useT();
   const navigate = useNavigate();
   const practice = usePractice();
@@ -73,8 +81,30 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   );
   const node = useNodePage(virtual ? "" : nodeId);
   const set = useQuery({
-    queryKey: ["practice", nodeId, retry ? retryIds.join(",") : revision ? revisionNodeIds.join(",") : ""],
-    queryFn: ({ signal }) => {
+    queryKey: [
+      "practice",
+      nodeId,
+      retry
+        ? retryIds.join(",")
+        : revision
+          ? revisionNodeIds.join(",")
+          : today
+            ? [...(todayPlan?.mistakeIds ?? []), ...(todayPlan?.nodeIds ?? [])].join(",")
+            : "",
+    ],
+    enabled: !today || todayPlan !== null,
+    queryFn: async ({ signal }) => {
+      if (today && todayPlan) {
+        const [mistakes, topics] = await Promise.all([
+          todayPlan.mistakeIds.length
+            ? api.practiceItems(todayPlan.mistakeIds, signal)
+            : Promise.resolve({ questions: [] }),
+          todayPlan.nodeIds.length
+            ? api.revisionSet(todayPlan.nodeIds, signal)
+            : Promise.resolve({ questions: [] }),
+        ]);
+        return { questions: mergeToday<Question>(mistakes.questions, topics.questions) };
+      }
       if (retry)
         return retryIds.length ? api.practiceItems(retryIds, signal) : Promise.resolve({ questions: [] });
       if (revision)
@@ -93,11 +123,13 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   const [leaving, setLeaving] = useState(false);
   const started = useRef(false);
 
-  const title = revision
-    ? { ne: "पुनरावृत्ति अभ्यास", en: "Revision session" }
-    : retry
-      ? { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" }
-      : { ne: node.data?.node.titleNe ?? "", en: node.data?.node.titleEn ?? "" };
+  const title = today
+    ? { ne: "आजको अभ्यास", en: "Today's practice" }
+    : revision
+      ? { ne: "पुनरावृत्ति अभ्यास", en: "Revision session" }
+      : retry
+        ? { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" }
+        : { ne: node.data?.node.titleNe ?? "", en: node.data?.node.titleEn ?? "" };
 
   const shownTitle = locale === "ne" ? title.ne : title.en;
   usePageMeta({
@@ -108,8 +140,14 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   // A chapter's practice returns to its chapter page (D-075); a topic's to the topic.
   const kind = node.data?.node.kind;
   const chapterBack = kind === "chapter" || kind === "unit" ? `/chapters/${nodeId}` : null;
-  const backTo = virtual ? "/practice" : (chapterBack ?? `/learn/${nodeId}`);
-  const backLabel = virtual ? t("backToPractice") : chapterBack ? t("backToChapter") : t("backToTopic");
+  const backTo = today ? "/" : virtual ? "/practice" : (chapterBack ?? `/learn/${nodeId}`);
+  const backLabel = today
+    ? t("backToHome")
+    : virtual
+      ? t("backToPractice")
+      : chapterBack
+        ? t("backToChapter")
+        : t("backToTopic");
   const exit = () => (responses.length > 0 && !finished ? setLeaving(true) : navigate(backTo));
 
   if (set.error)
@@ -119,7 +157,7 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
         <ErrorState onRetry={() => void set.refetch()} />
       </div>
     );
-  if (set.isPending || (!virtual && node.isPending))
+  if (set.isPending || (!virtual && node.isPending) || (today && !todayPlan))
     return (
       <div className="focus" aria-busy="true">
         <FocusBar onClose={() => navigate(backTo)} />
@@ -134,7 +172,15 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
       <div className="focus">
         <FocusBar onClose={() => navigate(backTo)} />
         <EmptyState icon={PencilLine} title={t("practiceTitle")}>
-          <p>{revision ? t("revisionEmpty") : retry ? t("noMistakes") : t("noPracticeYet")}</p>
+          <p>
+            {today
+              ? t("todayEmpty")
+              : revision
+                ? t("revisionEmpty")
+                : retry
+                  ? t("noMistakes")
+                  : t("noPracticeYet")}
+          </p>
         </EmptyState>
       </div>
     );
@@ -179,7 +225,7 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
               started.current = true;
               startSession({
                 id: sessionId,
-                kind: revision ? "revision" : retry ? "retry" : "topic",
+                kind: today ? "today" : revision ? "revision" : retry ? "retry" : "topic",
                 nodeId: virtual ? null : nodeId,
                 title,
                 startedAt: new Date().toISOString(),

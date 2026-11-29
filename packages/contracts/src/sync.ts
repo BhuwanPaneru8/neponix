@@ -7,7 +7,7 @@ import { QuestionType } from "./content.js";
 export const SyncMarking = z.enum(["auto", "self"]);
 export type SyncMarking = z.infer<typeof SyncMarking>;
 
-export const SyncSessionKind = z.enum(["topic", "retry", "revision", "mock"]);
+export const SyncSessionKind = z.enum(["topic", "retry", "revision", "mock", "today"]);
 export type SyncSessionKind = z.infer<typeof SyncSessionKind>;
 
 const halfStep = (min: number) =>

@@ -10,6 +10,7 @@ import {
   PlayCircle,
   RefreshCw,
   RotateCcw,
+  Target,
 } from "lucide-react";
 import { Link } from "react-router";
 import { EmptyState, ErrorState, Progress } from "../components/ui.js";
@@ -21,6 +22,7 @@ import { allResponses, mistakesOf, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { subjectStyle } from "../lib/subjects.js";
 import { useDocumentTitle } from "../lib/title.js";
+import { type TodayPlan, useTodayPlan } from "../lib/today.js";
 import { Landing } from "./Landing.js";
 
 function greetingKey() {
@@ -44,6 +46,7 @@ function Dashboard() {
   const mistakeCount = mistakesOf(sessions).length;
   const masteries = computeTopicMastery(allResponses(sessions));
   const dueCount = dueTopics(masteries).length;
+  const today = useTodayPlan();
   const activity = computeStudyActivity(sessions);
   const weekdayLabels = t("weekdaysShort").split(",");
 
@@ -115,7 +118,21 @@ function Dashboard() {
                 <p>{t("allTopicsDone")}</p>
               </div>
             ) : null}
-            {dueCount > 0 ? (
+            {today.plan &&
+            !today.done &&
+            (today.plan.nodeIds.length > 0 || today.plan.mistakeIds.length > 0) ? (
+              <TodayCard plan={today.plan} />
+            ) : null}
+            {today.done ? (
+              <div className="notice notice--success today-done">
+                <CheckCircle2 size={20} aria-hidden />
+                <p>
+                  <strong>{t("todayDoneTitle")}</strong> {t("todayDoneText")}
+                </p>
+              </div>
+            ) : null}
+            {/* Revision and mistakes are part of today's set; they show on their own once it's done. */}
+            {dueCount > 0 && (today.done || !today.plan) ? (
               <Link to="/practice/revision" className="home-mistakes home-revision">
                 <span className="home-mistakes__icon" aria-hidden>
                   <RefreshCw size={18} />
@@ -127,7 +144,7 @@ function Dashboard() {
                 <ChevronRight size={18} aria-hidden className="home-mistakes__chevron" />
               </Link>
             ) : null}
-            {mistakeCount > 0 ? (
+            {mistakeCount > 0 && (today.done || !today.plan) ? (
               <Link to="/practice/mistakes" className="home-mistakes">
                 <span className="home-mistakes__icon" aria-hidden>
                   <RotateCcw size={18} />
@@ -198,6 +215,32 @@ function Dashboard() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The day's short practice set (D-078): what is in it, and one button to start. */
+function TodayCard({ plan }: { plan: TodayPlan }) {
+  const { t } = useT();
+  const { mistakes, due, current } = plan.counts;
+  const parts = [
+    ...(mistakes > 0 ? [t(mistakes === 1 ? "todayMistakes1" : "todayMistakes", { n: mistakes })] : []),
+    ...(due > 0 ? [t(due === 1 ? "todayDue1" : "todayDue", { n: due })] : []),
+    ...(current > 0 ? [t("todayCurrent")] : []),
+  ];
+  return (
+    <Link to="/practice/today" className="today-card">
+      <span className="today-card__icon" aria-hidden>
+        <Target size={22} />
+      </span>
+      <span className="today-card__text">
+        <span className="today-card__eyebrow">{t("todayTitle")}</span>
+        <span className="today-card__title">{t("todayLength")}</span>
+        {parts.length > 0 ? <span className="today-card__parts">{parts.join(" · ")}</span> : null}
+      </span>
+      <span className="today-card__cta">
+        {t("todayStart")} <ArrowRight size={18} aria-hidden />
+      </span>
+    </Link>
   );
 }
 

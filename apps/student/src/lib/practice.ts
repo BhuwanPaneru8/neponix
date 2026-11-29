@@ -23,7 +23,7 @@ export interface PracticeResponse {
 
 export interface PracticeSession {
   id: string;
-  kind: "topic" | "retry" | "revision" | "mock";
+  kind: "topic" | "retry" | "revision" | "mock" | "today";
   nodeId: string | null;
   mockPaperId?: string | null;
   durationSec?: number;
