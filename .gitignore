@@ -40,4 +40,7 @@ e2e/playwright-report/
 
 # Founder resource library (5+ GB of PDFs); never commit
 Academic_Resources/
+# Bulk-import plans list private file names (D-077)
+documents-plan*.csv
+*.results.csv
 !deploy/.env.production.example

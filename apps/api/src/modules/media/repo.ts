@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Queryable, Tx } from "../../db/client.js";
 import { mediaAssets } from "../../db/schema/index.js";
 import { firstOrThrow } from "../../lib/db.js";
@@ -9,6 +9,8 @@ export interface DocumentFacts {
   bytes: number;
   pages: number;
   format: "pdf";
+  /** Hex SHA-256 of the file, so the same file is never stored twice (D-077). */
+  sha256: string;
 }
 
 export interface ImageRenditions {
@@ -50,6 +52,15 @@ export const mediaRepo = {
 
   async get(t: Queryable, id: string): Promise<MediaRow | undefined> {
     const [row] = await t.select(columns).from(mediaAssets).where(eq(mediaAssets.id, id));
+    return row;
+  },
+
+  async documentBySha(t: Queryable, sha256: string): Promise<MediaRow | undefined> {
+    const [row] = await t
+      .select(columns)
+      .from(mediaAssets)
+      .where(and(eq(mediaAssets.kind, "document"), sql`${mediaAssets.renditions}->>'sha256' = ${sha256}`))
+      .limit(1);
     return row;
   },
 

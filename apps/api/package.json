@@ -14,7 +14,9 @@
     "staff:create": "tsx --env-file-if-exists=.env src/scripts/create-staff.ts",
     "seed:dev": "tsx --env-file-if-exists=.env src/scripts/seed-dev.ts",
     "seed:demo": "tsx --env-file-if-exists=.env src/scripts/seed-demo.ts",
-    "seed:curriculum": "tsx --env-file-if-exists=.env src/scripts/seed-curriculum.ts"
+    "seed:curriculum": "tsx --env-file-if-exists=.env src/scripts/seed-curriculum.ts",
+    "documents:plan": "tsx --env-file-if-exists=.env src/scripts/plan-documents.ts",
+    "documents:import": "tsx --env-file-if-exists=.env src/scripts/import-documents.ts"
   },
   "dependencies": {
     "@elearning/contracts": "0.0.0",

@@ -109,6 +109,15 @@ const itemWithLatestSelect = {
 };
 
 export const contentRepo = {
+  /** Items that have any version using this document file (D-077: imports never repeat). */
+  async itemsWithDocument(t: Queryable, assetId: string): Promise<string[]> {
+    const rows = await t
+      .selectDistinct({ itemId: itemVersions.itemId })
+      .from(itemVersions)
+      .where(sql`${itemVersions.body}->'document'->>'assetId' = ${assetId}`);
+    return rows.map((r) => r.itemId);
+  },
+
   async insertItem(
     t: Tx,
     values: { kind: ItemKind; questionType: QuestionType | null; ownerId: string },

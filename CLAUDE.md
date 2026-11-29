@@ -42,6 +42,8 @@ npm run db:migrate          # apply migrations
 npm run staff:create -w apps/api -- --email you@example.com --name "Name" --role owner   # create a staff account
 npm run seed:dev -w apps/api   # local only: admin/author/reviewer accounts (passwords in src/scripts/seed-dev.ts)
 npm run seed:demo -w apps/api  # local only: a published bilingual SEE maths Sets chapter for the student app
+npm run documents:plan -w apps/api -- "<folder>" --out plan.csv   # bulk PDFs, step 1: propose places (docs/content/importing-documents.md)
+npm run documents:import -w apps/api -- plan.csv --root "<folder>" --as <staff email> [--apply] [--submit]   # step 2: drafts
 ```
 
 `packages/contracts` and `packages/renderer` are built to `dist/`. The root scripts build them first. Rebuild after changing them (`npm run build:packages`).

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { MediaAsset, MediaList } from "@elearning/contracts";
 import type { Database, Tx } from "../../db/client.js";
 import type { AuthUser, StaffRole } from "../../lib/auth.js";
@@ -73,9 +73,15 @@ export function createMediaService(db: Database, storage: MediaStorage) {
       }
     },
 
-    /** Stores a checked PDF as a document asset (D-076). */
+    /**
+     * Stores a checked PDF as a document asset (D-076). Uploading the same bytes again returns the
+     * asset already stored, so a repeated upload or import never duplicates a file (D-077).
+     */
     uploadDocument: async (actor: AuthUser, data: Buffer): Promise<MediaAsset> => {
       if (!actor.roles.some((r) => MEDIA_UPLOADERS.includes(r))) throw forbidden();
+      const sha256 = createHash("sha256").update(data).digest("hex");
+      const known = await repo.documentBySha(db.orm, sha256);
+      if (known && known.status === "ready") return toAsset(known);
       const { pages } = await checkDocument(data);
       const id = randomUUID();
       const key = documentKey(id);
@@ -87,7 +93,7 @@ export function createMediaService(db: Database, storage: MediaStorage) {
             provider: storage.provider,
             kind: "document",
             createdBy: actor.id,
-            renditions: { bytes: data.length, pages, format: "pdf" },
+            renditions: { bytes: data.length, pages, format: "pdf", sha256 },
           });
           await recordAudit(t, {
             actorUserId: actor.id,
@@ -110,7 +116,7 @@ export function createMediaService(db: Database, storage: MediaStorage) {
     /** Size and page count of a stored document, or null when there is no such document (D-076). */
     documentFacts: async (id: string): Promise<{ bytes: number; pages: number } | null> => {
       const row = await repo.get(db.orm, id);
-      if (!row || row.kind !== "document" || row.status !== "ready") return null;
+      if (row?.kind !== "document" || row.status !== "ready") return null;
       const r = row.renditions as { bytes?: number; pages?: number };
       return r.bytes && r.pages ? { bytes: r.bytes, pages: r.pages } : null;
     },

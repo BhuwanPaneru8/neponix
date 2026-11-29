@@ -154,6 +154,7 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - Files are stored and served **byte for byte as uploaded** (no re-saving). Delivery sends `application/pdf`, `nosniff`, `inline` and a year-long immutable cache.
 - A version's `pages` and `bytes` always come from the stored asset, never from the client. A file can only be attached to a `document` item, and a document can only be placed as a `resource` (tested).
 - Documents go through the same two-person review as all content, with an extra checklist item: "file opens, every page is readable".
+- Identical bytes are stored once: uploading a file that already exists returns the existing asset (staff only). The bulk import (D-077) resolves every path inside the chosen folder and refuses anything that leaves it (tested with `../`). It creates drafts only, never published items.
 - [ ] PDFs can contain JavaScript and links. Browsers' built-in viewers sandbox them, but the risk is not zero. Before a large public launch, consider serving files from a separate cookie-less origin, or adding `Content-Security-Policy: sandbox` once it is tested with Android Chrome's viewer.
 - [ ] Like images, a document's URL is public once known, even before it is published. The UUIDs can't be guessed, and Studio is the only place drafts are listed. Decide whether unpublished documents should be served only to staff.
 - [ ] Uploaded PDFs keep their own metadata (author name, software). Authors should be told this, or the metadata should be stripped in a separate, tested step.

@@ -380,6 +380,9 @@ export function createContentService(db: Database, deps: ContentDeps) {
         }
       }),
 
+    /** Items that already use this document file, so a bulk import can skip it (D-077). */
+    itemsWithDocument: (assetId: string): Promise<string[]> => repo.itemsWithDocument(db.orm, assetId),
+
     /** Places an item under a syllabus node (reuse without copying). */
     place: (actor: AuthUser, itemId: string, input: CreatePlacement): Promise<Placement> =>
       tx(async (t) => {
