@@ -1,7 +1,7 @@
 # Development report
 
 **Updated:** 2026-11-30 (overnight autonomous session)
-**Branch:** `feat/chapter-pages-and-documents`, 13 commits ahead of `main`, **not pushed and not merged**.
+**Branch:** `feat/chapter-pages-and-documents`, 11 commits ahead of `main`, **not pushed and not merged**.
 **Health:** green. `npm run check` passes: lint, types, 259 unit and integration tests, build. `npm run e2e` passes: 9 of 9, with accessibility checks in light and dark and the new security policy enforced. ⚠️ The first download is **148.0 KB of the 150 KB budget**; see next priority 1.
 
 To review: `git log main..feat/chapter-pages-and-documents`. To merge when you're happy: `git checkout main && git merge feat/chapter-pages-and-documents`.
