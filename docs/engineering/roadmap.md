@@ -85,7 +85,7 @@ Work done outside the planned sequence (learner accounts and sync, staff governa
 |---|---|
 | ✅ Implemented | Learner data export and account deletion (D-066); Mastery and revision; mocks; offline chapter packs; optional learner accounts with a consent gate; cloud sync; staff governance; audit log page; mistake-report triage page; classrooms; platform notices; BS dates |
 | ⚠️ Partial | Guardian consent is declared, not verified (needs the SMS gateway); BS table verified only at year starts; classroom activity counts are platform-wide |
-| ⚠️ Partial | Public website (D-067): open pages, landing, site navigation, search, About and Privacy are done; prerendering and sitemaps for search engines are not |
+| ⚠️ Partial | Public website (D-067): open pages, landing, site navigation, search, About and Privacy are done; every learner screen has a wide-screen layout (lesson with chapter panel, practice by chapter, two-column Me); prerendering and sitemaps for search engines are not |
 | ❌ Not implemented | hosting, staging, backups, error tracking (ADR-0002); payments; analytics metric definitions; video (L-05) |
 | 🧾 Debt | Indexes, CHECKs and triggers from migrations 0003–0007 are not modelled in the Drizzle schema (harmless; document them when touched); classrooms SQL belongs in a `repo.ts` (D-062); staff_role enum order differs between the database and the schema |
 

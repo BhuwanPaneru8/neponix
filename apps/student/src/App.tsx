@@ -7,8 +7,6 @@ import { ErrorState, NotFound, Skeleton } from "./components/ui.js";
 import { useT } from "./lib/i18n.js";
 import { usePrefs } from "./lib/prefs.js";
 import { Home } from "./pages/Home.js";
-import { Help, Me } from "./pages/Me.js";
-import { Onboarding } from "./pages/Onboarding.js";
 import { SubjectPage, Subjects } from "./pages/Subjects.js";
 
 /** Keeps `<html lang>` and explicit theme in sync across every route. */
@@ -47,7 +45,11 @@ export const routes: RouteObject[] = [
     children: [
       // Personalising (language, subjects) is an offer, never a gate: every page is open to
       // visitors, so lessons can be read and shared without any setup (D-067, S-01).
-      { path: "/welcome", element: <Onboarding /> },
+      {
+        path: "/welcome",
+        lazy: async () => ({ Component: (await import("./pages/Onboarding.js")).Onboarding }),
+        hydrateFallbackElement: <Skeleton lines={4} />,
+      },
       {
         children: [
           {
@@ -104,13 +106,22 @@ export const routes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import("./pages/Progress.js")).Progress }),
                 hydrateFallbackElement: <Skeleton lines={6} />,
               },
-              { path: "/me", element: <Me /> },
+              {
+                // Settings are opened rarely, so they are not part of every first visit.
+                path: "/me",
+                lazy: async () => ({ Component: (await import("./pages/Me.js")).Me }),
+                hydrateFallbackElement: <Skeleton lines={6} />,
+              },
               {
                 path: "/account",
                 lazy: async () => ({ Component: (await import("./pages/Account.js")).Account }),
                 hydrateFallbackElement: <Skeleton lines={6} />,
               },
-              { path: "/help", element: <Help /> },
+              {
+                path: "/help",
+                lazy: async () => ({ Component: (await import("./pages/Me.js")).Help }),
+                hydrateFallbackElement: <Skeleton lines={4} />,
+              },
               { path: "*", element: <NotFound /> },
             ],
           },

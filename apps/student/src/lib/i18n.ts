@@ -197,6 +197,7 @@ const STRINGS = {
     ne: "अहिले पुनरावृत्ति गर्नुपर्ने प्रश्न छैनन्।",
     en: "No revision questions are due right now.",
   },
+  progressEmptyTitle: { ne: "अहिलेसम्म अभ्यास गरिएको छैन", en: "No practice yet" },
   progressTitle: { ne: "मेरो प्रगति", en: "My progress" },
   progressIntro: {
     ne: "शीर्षक अनुसार दक्षता र आगामी पुनरावृत्ति तालिका",
@@ -440,6 +441,8 @@ const STRINGS = {
     en: "No course is available yet. Please check back soon.",
   },
   // ── Site frame, navigation and public pages (D-067) ──────────────────────
+  practiseByChapter: { ne: "अध्याय अनुसार अभ्यास", en: "Practise by chapter" },
+  inThisChapter: { ne: "यो अध्यायमा", en: "In this chapter" },
   seeAll: { ne: "सबै हेर्नुहोस्", en: "See all" },
   breadcrumb: { ne: "तपाईं यहाँ हुनुहुन्छ", en: "You are here" },
   skipToContent: { ne: "मुख्य सामग्रीमा जानुहोस्", en: "Skip to main content" },

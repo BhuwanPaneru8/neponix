@@ -7,17 +7,18 @@ import {
 } from "@elearning/contracts/mastery";
 import { ArrowRight, BarChart3, CheckCircle2, RefreshCw } from "lucide-react";
 import { Link } from "react-router";
-import { AppBar } from "../components/Shell.js";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui.js";
 import { useOutline } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { hasLearning, type TopicRef, topicsInOrder } from "../lib/outline.js";
 import { allResponses, sessionScore, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
+import { useDocumentTitle } from "../lib/title.js";
 
 /** Honest mastery and spaced-revision breakdown across practiced topics and subjects (G-02, P-06). */
 export function Progress() {
   const { t, locale, n } = useT();
+  useDocumentTitle(t("progressTitle"));
   const prefs = usePrefs();
   const { sessions } = usePractice();
   const { outline, catalog, isLoading, retry } = useOutline();
@@ -25,7 +26,6 @@ export function Progress() {
   if (catalog.error || outline.error) {
     return (
       <div className="page">
-        <AppBar back="/practice" />
         <ErrorState onRetry={() => void retry()} />
       </div>
     );
@@ -33,7 +33,6 @@ export function Progress() {
   if (isLoading) {
     return (
       <div className="page">
-        <AppBar back="/practice" />
         <Skeleton lines={6} />
       </div>
     );
@@ -45,10 +44,9 @@ export function Progress() {
   if (masteries.length === 0) {
     return (
       <div className="page">
-        <AppBar back="/practice" />
         <h1 className="page-title">{t("progressTitle")}</h1>
         <p className="muted page-sub">{t("progressIntro")}</p>
-        <EmptyState icon={BarChart3} title={t("progressTitle")}>
+        <EmptyState icon={BarChart3} title={t("progressEmptyTitle")}>
           <p>{t("progressEmpty")}</p>
           <Link to="/subjects" className="button button--primary">
             {t("browseTopics")}
@@ -69,7 +67,6 @@ export function Progress() {
 
   return (
     <div className="page">
-      <AppBar back="/practice" />
       <h1 className="page-title">{t("progressTitle")}</h1>
       <p className="muted page-sub">{t("progressIntro")}</p>
 

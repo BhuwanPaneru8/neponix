@@ -38,6 +38,15 @@ const TABS: NavItem[] = [
   { to: "/me", label: "navMe", icon: UserRound },
 ];
 
+/** Pages that belong to a section without living under its address (lessons are part of Subjects). */
+const SECTION_ALIASES: Record<string, string[]> = {
+  "/subjects": ["/learn/"],
+  "/me": ["/account", "/help"],
+};
+function inSection(to: string, pathname: string, isActive: boolean): boolean {
+  return isActive || (SECTION_ALIASES[to] ?? []).some((prefix) => pathname.startsWith(prefix));
+}
+
 /** The signed-in learner, if any (shared with the Me page through the same query key). */
 function useSessionUser() {
   const session = useQuery({
@@ -57,6 +66,10 @@ export function Shell() {
   const { t } = useT();
   const online = useOnline();
   const { pathname } = useLocation();
+  const tabClass =
+    (to: string) =>
+    ({ isActive }: { isActive: boolean }) =>
+      `tabbar__item${inSection(to, pathname, isActive) ? " active" : ""}`;
 
   // New page, new reading position.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every navigation by design.
@@ -81,7 +94,7 @@ export function Shell() {
       <SiteFooter />
       <nav className="tabbar" aria-label={t("mainNav")}>
         {TABS.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end ?? false} className="tabbar__item">
+          <NavLink key={to} to={to} end={end ?? false} className={tabClass(to)}>
             <Icon size={22} aria-hidden />
             <span>{t(label)}</span>
           </NavLink>
@@ -93,6 +106,7 @@ export function Shell() {
 
 function SiteHeader() {
   const { t } = useT();
+  const { pathname } = useLocation();
   const user = useSessionUser();
   const initial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
   return (
@@ -104,7 +118,14 @@ function SiteHeader() {
         </Link>
         <nav className="site-nav" aria-label={t("mainNav")}>
           {PRIMARY.map(({ to, label, end }) => (
-            <NavLink key={to} to={to} end={end ?? false} className="site-nav__link">
+            <NavLink
+              key={to}
+              to={to}
+              end={end ?? false}
+              className={({ isActive }) =>
+                `site-nav__link${inSection(to, pathname, isActive) ? " active" : ""}`
+              }
+            >
               {t(label)}
             </NavLink>
           ))}

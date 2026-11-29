@@ -374,3 +374,19 @@ describe("account data (D-066)", () => {
     expect(calls.filter((c) => c === "POST /v1/auth/delete-user")).toHaveLength(2);
   });
 });
+
+describe("site navigation (D-067)", () => {
+  it("keeps Subjects highlighted while reading a lesson, with a breadcrumb back to the subject", async () => {
+    onboard();
+    render(<App initialPath={`/learn/${ids.venn}`} />);
+    await screen.findByRole("heading", { level: 1, name: "Venn diagrams" });
+    const tabs = document.querySelector(".tabbar") as HTMLElement;
+    expect(within(tabs).getByRole("link", { name: "Subjects" }).className).toContain("active");
+    expect(within(tabs).getByRole("link", { name: "Home" }).className).not.toContain("active");
+    const crumbs = screen.getByRole("navigation", { name: "You are here" });
+    expect(
+      within(crumbs).getAllByRole("link", { name: "Compulsory Mathematics" })[0]?.getAttribute("href"),
+    ).toBe(`/subjects/${ids.maths}`);
+    expect(document.title).toBe("Venn diagrams · Neponix");
+  });
+});
