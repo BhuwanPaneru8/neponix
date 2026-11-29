@@ -3,6 +3,7 @@ import type { Database } from "../../db/client.js";
 import {
   pullUserState,
   upsertProfilePrefs,
+  upsertSaved,
   upsertSessionsAndResponses,
   upsertTopicCompletions,
 } from "./repo.js";
@@ -29,6 +30,7 @@ export function createSyncService(db: Database, deps: SyncDeps) {
           input.sessions,
         );
         const acceptedCompletions = await upsertTopicCompletions(tx, userId, input.topicCompletions);
+        await upsertSaved(tx, userId, input.saved);
         if (input.prefs) await upsertProfilePrefs(tx, userId, input.prefs);
         const state = await pullUserState(tx, userId);
 

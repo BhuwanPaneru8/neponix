@@ -560,6 +560,18 @@ const STRINGS = {
     ne: "{class}: हरेक विषय, पाठ, अभ्यास प्रश्न र मोडेल परीक्षा एकै ठाउँमा, नि:शुल्क।",
     en: "{class}: every subject, lesson, practice question and mock exam in one place, free.",
   },
+  // Saved topics and chapters (D-080).
+  bookmarkSave: { ne: "सुरक्षित गर्नुहोस्", en: "Save" },
+  bookmarkSaved: { ne: "सुरक्षित गरिएको", en: "Saved" },
+  saveLabel: { ne: "{title} सुरक्षित गर्नुहोस्", en: "Save {title}" },
+  savedLabel: { ne: "{title} सुरक्षित गरिएको छ", en: "{title} is saved" },
+  savedTitle: { ne: "सुरक्षित गरिएका", en: "Saved" },
+  savedEmpty: {
+    ne: "कुनै पाठ वा अध्यायमा “सुरक्षित गर्नुहोस्” थिच्नुहोस्, अनि यहीँ भेटिन्छ।",
+    en: "Tap Save on a lesson or chapter to find it here later.",
+  },
+  savedTopic: { ne: "पाठ", en: "Lesson" },
+  savedChapter: { ne: "अध्याय", en: "Chapter" },
   // Today's practice (D-078): one short daily set chosen for the learner.
   todayTitle: { ne: "आजको अभ्यास", en: "Today's practice" },
   todayLength: { ne: "करिब १० मिनेट", en: "About 10 minutes" },

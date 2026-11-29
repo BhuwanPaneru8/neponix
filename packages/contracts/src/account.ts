@@ -2,7 +2,7 @@ import { z } from "zod";
 import { StudentClassroom } from "./classrooms.js";
 import { Locale } from "./common.js";
 import { ConsentRecord } from "./identity.js";
-import { SyncPracticeSession, SyncTopicCompletion } from "./sync.js";
+import { SyncPracticeSession, SyncSavedItem, SyncTopicCompletion } from "./sync.js";
 
 /**
  * Everything the server holds about one learner, as returned by `GET /v1/me/export` (D-066).
@@ -32,6 +32,8 @@ export const AccountExport = z.object({
   practice: z.object({
     sessions: z.array(SyncPracticeSession),
     topicCompletions: z.array(SyncTopicCompletion),
+    /** Saved topics and chapters (D-080). */
+    saved: z.array(SyncSavedItem),
   }),
   classrooms: z.array(StudentClassroom),
 });

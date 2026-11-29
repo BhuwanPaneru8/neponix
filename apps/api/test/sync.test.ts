@@ -97,4 +97,32 @@ describe.skipIf(!testDatabaseUrl)("learner sync", () => {
       [id, "today"],
     ]);
   });
+
+  it("keeps saved topics and chapters, and the newest save or un-save wins (D-080)", async () => {
+    const nodeId = randomUUID();
+    await push({ saved: [{ nodeId, kind: "chapter", savedAt: "2026-11-20T08:00:00.000Z" }] });
+    // Un-saved later on one phone…
+    await push({
+      saved: [
+        {
+          nodeId,
+          kind: "chapter",
+          savedAt: "2026-11-20T08:00:00.000Z",
+          removedAt: "2026-11-21T08:00:00.000Z",
+        },
+      ],
+    });
+    // …an older copy from another phone does not bring it back.
+    await push({ saved: [{ nodeId, kind: "chapter", savedAt: "2026-11-19T08:00:00.000Z" }] });
+    const pulled = (await app.inject({ method: "GET", url: "/v1/sync", headers: { cookie } })).json();
+    expect(pulled.saved).toEqual([
+      { nodeId, kind: "chapter", savedAt: "2026-11-20T08:00:00.000Z", removedAt: "2026-11-21T08:00:00.000Z" },
+    ]);
+    // Apps from before saved items existed still sync.
+    expect((await push({}, "/v1/sync", { sessions: [], topicCompletions: [] })).statusCode).toBe(200);
+    // A kind the server does not know is refused.
+    expect(
+      (await push({ saved: [{ nodeId, kind: "lesson", savedAt: "2026-11-22T08:00:00.000Z" }] })).statusCode,
+    ).toBe(400);
+  });
 });

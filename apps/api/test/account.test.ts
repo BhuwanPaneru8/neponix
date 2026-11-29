@@ -79,6 +79,7 @@ describe.skipIf(!testDatabaseUrl)("learner data export and account deletion", ()
         },
       ],
       topicCompletions: [{ nodeId: randomUUID(), completedAt: "2026-11-20T08:11:00.000Z" }],
+      saved: [{ nodeId: randomUUID(), kind: "topic", savedAt: "2026-11-20T08:12:00.000Z" }],
       prefs: { schoolName: "Shree Janata Secondary School" },
     });
     expect(push.statusCode).toBe(200);
@@ -107,6 +108,7 @@ describe.skipIf(!testDatabaseUrl)("learner data export and account deletion", ()
     expect(data.practice.sessions).toHaveLength(1);
     expect(data.practice.sessions[0]).toMatchObject({ id: sessionId, responses: [{ score: 1 }] });
     expect(data.practice.topicCompletions).toHaveLength(1);
+    expect(data.practice.saved).toHaveLength(1);
     // Never any credential material.
     expect(res.body).not.toMatch(/password|scrypt|session_token/i);
   });
@@ -134,6 +136,7 @@ describe.skipIf(!testDatabaseUrl)("learner data export and account deletion", ()
       "learner_sessions",
       "learner_responses",
       "learner_topic_progress",
+      "learner_saved",
     ]) {
       const col = table === "users" ? "id" : "user_id";
       const rows = await ctx.db.sql.unsafe(`select 1 from ${table} where ${col} = $1`, [userId]);

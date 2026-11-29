@@ -23,7 +23,19 @@ export interface Prefs {
   doneTopicLog?: Record<string, { completedAt: string; removedAt?: string | null | undefined }>;
   /** The topic the learner last opened, for "Continue". */
   lastTopic: { id: string; titleNe: string; titleEn: string } | null;
+  /** Saved topics and chapters, with un-saves kept for last-writer-wins sync (D-080). */
+  saved?: Record<string, SavedEntry>;
 }
+
+export interface SavedEntry {
+  kind: "topic" | "chapter";
+  savedAt: string;
+  removedAt?: string | null | undefined;
+}
+
+const isActive = (e: SavedEntry) => !e.removedAt || Date.parse(e.savedAt) > Date.parse(e.removedAt);
+const savedMs = (e: SavedEntry) =>
+  Math.max(Date.parse(e.savedAt) || 0, e.removedAt ? Date.parse(e.removedAt) || 0 : 0);
 
 const KEY = "learn.prefs.v1";
 const DEFAULTS: Prefs = {
@@ -150,5 +162,49 @@ export function applySyncedTopicCompletions(
       })
       .map(([nodeId]) => nodeId);
     return { doneTopics, doneTopicLog: log };
+  });
+}
+
+/** Whether a topic or chapter is saved (D-080). */
+export const isSaved = (prefs: Prefs, nodeId: string): boolean => {
+  const entry = prefs.saved?.[nodeId];
+  return entry ? isActive(entry) : false;
+};
+
+/** Saved topics and chapters, most recently saved first. */
+export function savedList(prefs: Prefs): { nodeId: string; kind: SavedEntry["kind"]; savedAt: string }[] {
+  return Object.entries(prefs.saved ?? {})
+    .filter(([, e]) => isActive(e))
+    .map(([nodeId, e]) => ({ nodeId, kind: e.kind, savedAt: e.savedAt }))
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+}
+
+export function toggleSaved(nodeId: string, kind: SavedEntry["kind"], on: boolean): void {
+  const now = new Date().toISOString();
+  updatePrefs((p) => {
+    const prev = p.saved?.[nodeId];
+    const entry: SavedEntry = on
+      ? { kind, savedAt: now, removedAt: null }
+      : { kind, savedAt: prev?.savedAt ?? now, removedAt: now };
+    return { saved: { ...(p.saved ?? {}), [nodeId]: entry } };
+  });
+}
+
+/** Merges saved items from the server; the newest save or un-save of each wins. */
+export function applySyncedSaved(
+  items: readonly {
+    nodeId: string;
+    kind: SavedEntry["kind"];
+    savedAt: string;
+    removedAt?: string | null | undefined;
+  }[],
+): void {
+  updatePrefs((p) => {
+    const saved: Record<string, SavedEntry> = { ...(p.saved ?? {}) };
+    for (const { nodeId, ...entry } of items) {
+      const existing = saved[nodeId];
+      if (!existing || savedMs(entry) >= savedMs(existing)) saved[nodeId] = entry;
+    }
+    return { saved };
   });
 }

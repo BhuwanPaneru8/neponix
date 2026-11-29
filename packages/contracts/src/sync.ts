@@ -52,6 +52,19 @@ export const SyncTopicCompletion = z.object({
 });
 export type SyncTopicCompletion = z.infer<typeof SyncTopicCompletion>;
 
+/** What a learner can save to come back to (D-080). */
+export const SavedKind = z.enum(["topic", "chapter"]);
+export type SavedKind = z.infer<typeof SavedKind>;
+
+/** A saved topic or chapter; un-saving keeps a tombstone so the newest change wins across phones. */
+export const SyncSavedItem = z.object({
+  nodeId: z.uuid(),
+  kind: SavedKind,
+  savedAt: z.iso.datetime(),
+  removedAt: z.iso.datetime().nullable().optional(),
+});
+export type SyncSavedItem = z.infer<typeof SyncSavedItem>;
+
 export const SyncPrefs = z.object({
   preferredLocale: Locale.optional(),
   schoolName: z.string().trim().max(120).optional(),
@@ -62,6 +75,8 @@ export type SyncPrefs = z.infer<typeof SyncPrefs>;
 export const SyncPushRequest = z.object({
   sessions: z.array(SyncPracticeSession).max(100),
   topicCompletions: z.array(SyncTopicCompletion).max(500),
+  /** Optional, so app versions from before D-080 still sync. */
+  saved: z.array(SyncSavedItem).max(500).default([]),
   prefs: SyncPrefs.optional(),
 });
 export type SyncPushRequest = z.infer<typeof SyncPushRequest>;
@@ -70,6 +85,7 @@ export const SyncPullResponse = z.object({
   serverTime: z.iso.datetime(),
   sessions: z.array(SyncPracticeSession),
   topicCompletions: z.array(SyncTopicCompletion),
+  saved: z.array(SyncSavedItem),
 });
 export type SyncPullResponse = z.infer<typeof SyncPullResponse>;
 

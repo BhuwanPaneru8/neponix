@@ -3630,6 +3630,36 @@ input.answer-input {
   color: var(--color-text-subtle);
 }
 
+/* ── Saved topics and chapters (D-080) ───────────────────────────────── */
+.save-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min, 44px);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.save-button:hover {
+  border-color: var(--color-primary);
+}
+.save-button.is-saved {
+  border-color: transparent;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+}
+.topic__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 /* ── Today's practice (D-078) ─────────────────────────────────────────── */
 .today-card {
   display: grid;

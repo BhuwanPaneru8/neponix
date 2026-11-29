@@ -7,7 +7,15 @@ import {
   reloadPractice,
   startSession,
 } from "./practice.js";
-import { getPrefs, reloadPrefs, resetPrefs, toggleTopicDone, updatePrefs } from "./prefs.js";
+import {
+  getPrefs,
+  reloadPrefs,
+  resetPrefs,
+  savedList,
+  toggleSaved,
+  toggleTopicDone,
+  updatePrefs,
+} from "./prefs.js";
 import {
   clearSyncMeta,
   getLastSyncedAt,
@@ -176,6 +184,8 @@ describe("student sync client", () => {
           },
         ],
         topicCompletions: [{ nodeId: NODE_B, completedAt: "2026-01-14T09:55:00.000Z" }],
+        // Saved on another phone (D-080).
+        saved: [{ nodeId: NODE_B, kind: "chapter", savedAt: "2026-01-14T09:56:00.000Z" }],
       },
     };
 
@@ -187,11 +197,20 @@ describe("student sync client", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
+    toggleSaved(NODE_A, "topic", true);
     const result = await syncNow();
     expect(result.acceptedCompletions).toBe(1);
     expect(getLastSyncedAt()).toBe("2026-01-14T10:00:00.000Z");
     expect(getPracticeSessions().map((s) => s.id)).toEqual([SESSION_REMOTE]);
     expect(getPrefs().doneTopics.sort()).toEqual([NODE_A, NODE_B].sort());
+    // Saved items go up and come back merged from every phone.
+    expect(
+      savedList(getPrefs())
+        .map((s) => s.nodeId)
+        .sort(),
+    ).toEqual([NODE_A, NODE_B].sort());
+    const sent = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body));
+    expect(sent.saved).toEqual([expect.objectContaining({ nodeId: NODE_A, kind: "topic", removedAt: null })]);
 
     const callInit = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
     expect(callInit?.method).toBe("POST");

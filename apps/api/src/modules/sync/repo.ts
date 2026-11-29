@@ -3,11 +3,18 @@ import type {
   SyncPracticeSession,
   SyncPrefs,
   SyncPullResponse,
+  SyncSavedItem,
   SyncTopicCompletion,
 } from "@elearning/contracts";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Queryable, Tx } from "../../db/client.js";
-import { learnerResponses, learnerSessions, learnerTopicProgress, profiles } from "../../db/schema/index.js";
+import {
+  learnerResponses,
+  learnerSaved,
+  learnerSessions,
+  learnerTopicProgress,
+  profiles,
+} from "../../db/schema/index.js";
 
 const MAX_PULL_SESSIONS = 100;
 
@@ -88,6 +95,35 @@ export async function upsertSessionsAndResponses(
     .returning({ id: learnerResponses.id });
 
   return { acceptedSessions, acceptedResponses: insertedResponses.length };
+}
+
+/** Saved topics and chapters (D-080): the newest change (save or un-save) wins, as for completions. */
+export async function upsertSaved(tx: Tx, userId: string, items: readonly SyncSavedItem[]): Promise<number> {
+  let accepted = 0;
+  const now = new Date();
+  for (const item of items) {
+    const savedDate = new Date(item.savedAt);
+    const removedDate = item.removedAt ? new Date(item.removedAt) : null;
+    const incoming = removedDate && removedDate > savedDate ? removedDate : savedDate;
+    const rows = await tx
+      .insert(learnerSaved)
+      .values({
+        userId,
+        nodeId: item.nodeId,
+        kind: item.kind,
+        savedAt: savedDate,
+        removedAt: removedDate,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [learnerSaved.userId, learnerSaved.nodeId],
+        set: { kind: item.kind, savedAt: savedDate, removedAt: removedDate, updatedAt: now },
+        setWhere: sql`${incoming.toISOString()}::timestamptz >= GREATEST(${learnerSaved.savedAt}, COALESCE(${learnerSaved.removedAt}, ${learnerSaved.savedAt}))`,
+      })
+      .returning({ nodeId: learnerSaved.nodeId });
+    accepted += rows.length;
+  }
+  return accepted;
 }
 
 export async function upsertTopicCompletions(
@@ -219,9 +255,18 @@ export async function pullUserState(
     ...(p.removedAt !== null ? { removedAt: p.removedAt.toISOString() } : {}),
   }));
 
+  const savedRows = await q.select().from(learnerSaved).where(eq(learnerSaved.userId, userId));
+  const saved: SyncSavedItem[] = savedRows.map((s) => ({
+    nodeId: s.nodeId,
+    kind: s.kind as SyncSavedItem["kind"],
+    savedAt: s.savedAt.toISOString(),
+    ...(s.removedAt !== null ? { removedAt: s.removedAt.toISOString() } : {}),
+  }));
+
   return {
     serverTime: new Date().toISOString(),
     sessions,
     topicCompletions,
+    saved,
   };
 }

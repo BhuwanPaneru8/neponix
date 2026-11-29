@@ -349,7 +349,9 @@ export function createIdentityService(db: Database) {
     async exportAccount(
       userId: string,
       sources: {
-        practice: (userId: string) => Promise<Pick<SyncPullResponse, "sessions" | "topicCompletions">>;
+        practice: (
+          userId: string,
+        ) => Promise<Pick<SyncPullResponse, "sessions" | "topicCompletions" | "saved">>;
         classrooms: (userId: string) => Promise<StudentClassroom[]>;
       },
     ): Promise<AccountExport> {
@@ -366,7 +368,11 @@ export function createIdentityService(db: Database) {
         account: { ...record.user, createdAt: record.user.createdAt.toISOString() },
         profile: record.profile,
         consents: record.consents,
-        practice: { sessions: practice.sessions, topicCompletions: practice.topicCompletions },
+        practice: {
+          sessions: practice.sessions,
+          topicCompletions: practice.topicCompletions,
+          saved: practice.saved,
+        },
         classrooms,
       };
     },

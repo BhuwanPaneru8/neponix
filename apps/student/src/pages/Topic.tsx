@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { DocumentCard } from "../components/DocumentCard.js";
 import { ContentSection, DocumentDescription, LangSwitch, WorkedExample } from "../components/LearnCards.js";
+import { SaveButton } from "../components/SaveButton.js";
 import { Breadcrumbs, Button, ErrorState, NotFound, Progress } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
 import { useNodePage, useOutlineOf } from "../lib/data.js";
@@ -123,7 +124,12 @@ export function Topic() {
             <p className="topic__other" lang={locale === "ne" ? "en" : "ne"}>
               {otherTitleOf(node, locale)}
             </p>
-            {hasBoth ? <LangSwitch value={readIn} onChange={setReadIn} /> : null}
+            <div className="topic__tools">
+              {hasBoth ? <LangSwitch value={readIn} onChange={setReadIn} /> : null}
+              {children.length === 0 && items.length > 0 ? (
+                <SaveButton nodeId={node.id} kind="topic" title={titleOf(node, locale)} />
+              ) : null}
+            </div>
           </header>
 
           {children.length > 0 ? (

@@ -633,3 +633,29 @@ describe("today's practice (D-078)", () => {
     expect(within(card).getByText("What you're learning now")).toBeTruthy();
   });
 });
+
+describe("saved topics and chapters (D-080)", () => {
+  it("saves a lesson and a chapter, and lists them in Me", async () => {
+    onboard();
+    const user = userEvent.setup();
+    render(<App initialPath={`/learn/${ids.venn}`} />);
+    const save = await screen.findByRole("button", { name: "Save Venn diagrams" });
+    expect(save.getAttribute("aria-pressed")).toBe("false");
+    await user.click(save);
+    expect(screen.getByRole("button", { name: "Venn diagrams is saved" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    cleanup();
+
+    render(<App initialPath={`/chapters/${ids.sets}`} />);
+    await user.click(await screen.findByRole("button", { name: "Save Sets" }));
+    cleanup();
+
+    render(<App initialPath="/me" />);
+    const saved = await screen.findByRole("region", { name: "Saved" });
+    const links = await within(saved).findAllByRole("link");
+    // Newest first.
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([`/chapters/${ids.sets}`, `/learn/${ids.venn}`]);
+    expect(within(saved).getByText(/Chapter · Compulsory Mathematics/)).toBeTruthy();
+  });
+});

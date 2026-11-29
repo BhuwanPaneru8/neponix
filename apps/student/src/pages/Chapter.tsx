@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { DocumentCard } from "../components/DocumentCard.js";
 import { ContentSection, DocumentDescription, LangSwitch, WorkedExample } from "../components/LearnCards.js";
+import { SaveButton } from "../components/SaveButton.js";
 import { Breadcrumbs, Button, ErrorState, NotFound, Progress } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
 import { useChapter, useOfflinePacks } from "../lib/data.js";
@@ -170,6 +171,7 @@ export function Chapter() {
                 <PencilLine size={18} aria-hidden /> {t("practiceChapter")}
               </Link>
             ) : null}
+            <SaveButton nodeId={node.id} kind="chapter" title={titleOf(node, locale)} />
             {ready.length > 0 ? (
               saved ? (
                 <span className="offline-pill">

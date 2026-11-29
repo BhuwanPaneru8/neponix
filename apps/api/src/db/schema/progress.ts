@@ -1,4 +1,5 @@
-import { index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { users } from "./identity.js";
 
 /** Synced practice & timed mock sessions per signed-in learner (M6, D-027). */
@@ -50,6 +51,25 @@ export const learnerResponses = pgTable(
 );
 
 /** Last-writer-wins topic completion state synced across a learner's devices. */
+/** Topics and chapters a learner saved to come back to (D-080). Last change wins, like completions. */
+export const learnerSaved = pgTable(
+  "learner_saved",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    nodeId: uuid("node_id").notNull(),
+    kind: text("kind").notNull(),
+    savedAt: timestamp("saved_at", { withTimezone: true }).notNull(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.nodeId] }),
+    check("learner_saved_kind_check", sql`${t.kind} IN ('topic', 'chapter')`),
+  ],
+);
+
 export const learnerTopicProgress = pgTable(
   "learner_topic_progress",
   {

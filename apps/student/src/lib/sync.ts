@@ -6,7 +6,7 @@ import {
   type PracticeSession,
   replacePracticeSessions,
 } from "./practice.js";
-import { applySyncedTopicCompletions, getPrefs, type Prefs } from "./prefs.js";
+import { applySyncedSaved, applySyncedTopicCompletions, getPrefs, type Prefs } from "./prefs.js";
 
 const SYNC_META_KEY = "learn.sync.v1";
 
@@ -82,6 +82,14 @@ export function localToSyncPayload(sessions: readonly PracticeSession[], prefs: 
   return {
     sessions: syncSessions,
     topicCompletions: Array.from(completionMap.values()).slice(0, 500),
+    saved: Object.entries(prefs.saved ?? {})
+      .slice(0, 500)
+      .map(([nodeId, e]) => ({
+        nodeId,
+        kind: e.kind,
+        savedAt: e.savedAt,
+        ...(e.removedAt !== undefined ? { removedAt: e.removedAt } : {}),
+      })),
     prefs: {
       preferredLocale: prefs.locale,
       ...(prefs.school ? { schoolName: prefs.school } : {}),
@@ -186,6 +194,8 @@ export async function syncNow(): Promise<{
   const mergedSessions = mergeLocalAndRemoteSessions(getPracticeSessions(), res.state.sessions);
   replacePracticeSessions(mergedSessions);
   applySyncedTopicCompletions(res.state.topicCompletions);
+  // Older servers (before D-080) send no saved items.
+  applySyncedSaved(res.state.saved ?? []);
   saveLastSyncedAt(res.serverTime);
 
   return {
