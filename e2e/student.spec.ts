@@ -128,7 +128,7 @@ test("P-01–P-05: a practice session with feedback, self-marking, results and m
   await page.getByRole("link", { name: /Try my mistakes again/ }).click();
   await expect(page.getByText("Question 1 of 2")).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByText("2 questions to try again")).toBeVisible();
+  await expect(page.locator(".mistakes-card").getByText("2 questions to try again")).toBeVisible();
 });
 
 test("D-050: a lesson opened once can be read again offline", async ({ page, context }) => {
@@ -157,6 +157,11 @@ for (const colorScheme of ["light", "dark"] as const) {
   }) => {
     // Reduced motion: the app switches animations off, so axe measures final colours, not a fade-in.
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    // The Content-Security-Policy (D-079) must not block anything the app itself uses.
+    const blocked: string[] = [];
+    page.on("console", (msg) => {
+      if (/Content Security Policy/i.test(msg.text())) blocked.push(msg.text());
+    });
     await returningLearner(page);
     const check = async (name: string) => {
       // Nothing may be wider than the phone: sideways scrolling breaks reading and the fixed bars.
@@ -234,6 +239,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await check("landing");
+    expect(blocked, "the Content-Security-Policy blocked something").toEqual([]);
   });
 }
 

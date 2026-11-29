@@ -13,6 +13,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Link } from "react-router";
+import { TodayCard } from "../components/TodayCard.js";
 import { EmptyState } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { pick } from "../lib/content.js";
@@ -23,6 +24,7 @@ import { topicsInOrder } from "../lib/outline.js";
 import { allResponses, mistakesOf, sessionScore, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { useDocumentTitle } from "../lib/title.js";
+import { useTodayPlan } from "../lib/today.js";
 import { MockCard } from "./Exams.js";
 
 /** Practice destination: spaced revision, mistakes to fix (P-05), and recent sessions. */
@@ -40,6 +42,7 @@ export function PracticeHome() {
   const mocks = (mocksQuery.data ?? []).filter(
     (mock) => subjectIds.size === 0 || subjectIds.has(mock.subjectNodeId),
   );
+  const today = useTodayPlan();
   const mistakes = mistakesOf(sessions);
   const due = dueTopics(computeTopicMastery(allResponses(sessions)));
   const recent = sessions.filter((s) => s.responses.length > 0).slice(0, 8);
@@ -58,6 +61,11 @@ export function PracticeHome() {
       </div>
       <div className="practice-layout">
         <div className="practice-layout__main">
+          {today.plan &&
+          !today.done &&
+          (today.plan.nodeIds.length > 0 || today.plan.mistakeIds.length > 0) ? (
+            <TodayCard plan={today.plan} />
+          ) : null}
           {due.length > 0 ? (
             <section className="revision-card">
               <div className="revision-card__head">

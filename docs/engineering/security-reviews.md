@@ -132,7 +132,8 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] SSH is key-only (`bootstrap-vm.sh`). Consider restricting port 22 to known IPs.
 - [ ] Backups contain minors' data. The offsite bucket is private, and the Customer Secret Key on the VM can reach only that bucket.
 - [ ] `TRUST_PROXY` is the Compose edge subnet (`172.30.0.0/24`), so only Caddy's `X-Forwarded-For` is trusted.
-- [ ] Add a Content-Security-Policy header once it is tested with KaTeX and the service worker.
+- Content-Security-Policy (D-079) on the app's pages and scripts: only same-origin scripts, no `unsafe-inline` or `unsafe-eval` for scripts, no plugins, no framing. The policy is in `deploy/csp.json` and repeated in the Caddyfile (a unit test keeps them equal). The end-to-end tests run under it and fail on any violation. Inline styles are allowed (KaTeX and React style attributes). API and PDF responses are left out.
+- [ ] Consider `report-to` for CSP violations once error tracking exists.
 
 ## SR-11: data export and account deletion (D-066)
 

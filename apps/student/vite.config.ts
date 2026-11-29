@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import csp from "../../deploy/csp.json" with { type: "json" };
 
 // The API the dev and preview servers forward /v1 to. End-to-end tests point it at their own API.
 const api = process.env.API_PROXY_TARGET ?? "http://localhost:4010";
@@ -61,6 +62,7 @@ function generateSwPrecacheManifest(): Plugin {
 export default defineConfig({
   plugins: [pruneLegacyKatexFonts(), react(), generateSwPrecacheManifest()],
   server: { proxy: { "/v1": api } },
-  preview: { proxy: { "/v1": api } },
+  // The preview server (end-to-end tests) sends the same policy as production (D-079).
+  preview: { proxy: { "/v1": api }, headers: { "Content-Security-Policy": csp.policy } },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

@@ -1,0 +1,4 @@
+{
+  "comment": "Content-Security-Policy for the student app and Studio (SR-10, D-079). The Caddyfile repeats this exact string; apps/student/src/csp.test.ts checks they match.",
+  "policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
