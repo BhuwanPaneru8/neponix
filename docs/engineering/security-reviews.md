@@ -160,3 +160,13 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] Like images, a document's URL is public once known, even before it is published. The UUIDs can't be guessed, and Studio is the only place drafts are listed. Decide whether unpublished documents should be served only to staff.
 - [ ] Uploaded PDFs keep their own metadata (author name, software). Authors should be told this, or the metadata should be stripped in a separate, tested step.
 - [ ] There is no malware scanning. Consider ClamAV on the VM before teachers (not only staff) can upload.
+
+## SR-13: saved items and daily practice sessions (D-078, D-080)
+
+**Senior human review required** (learners' and minors' data).
+
+- New learner data: `learner_saved` (topic or chapter ids and timestamps) and sessions of kind `today`. Neither holds free text or personal details.
+- Both go through the existing sync route, behind sign-in and the consent gate (`assertMayStoreLearningData`). Each learner reads and writes only their own rows (`user_id` from the session, never from the body).
+- `learner_saved` cascades on account deletion (tested in the deletion test) and appears in the data export (tested).
+- The push accepts at most 500 saved items, and the `kind` must be `topic` or `chapter`, checked both by the contract and by a database CHECK (tested: an unknown kind is refused with 400).
+- [ ] Saved node ids are not checked against the syllabus, so a client could store ids of nodes that don't exist. That is harmless (they never display), but consider pruning unknown ids during sync.
