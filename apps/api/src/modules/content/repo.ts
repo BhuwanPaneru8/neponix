@@ -279,7 +279,7 @@ export const contentRepo = {
     t.select().from(reviews).where(eq(reviews.itemVersionId, versionId)).orderBy(asc(reviews.createdAt)),
 
   /** Versions waiting for review, oldest submission first, excluding anything the reviewer authored or edited. */
-  async reviewQueue(t: Queryable, reviewerId: string): Promise<ItemWithLatest[]> {
+  async reviewQueue(t: Queryable, reviewerId: string, kind?: ItemKind): Promise<ItemWithLatest[]> {
     return t
       .select(itemWithLatestSelect)
       .from(items)
@@ -289,6 +289,7 @@ export const contentRepo = {
           eq(itemVersions.state, "in_review"),
           ne(itemVersions.authorId, reviewerId),
           or(isNull(itemVersions.lastEditedBy), ne(itemVersions.lastEditedBy, reviewerId)),
+          kind ? eq(items.kind, kind) : undefined,
         ),
       )
       .orderBy(asc(itemVersions.submittedAt))

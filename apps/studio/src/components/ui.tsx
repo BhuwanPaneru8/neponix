@@ -293,7 +293,13 @@ export const QUESTION_LABELS: Record<QuestionType, string> = {
 };
 
 export const typeLabel = (item: Pick<ItemSummary, "kind" | "questionType">) =>
-  item.questionType ? QUESTION_LABELS[item.questionType] : item.kind === "lesson" ? "Lesson" : "Note";
+  item.questionType
+    ? QUESTION_LABELS[item.questionType]
+    : item.kind === "lesson"
+      ? "Lesson"
+      : item.kind === "document"
+        ? "Document (PDF)"
+        : "Note";
 
 const TYPE_ICONS = {
   lesson: NotebookPen,

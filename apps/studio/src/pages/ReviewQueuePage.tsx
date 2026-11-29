@@ -1,13 +1,15 @@
+import { ItemKind } from "@elearning/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardCheck, PartyPopper } from "lucide-react";
 import { useMemo } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/studio.js";
 import {
   EmptyState,
   ErrorNote,
   Loading,
   PageHeader,
+  Segmented,
   TimeAgo,
   TypeIcon,
   typeLabel,
@@ -16,7 +18,9 @@ import {
 /** Work waiting for review, oldest first, never including the reviewer's own items. */
 export function ReviewQueuePage() {
   const navigate = useNavigate();
-  const queue = useQuery({ queryKey: ["review-queue"], queryFn: api.reviewQueue });
+  const [params, setParams] = useSearchParams();
+  const kind = ItemKind.safeParse(params.get("kind")).data;
+  const queue = useQuery({ queryKey: ["review-queue", kind], queryFn: () => api.reviewQueue(kind) });
   const staff = useQuery({ queryKey: ["staff"], queryFn: api.staff, staleTime: 5 * 60_000 });
   const names = useMemo(() => new Map((staff.data ?? []).map((s) => [s.id, s.name])), [staff.data]);
   return (
@@ -24,6 +28,18 @@ export function ReviewQueuePage() {
       <PageHeader
         title="Review"
         subtitle="Oldest first. Check accuracy, syllabus alignment, language and the marking scheme. You never see your own work here."
+      />
+      <Segmented
+        label="Show"
+        value={kind ?? "all"}
+        onChange={(v) => setParams(v === "all" ? {} : { kind: v }, { replace: true })}
+        options={[
+          { value: "all", label: "Everything" },
+          { value: "question", label: "Questions" },
+          { value: "lesson", label: "Lessons" },
+          { value: "note", label: "Notes" },
+          { value: "document", label: "Documents" },
+        ]}
       />
       {queue.isPending ? <Loading rows={5} /> : null}
       <ErrorNote error={queue.error} />
@@ -83,7 +99,9 @@ export function ReviewQueuePage() {
       ) : null}
       {queue.data && queue.data.length > 0 ? (
         <p className="subtle row" style={{ marginTop: "var(--space-3)" }}>
-          <ClipboardCheck size={14} aria-hidden /> {queue.data.length} waiting
+          {/* The queue shows the oldest 200; there may be more behind them. */}
+          <ClipboardCheck size={14} aria-hidden /> {queue.data.length >= 200 ? "200+" : queue.data.length}{" "}
+          waiting
         </p>
       ) : null}
     </div>

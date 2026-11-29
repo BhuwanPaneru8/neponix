@@ -651,7 +651,12 @@ function ReviewPanel({
   const navigate = useNavigate();
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [comment, setComment] = useState("");
-  const queue = useQuery({ queryKey: ["review-queue"], queryFn: api.reviewQueue, staleTime: 30_000 });
+  // "Next" stays with the same kind, so reviewing a batch of documents moves to the next document.
+  const queue = useQuery({
+    queryKey: ["review-queue", kind],
+    queryFn: () => api.reviewQueue(kind),
+    staleTime: 30_000,
+  });
   const nextInQueue = queue.data?.find((q) => q.id !== itemId);
   const visibleChecklist = CHECKLIST.filter(
     (c) =>

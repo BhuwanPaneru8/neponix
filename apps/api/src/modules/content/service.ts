@@ -18,6 +18,7 @@ import {
   type ItemBody,
   type ItemCounts,
   type ItemDetail,
+  type ItemKind,
   type ItemList,
   type ItemListQuery,
   type ItemMeta,
@@ -299,8 +300,9 @@ export function createContentService(db: Database, deps: ContentDeps) {
       return rows.map((r) => ({ ...r, createdAt: iso(r.createdAt) }));
     },
 
-    reviewQueue: async (actor: AuthUser): Promise<ItemSummary[]> =>
-      (await repo.reviewQueue(db.orm, actor.id)).map(toSummary),
+    /** Work waiting for this reviewer, oldest first, optionally one kind (documents arrive in bulk, D-077). */
+    reviewQueue: async (actor: AuthUser, kind?: ItemKind): Promise<ItemSummary[]> =>
+      (await repo.reviewQueue(db.orm, actor.id, kind)).map(toSummary),
 
     /** Publishes an approved version; the previously published version is archived. Students always see one. */
     publish: (actor: AuthUser, id: string): Promise<ItemVersion> =>

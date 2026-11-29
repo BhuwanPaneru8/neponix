@@ -28,6 +28,7 @@ import {
   ImportQuestionsResult,
   ItemCounts,
   ItemDetail,
+  type ItemKind,
   ItemList,
   type ItemListQuery,
   ItemSummary,
@@ -157,7 +158,8 @@ export const api = {
   publish: (id: string) => request("POST", `${S}/versions/${id}/publish`, ItemVersion),
   newVersion: (itemId: string) => request("POST", `${S}/items/${itemId}/versions`, ItemVersion),
   archive: (itemId: string) => request("POST", `${S}/items/${itemId}/archive`, ItemSummary),
-  reviewQueue: () => request("GET", `${S}/review-queue`, z.array(ItemSummary)),
+  reviewQueue: (kind?: ItemKind) =>
+    request("GET", `${S}/review-queue${kind ? `?kind=${kind}` : ""}`, z.array(ItemSummary)),
   placementsOfItem: (itemId: string) => request("GET", `${S}/items/${itemId}/placements`, z.array(Placement)),
   placementsOfNode: (nodeId: string) =>
     request("GET", `${S}/nodes/${nodeId}/placements`, z.array(NodePlacement)),

@@ -189,6 +189,10 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
     );
 
     await ok(await studio("author", "POST", `/versions/${version.id}/submit`));
+    // Reviewers can work through documents on their own (they arrive in bulk, D-077).
+    const docs = await ok(await studio("reviewer", "GET", "/review-queue?kind=document"));
+    expect(docs.map((i: { id: string }) => i.id)).toEqual([version.itemId]);
+    expect(await ok(await studio("reviewer", "GET", "/review-queue?kind=question"))).toEqual([]);
     await ok(await studio("reviewer", "POST", `/versions/${version.id}/review`, { decision: "approve" }));
     await ok(await studio("admin", "POST", `/versions/${version.id}/publish`));
 

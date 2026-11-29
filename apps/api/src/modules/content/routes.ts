@@ -11,6 +11,7 @@ import {
   ImportQuestionsResult,
   ItemCounts,
   ItemDetail,
+  ItemKind,
   ItemList,
   ItemListQuery,
   ItemSummary,
@@ -99,8 +100,17 @@ export function contentRoutes(service: ContentService, auth: AuthResolver): Fast
       (req) => service.publish(actor(req), req.params.id),
     );
 
-    app.get("/review-queue", { ...staff, schema: { tags, response: { 200: z.array(ItemSummary) } } }, (req) =>
-      service.reviewQueue(actor(req)),
+    app.get(
+      "/review-queue",
+      {
+        ...staff,
+        schema: {
+          tags,
+          querystring: z.object({ kind: ItemKind.optional() }),
+          response: { 200: z.array(ItemSummary) },
+        },
+      },
+      (req) => service.reviewQueue(actor(req), req.query.kind),
     );
 
     app.post(
