@@ -129,6 +129,8 @@ export interface ContentDeps {
   resolveNodeCodes: (curriculumId: string, codes: readonly string[]) => Promise<Map<string, string>>;
   /** Identity: names and emails of people. */
   usersByIds: (ids: readonly string[]) => Promise<UserRef[]>;
+  /** Academics: readable labels for nodes, such as "SEE (2078) › Maths › Sets". */
+  describeNodes?: (ids: readonly string[]) => Promise<Map<string, string>>;
   /** Media: the true size and page count of an uploaded PDF, or null if there is none (D-076). */
   documentFacts?: (assetId: string) => Promise<{ bytes: number; pages: number } | null>;
 }
@@ -436,7 +438,12 @@ export function createContentService(db: Database, deps: ContentDeps) {
 
     placementsOfItem: async (itemId: string): Promise<Placement[]> => {
       await requireItem(db.orm, itemId);
-      return repo.placementsOfItem(db.orm, itemId);
+      const rows = await repo.placementsOfItem(db.orm, itemId);
+      const labels = (await deps.describeNodes?.(rows.map((r) => r.nodeId))) ?? new Map<string, string>();
+      return rows.map((r) => {
+        const nodeLabel = labels.get(r.nodeId);
+        return nodeLabel ? { ...r, nodeLabel } : r;
+      });
     },
 
     placementsOfNode: async (nodeId: string): Promise<NodePlacement[]> =>

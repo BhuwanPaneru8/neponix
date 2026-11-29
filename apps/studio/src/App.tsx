@@ -18,6 +18,7 @@ import { LearnersPage } from "./pages/LearnersPage.js";
 import { MediaPage } from "./pages/MediaPage.js";
 import { MistakeReportsPage } from "./pages/MistakeReportsPage.js";
 import { MocksPage } from "./pages/MocksPage.js";
+import { NotFoundPage, RouteErrorPage } from "./pages/NotFoundPage.js";
 import { ReportsPage } from "./pages/ReportsPage.js";
 import { ReviewQueuePage } from "./pages/ReviewQueuePage.js";
 import { StaffPage } from "./pages/StaffPage.js";
@@ -27,6 +28,7 @@ export const routes = [
   { path: "/sign-in", element: <SignInPage /> },
   {
     element: <Layout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: "/", element: <HomePage /> },
       { path: "/content", element: <ItemsPage /> },
@@ -45,6 +47,7 @@ export const routes = [
       { path: "/audit", element: <AuditLogPage /> },
       { path: "/system", element: <SystemOpsPage /> },
       { path: "/account", element: <AccountPage /> },
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
 ];

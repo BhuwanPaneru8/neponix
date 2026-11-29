@@ -340,6 +340,43 @@ export function createAcademicsService(
       };
     },
 
+    /**
+     * Readable labels for nodes in any curriculum, "SEE (2078) › Compulsory Mathematics › Sets",
+     * so Studio can say where an item is placed without loading every syllabus.
+     */
+    describeNodes: async (ids: readonly string[]): Promise<Map<string, string>> => {
+      const labels = new Map<string, string>();
+      const programs = new Map((await repo.listPrograms(db.orm)).map((p) => [p.id, p]));
+      for (const id of new Set(ids)) {
+        if (labels.has(id)) continue;
+        const node = await repo.getNode(db.orm, id);
+        if (!node) continue;
+        const curriculum = await repo.getCurriculum(db.orm, node.curriculumId);
+        if (!curriculum) continue;
+        const nodes = await repo.listNodes(db.orm, curriculum.id);
+        const byId = new Map(nodes.map((n) => [n.id, n]));
+        const program = programs.get(curriculum.programId);
+        const prefix = `${program?.nameEn ?? "Program"} (${curriculum.versionLabel})`;
+        // Label every requested node of this curriculum at once.
+        for (const target of ids) {
+          const start = byId.get(target);
+          if (!start || labels.has(target)) continue;
+          const titles: string[] = [];
+          const seen = new Set<string>();
+          for (
+            let n: Node | undefined = start;
+            n && !seen.has(n.id);
+            n = n.parentId ? byId.get(n.parentId) : undefined
+          ) {
+            seen.add(n.id);
+            titles.unshift(n.titleEn || n.titleNe);
+          }
+          labels.set(target, [prefix, ...titles].join(" › "));
+        }
+      }
+      return labels;
+    },
+
     getSpecGrid: async (examId: string): Promise<SpecRow[]> => {
       if (!(await repo.getExam(db.orm, examId))) throw notFound("Exam");
       return repo.listSpecRows(db.orm, examId);

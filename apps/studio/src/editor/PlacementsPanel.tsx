@@ -66,7 +66,7 @@ export function PlacementsPanel({
         {placements.data?.map((p) => (
           <li key={`${p.nodeId}-${p.role}`} className="row">
             <span>
-              {titleOf(p.nodeId)} <span className="muted">· {p.role}</span>
+              {p.nodeLabel ?? titleOf(p.nodeId)} <span className="muted">· {p.role}</span>
             </span>
             {canEdit ? (
               <button

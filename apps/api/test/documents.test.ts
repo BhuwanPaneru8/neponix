@@ -188,6 +188,9 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
       }),
     );
 
+    // Studio shows where it is placed, whichever curriculum is open in its picker.
+    const where = await ok(await studio("author", "GET", `/items/${version.itemId}/placements`));
+    expect(where[0]).toMatchObject({ role: "resource", nodeLabel: "SEE (2078) › maths › sets" });
     await ok(await studio("author", "POST", `/versions/${version.id}/submit`));
     // Reviewers can work through documents on their own (they arrive in bulk, D-077).
     const docs = await ok(await studio("reviewer", "GET", "/review-queue?kind=document"));

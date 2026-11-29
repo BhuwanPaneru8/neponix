@@ -147,6 +147,7 @@ export async function buildApp({
         resolveNodeCodes: academics.resolveNodeCodes,
         usersByIds: identity.usersByIds,
         documentFacts: media.documentFacts,
+        describeNodes: academics.describeNodes,
       });
       contentRef = content;
       const assessment = createAssessmentService(db, { academics, content });

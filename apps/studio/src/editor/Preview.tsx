@@ -52,8 +52,8 @@ export function Preview({
             <strong>{meta.title || "Untitled document"}</strong>
             <span className="muted">
               {" "}
-              · {DOCUMENT_TYPE_LABELS[body.document.type]} · PDF · {body.document.pages} pages ·{" "}
-              {formatBytes(body.document.bytes)}
+              · {DOCUMENT_TYPE_LABELS[body.document.type]} · PDF · {body.document.pages}{" "}
+              {body.document.pages === 1 ? "page" : "pages"} · {formatBytes(body.document.bytes)}
             </span>
           </span>
         </a>

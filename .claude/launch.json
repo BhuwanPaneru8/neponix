@@ -30,6 +30,12 @@
       "runtimeExecutable": "env",
       "runtimeArgs": ["API_PROXY_TARGET=http://localhost:4011", "npm", "run", "dev:student"],
       "port": 5183
+    },
+    {
+      "name": "studio-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["API_PROXY_TARGET=http://localhost:4011", "npm", "run", "dev:studio"],
+      "port": 5184
     }
   ]
 }

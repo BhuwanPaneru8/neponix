@@ -301,6 +301,8 @@ export const Placement = z.object({
   itemId: z.uuid(),
   role: PlacementRole,
   position: z.number().int(),
+  /** Where it is, readable in any curriculum: "SEE (2078) › Compulsory Mathematics › Sets". */
+  nodeLabel: z.string().optional(),
 });
 export type Placement = z.infer<typeof Placement>;
 

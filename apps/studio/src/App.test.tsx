@@ -313,4 +313,11 @@ describe("Studio", () => {
     await user.click(screen.getByRole("button", { name: "Resolve" }));
     expect(await screen.findByText("No reports in this view")).toBeTruthy();
   });
+
+  it("shows a friendly page for an address Studio doesn't have", async () => {
+    signedIn = true;
+    render(<App initialPath="/items?kind=document" />);
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to the dashboard" }).getAttribute("href")).toBe("/");
+  });
 });
