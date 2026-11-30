@@ -106,3 +106,16 @@ export const CreateContentReport = z.object({
 });
 export type CreateContentReport = z.infer<typeof CreateContentReport>;
 export const ContentReportCreated = z.object({ id: z.uuid() });
+
+/**
+ * One document file's own page (D-083): the file, where it belongs in the syllabus (class, then
+ * subject down to its node) and the other files placed on the same node.
+ */
+export const FilePage = z.object({
+  item: PublishedItem,
+  program: CatalogProgram,
+  /** From the subject down to and including the node the file is placed on. */
+  path: z.array(PathNode).min(1),
+  related: z.array(PublishedItem),
+});
+export type FilePage = z.infer<typeof FilePage>;

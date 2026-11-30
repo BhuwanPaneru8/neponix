@@ -155,6 +155,8 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`key screens have no serious accessibility problems (WCAG 2.2 AA, ${colorScheme})`, async ({
     page,
   }) => {
+    // About sixteen screens, each measured by axe: more than the default 30 seconds on a slow machine.
+    test.setTimeout(90_000);
     // Reduced motion: the app switches animations off, so axe measures final colours, not a fade-in.
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     // The Content-Security-Policy (D-079) must not block anything the app itself uses.
@@ -226,6 +228,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(file.status()).toBe(200);
     expect(file.headers()["content-type"]).toBe("application/pdf");
     await check("chapter page");
+    // The file's own page (D-083), from its card's title.
+    await page.locator("a[href^='/files/']").first().click();
+    await expect(page.getByRole("heading", { level: 1, name: /formula sheet/i })).toBeVisible();
+    await check("file page");
     await page.goto("/privacy");
     await check("privacy");
     await page.goto("/classes/see-grade-10");

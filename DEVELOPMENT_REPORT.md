@@ -1,10 +1,20 @@
 # Development report
 
-**Updated:** 2026-11-30 (overnight autonomous session)
-**Branch:** `feat/chapter-pages-and-documents` (all commits since `main`), **not pushed and not merged**.
-**Health:** green. `npm run check` passes: lint, types, 260 unit and integration tests, build. `npm run e2e` passes: 9 of 9, with accessibility checks in light and dark and the new security policy enforced. The first download is **142.3 KB of the 150 KB budget**. It had reached 148.0 KB, and splitting the strings per language (D-082) made room.
+**Updated:** 2026-11-30 (daytime session)
+**Branch:** `main` holds everything up to D-082 (merged and pushed). New work is on `feat/seo-pages-and-resources`, **not pushed and not merged**.
+**Health:** green. `npm run check` passes: lint, types, 267 unit and integration tests, build. `npm run e2e` passes: 9 of 9, with accessibility checks in light and dark (now including the file page) and the security policy enforced. The first download is **142.5 KB of the 150 KB budget**.
 
-To review: `git log main..feat/chapter-pages-and-documents`. To merge when you're happy: `git checkout main && git merge feat/chapter-pages-and-documents`.
+To review: `git log main..feat/seo-pages-and-resources`. To merge when you're happy: `git checkout main && git merge feat/seo-pages-and-resources`.
+
+## Latest: found by search, easy to navigate (D-083, D-084)
+
+| # | What | Why it matters |
+|---|---|---|
+| A | **Every file has its own page** `/files/:id`: type, class and place as a breadcrumb, pages, size, language, description, Open/Download, a link to its chapter, and the other files beside it. Every file card links to it, and it is in the sitemap | Students search for "SEE maths model question pdf"; a page with a clear title ranks and can be shared on Viber or Facebook, while a bare PDF link does not |
+| B | **Pages arrive with their content in the HTML**: title, description, canonical address, structured data and the full lesson text (Nepali and English, maths included), a chapter's topics, key points and examples, a file's details. Unknown pages answer a real 404 | Google indexes every lesson and file at once, and Facebook/Viber previews show the right title. Before, every address looked like the same empty page to them |
+| C | **Content guide** `docs/content/structure-and-seo.md`: where each file goes (the smallest level that covers it), how to title it the way students search, descriptions, file quality | So the 1,200+ files arrive well organised and findable |
+
+Checked end to end with the production web-server config in Docker, including the fallback when the API is down.
 
 ## What was built
 
@@ -72,7 +82,7 @@ Most "ready" files are placed on the **whole subject** (107 on a specific chapte
 1. **Weekly goal** (P1). First agree with the founder what counts as a week of real learning (practice answered and topics finished, never time spent).
 2. **Teacher test windows**: let a teacher set an opening time as well as a due date for a mock, and show students when it opens (classrooms D-059, mock runner D-069).
 3. **Search for files**: search currently covers subjects, chapters and topics only.
-4. **Per-page link previews** for Facebook and Viber (server-side meta injection or prerender), once hosting exists.
+4. **A first-page preview image for each PDF** on its page, and text from inside PDFs for descriptions and search.
 5. **Android packaging (TWA)**, once staging exists.
 
 ## Where things are

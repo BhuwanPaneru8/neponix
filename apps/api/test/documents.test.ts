@@ -18,6 +18,16 @@ async function lockedPdf(): Promise<Buffer> {
   return Buffer.from(text.replace("trailer\n<<", "trailer\n<<\n/Encrypt 1 0 R"), "latin1");
 }
 
+/** The shape of the student app's index.html that page rendering fills in (D-084). */
+const SHELL = `<!doctype html><html lang="ne"><head>
+    <meta name="description" content="Site description" />
+    <title>Neponix · SEE तयारी</title>
+    <link rel="canonical" href="https://neponix.example/" />
+    <meta property="og:title" content="Neponix" />
+    <meta property="og:description" content="Site description" />
+    <meta property="og:url" content="https://neponix.example/" />
+  </head><body><div id="root"></div></body></html>`;
+
 const para = (v: string) => [{ type: "paragraph", inlines: [{ t: "text", v }] }];
 
 describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
@@ -30,11 +40,16 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
       createUser(ctx.db, "Reviewer"),
       createUser(ctx.db, "Admin"),
     ]);
-    app = await buildTestApp(ctx.db, {
-      author: { id: author, roles: ["author"] },
-      reviewer: { id: reviewer, roles: ["reviewer"] },
-      admin: { id: admin, roles: ["academic_admin"] },
-    });
+    app = await buildTestApp(
+      ctx.db,
+      {
+        author: { id: author, roles: ["author"] },
+        reviewer: { id: reviewer, roles: ["reviewer"] },
+        admin: { id: admin, roles: ["academic_admin"] },
+      },
+      undefined,
+      { loadIndexHtml: async () => SHELL },
+    );
   });
 
   const upload = (user: string | null, body: Buffer, type = "application/pdf") =>
@@ -207,5 +222,48 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
     expect(chapter.files).toHaveLength(1);
     expect(chapter.files[0].item.body.document).toMatchObject({ assetId: asset.id, pages: 2 });
     expect(chapter.files[0].item.meta.title).toBe("Sets formula sheet");
+
+    // Its own page (D-083): the file, its class and place, and the other files beside it.
+    const page = await app.inject({ method: "GET", url: `/v1/files/${version.itemId}` });
+    expect(page.statusCode).toBe(200);
+    expect(page.json()).toMatchObject({
+      item: { itemId: version.itemId, meta: { title: "Sets formula sheet" } },
+      program: { code: "see" },
+      path: [{ code: "maths" }, { code: "sets" }],
+      related: [],
+    });
+    expect((await app.inject({ method: "GET", url: `/v1/files/${empty.itemId}` })).statusCode).toBe(404);
+    expect((await app.inject({ method: "GET", url: `/v1/files/${sets.id}` })).statusCode).toBe(404);
+
+    // Search engines find it: in the sitemap, and as a rendered page with its own title (D-084).
+    const sitemap = await app.inject({ method: "GET", url: "/v1/seo/sitemap.xml" });
+    expect(sitemap.body).toContain(`/files/${version.itemId}</loc>`);
+    const html = await app.inject({ method: "GET", url: `/v1/seo/page?path=/files/${version.itemId}` });
+    expect(html.statusCode).toBe(200);
+    expect(html.headers["content-type"]).toContain("text/html");
+    expect(html.body).toContain(
+      "<title>Sets formula sheet · Formula sheet PDF · maths SEE · Neponix</title>",
+    );
+    expect(html.body).toContain(`/files/${version.itemId}" />`);
+    expect(html.body).toContain('"@type":"LearningResource"');
+    expect(html.body).toContain("<h1>Sets formula sheet</h1>");
+    expect(html.body).toContain("All the formulas of the chapter.");
+    expect(html.body).toContain(`<a href="/chapters/${sets.id}">`);
+    // The chapter's own page lists the file by its page, not as a bare PDF link.
+    const chapterHtml = await app.inject({ method: "GET", url: `/v1/seo/page?path=/chapters/${sets.id}` });
+    expect(chapterHtml.body).toContain(
+      `<a href="/files/${version.itemId}">Sets formula sheet (Formula sheet, PDF)</a>`,
+    );
+    // Unknown and personal pages are never indexed; unknown ones say 404.
+    const ghost = await app.inject({
+      method: "GET",
+      url: "/v1/seo/page?path=/files/00000000-0000-4000-8000-000000000000",
+    });
+    expect(ghost.statusCode).toBe(404);
+    expect(ghost.body).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(ghost.body).not.toContain('rel="canonical"');
+    const me = await app.inject({ method: "GET", url: "/v1/seo/page?path=/me" });
+    expect(me.statusCode).toBe(200);
+    expect(me.body).toContain("noindex");
   });
 });

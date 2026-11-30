@@ -35,7 +35,7 @@ import { mediaPublicRoutes, mediaStudioRoutes } from "./modules/media/routes.js"
 import { createMediaService } from "./modules/media/service.js";
 import type { MediaStorage } from "./modules/media/storage.js";
 import { opsRoutes, publicOpsRoutes } from "./modules/ops/routes.js";
-import { seoRoutes } from "./modules/seo/routes.js";
+import { indexHtmlFromUrl, seoRoutes } from "./modules/seo/routes.js";
 import { syncRoutes } from "./modules/sync/routes.js";
 import { createSyncService } from "./modules/sync/service.js";
 
@@ -44,6 +44,7 @@ export interface AppDeps {
     TRUST_PROXY?: boolean | string;
     RATE_LIMIT_STORE?: "memory" | "postgres";
     PUBLIC_SITE_URL?: string | undefined;
+    SPA_INDEX_URL?: string | undefined;
     BETTER_AUTH_URL?: string | undefined;
   };
   db: Database;
@@ -52,6 +53,8 @@ export interface AppDeps {
   mediaStorage: MediaStorage;
   /** Better Auth endpoints, mounted at /v1/auth/*. Omitted in tests that fake authentication. */
   authRoutes?: FastifyPluginAsync;
+  /** Reads the student app's index.html for rendered pages (D-084); tests pass a fixed one. */
+  loadIndexHtml?: () => Promise<string>;
 }
 
 export async function buildApp({
@@ -60,6 +63,7 @@ export async function buildApp({
   auth,
   authRoutes,
   mediaStorage,
+  loadIndexHtml,
 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: config.TRUST_PROXY ?? false,
@@ -163,7 +167,13 @@ export async function buildApp({
       const learn = createLearnService(academics, content);
       await v1.register(learnRoutes(learn, rateLimitStore));
       await v1.register(
-        seoRoutes(learn, config.PUBLIC_SITE_URL ?? config.BETTER_AUTH_URL ?? "http://localhost:5183"),
+        seoRoutes(learn, config.PUBLIC_SITE_URL ?? config.BETTER_AUTH_URL ?? "http://localhost:5183", {
+          ...(loadIndexHtml
+            ? { loadIndexHtml }
+            : config.SPA_INDEX_URL
+              ? { loadIndexHtml: indexHtmlFromUrl(config.SPA_INDEX_URL) }
+              : {}),
+        }),
       );
       await v1.register(assessmentPublicRoutes(assessment, rateLimitStore));
       const sync = createSyncService(db, { assertMayStoreLearningData: identity.assertMayStoreLearningData });

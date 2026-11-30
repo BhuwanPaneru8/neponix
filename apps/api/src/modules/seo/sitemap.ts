@@ -26,10 +26,11 @@ function topics(node: OutlineNode): OutlineNode[] {
   return [...own, ...node.children.flatMap(topics)];
 }
 
-/** Every public page worth indexing: the site's own pages, each class hub, subject, chapter and readable topic. */
+/** Every public page worth indexing: the site's own pages, each class hub, subject, chapter, readable topic and file. */
 export function sitemapEntries(
   programs: readonly CatalogProgram[],
   outlines: ReadonlyMap<string, Outline>,
+  files: readonly { itemId: string; nodeId: string }[] = [],
 ): SitemapEntry[] {
   const entries: SitemapEntry[] = [
     { path: "/", priority: 1, changefreq: "weekly" },
@@ -45,6 +46,12 @@ export function sitemapEntries(
     seen.add(entry.path);
     entries.push(entry);
   };
+  const activeNodes = new Set<string>();
+  const collect = (n: OutlineNode) => {
+    activeNodes.add(n.id);
+    n.children.forEach(collect);
+  };
+  for (const outline of outlines.values()) outline.subjects.forEach(collect);
   for (const program of programs) {
     // The class hub gathers everything for one grade (D-072).
     add({ path: `/classes/${encodeURIComponent(program.code)}`, priority: 0.9, changefreq: "weekly" });
@@ -57,6 +64,11 @@ export function sitemapEntries(
         add({ path: `/learn/${topic.id}`, priority: 0.7, changefreq: "weekly" });
       }
     }
+  }
+  // Each file has its own page (D-083), listed when it sits in a syllabus students can see.
+  for (const file of files) {
+    if (activeNodes.has(file.nodeId))
+      add({ path: `/files/${file.itemId}`, priority: 0.7, changefreq: "monthly" });
   }
   return entries;
 }

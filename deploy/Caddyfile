@@ -7,7 +7,7 @@
 	}
 }
 
-(common) {
+(headers) {
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -16,40 +16,87 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-Server
 	}
-	# The API: same origin for each app, so session cookies stay first-party.
+}
+
+# The app's pages and scripts only: API responses and PDFs are left out, because a strict policy can
+# stop the browser's built-in PDF viewer (deploy/csp.json, D-079).
+(csp) {
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
+# The API: same origin for each app, so session cookies stay first-party.
+(api) {
 	handle /v1/* {
 		reverse_proxy api:4010 {
 			header_up X-Forwarded-Proto {scheme}
 		}
 	}
-	handle {
-		# The app's pages and scripts only: API responses and PDFs are left out, because a strict
-		# policy can stop the browser's built-in PDF viewer (deploy/csp.json, D-079).
-		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-		# Hashed build assets never change; everything else is revalidated.
-		@hashed path /assets/*
-		header @hashed Cache-Control "public, max-age=31536000, immutable"
-		@fresh path / /index.html /sw.js /manifest.webmanifest
-		header @fresh Cache-Control "no-cache"
-		try_files {path} /index.html
-		file_server
-	}
+}
+
+# Hashed build assets never change; the shell and service worker are always revalidated.
+(caching) {
+	@hashed path /assets/*
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@fresh path / /index.html /sw.js /manifest.webmanifest
+	header @fresh Cache-Control "no-cache"
 }
 
 {$APP_DOMAIN} {
 	root * /srv/student
+	import headers
 	# Search-engine files are generated live by the API from published content (D-068).
 	rewrite /sitemap.xml /v1/seo/sitemap.xml
 	rewrite /robots.txt /v1/seo/robots.txt
-	import common
+	import api
+	handle {
+		import csp
+		import caching
+		# Real files (scripts, icons, images) are served as they are.
+		@file {
+			file
+			not path /
+		}
+		handle @file {
+			file_server
+		}
+		# Every page address gets the app with that page's title, description and readable content
+		# already in it, for search engines and link previews (D-084).
+		handle {
+			rewrite * /v1/seo/page?path={path}
+			reverse_proxy api:4010
+		}
+	}
+	# If the API cannot render a page, the plain app still loads and fetches its content itself.
+	handle_errors 502 503 504 {
+		import csp
+		header Cache-Control "no-cache"
+		rewrite * /index.html
+		file_server
+	}
+}
+
+# Internal only (Docker does not publish it): the API reads the built app's index.html here to render
+# pages (D-084), so the HTML always matches the scripts this image serves.
+http://:8081 {
+	root * /srv/student
+	file_server
 }
 
 {$STUDIO_DOMAIN} {
 	root * /srv/studio
-	import common
+	import headers
+	import api
 	# Studio is internal: never indexed by search engines.
 	header X-Robots-Tag "noindex, nofollow"
-	respond /robots.txt "User-agent: *
+	handle /robots.txt {
+		respond "User-agent: *
 Disallow: /
 " 200
+	}
+	handle {
+		import csp
+		import caching
+		try_files {path} /index.html
+		file_server
+	}
 }

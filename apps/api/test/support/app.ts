@@ -19,6 +19,7 @@ export async function buildTestApp(
   db: Database,
   users: Record<string, AuthUser>,
   mediaStorage: MediaStorage = tempMediaStorage(),
+  options: { loadIndexHtml?: () => Promise<string> } = {},
 ): Promise<FastifyInstance> {
   const auth: AuthResolver = {
     resolve: async (request) => {
@@ -31,5 +32,6 @@ export async function buildTestApp(
     db,
     auth,
     mediaStorage,
+    ...options,
   });
 }

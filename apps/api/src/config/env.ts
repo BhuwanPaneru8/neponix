@@ -25,6 +25,11 @@ const EnvSchema = z
     MEDIA_DIR: z.string().min(1).default(".media"),
     /** Public address of the student website, for sitemap and robots.txt links (D-068). */
     PUBLIC_SITE_URL: z.url().optional(),
+    /**
+     * Where the API reads the built student app's index.html to render public pages for search
+     * engines and link previews (D-084). Unset: page rendering is off (development).
+     */
+    SPA_INDEX_URL: z.url().optional(),
     /** Maximum PostgreSQL connections per API worker. */
     DB_POOL_MAX: z.coerce.number().int().min(2).max(100).default(20),
     /** Hard per-query timeout in milliseconds so slow queries never exhaust the pool. */

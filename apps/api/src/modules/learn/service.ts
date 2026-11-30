@@ -7,6 +7,7 @@ import {
   type CreateContentReport,
   chapterResources,
   extractPackMediaUrls,
+  type FilePage,
   type Node,
   type NodeCounts,
   type NodePage,
@@ -208,6 +209,52 @@ export function createLearnService(academics: AcademicsService, content: Content
      */
     chapterResources: async (chapterId: string): Promise<ChapterResources> =>
       chapterResources(await buildChapterPack(chapterId, { refuseSubject: true })),
+
+    /**
+     * A document's own page (D-083). The first placement in an active curriculum gives its class and
+     * place; a file placed only in draft or retired syllabi is "not found", like those syllabi.
+     */
+    filePage: async (itemId: string): Promise<FilePage> => {
+      const found = await content.publishedDocument(itemId);
+      if (!found) throw notFound("File");
+      for (const nodeId of found.nodeIds) {
+        const curriculumId = await academics.curriculumOfNode(nodeId);
+        if (!curriculumId) continue;
+        let active: Awaited<ReturnType<AcademicsService["activeCurriculumNodes"]>>;
+        try {
+          active = await academics.activeCurriculumNodes(curriculumId);
+        } catch {
+          continue;
+        }
+        const byId = new Map(active.nodes.map((n) => [n.id, n]));
+        const path: PathNode[] = [];
+        const seen = new Set<string>();
+        for (
+          let n = byId.get(nodeId);
+          n && !seen.has(n.id);
+          n = n.parentId ? byId.get(n.parentId) : undefined
+        ) {
+          seen.add(n.id);
+          path.unshift(pathNode(n));
+        }
+        if (path.length === 0) continue;
+        const related = (await content.publishedOnNode(nodeId)).filter(
+          (i) => i.kind === "document" && i.itemId !== itemId,
+        );
+        return { item: found.item, program: active.program, path, related: related.slice(0, 12) };
+      }
+      throw notFound("File");
+    },
+
+    /** Every published file reachable by students, for the sitemap: its id and node (D-083). */
+    publicFiles: async (): Promise<{ itemId: string; nodeId: string }[]> => {
+      const seen = new Set<string>();
+      return (await content.publishedDocumentPlacements()).filter((p) => {
+        if (seen.has(p.itemId)) return false;
+        seen.add(p.itemId);
+        return true;
+      });
+    },
 
     report: (input: CreateContentReport) => content.createReport(input, null),
 

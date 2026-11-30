@@ -393,6 +393,7 @@ describe("account data (D-066)", () => {
     expect(calls).toContain("GET /v1/me/export");
     expect(createObjectURL).toHaveBeenCalledOnce();
     expect(click).toHaveBeenCalledOnce();
+    click.mockRestore();
   });
 
   it("deletes the account only with the right password, then clears this phone", async () => {
@@ -502,7 +503,7 @@ describe("class hub (D-072)", () => {
   it("shows not found for a class that doesn't exist", async () => {
     onboard();
     render(<App initialPath="/classes/no-such-class" />);
-    expect(await screen.findByText("We couldn't find this page")).toBeTruthy();
+    expect(await screen.findByText("We couldn't find this page", {}, { timeout: 5000 })).toBeTruthy();
   });
 });
 
@@ -620,6 +621,64 @@ describe("document files (D-076)", () => {
     expect(within(card).getByText(/Compulsory Mathematics/)).toBeTruthy();
     const menu = screen.getByRole("navigation", { name: "Sections of this class" });
     expect(within(menu).getByRole("link", { name: "Files" })).toBeTruthy();
+  });
+});
+
+describe("a file's own page (D-083)", () => {
+  const sheet = docItem("Sets formula sheet", "formula_sheet", "00000000-0000-4000-8000-0000000000f1");
+  const paper = docItem("Sets past questions", "past_paper", "00000000-0000-4000-8000-0000000000f3");
+
+  it("links each file card to its page, which shows where it belongs and the files beside it", async () => {
+    onboard();
+    const base = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === `/v1/files/${sheet.itemId}`)
+        return Response.json({
+          item: sheet,
+          program: {
+            id: "p",
+            code: "see",
+            nameNe: "एसईई",
+            nameEn: "SEE",
+            curriculumId: ids.curriculum,
+            versionLabel: "2078",
+          },
+          path: [strip(maths), strip(sets)],
+          related: [paper],
+        });
+      return (base as typeof fetch)(input, init);
+    });
+    render(<App initialPath={`/chapters/${ids.sets}`} />);
+    const files = await screen.findByRole("region", { name: "Files" });
+    const link = within(files).getByRole("link", { name: "Sets formula sheet" });
+    expect(link.getAttribute("href")).toBe(`/files/${sheet.itemId}`);
+    await userEvent.setup().click(link);
+
+    // The page's code loads on first visit (lazy route), which can take a moment in a full run.
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Sets formula sheet" }, { timeout: 5000 }),
+    ).toBeTruthy();
+    const crumbs = screen.getByRole("navigation", { name: "You are here" });
+    expect(within(crumbs).getByRole("link", { name: "SEE" }).getAttribute("href")).toBe("/classes/see");
+    // The file's own card keeps Open and Download, without repeating the title.
+    const card = screen.getByRole("region", { name: "Sets formula sheet" });
+    expect(within(card).queryByRole("heading")).toBeNull();
+    expect(within(card).getByRole("link", { name: "Open Sets formula sheet (PDF, 1.4 MB)" })).toBeTruthy();
+    expect(within(card).getByText("Sets formula sheet description")).toBeTruthy();
+    const place = screen.getByRole("link", { name: /Go to Sets/ });
+    expect(place.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
+    const more = screen.getByRole("region", { name: /More files here/ });
+    expect(within(more).getByRole("link", { name: "Sets past questions" }).getAttribute("href")).toBe(
+      `/files/${paper.itemId}`,
+    );
+    expect(document.title).toBe("Sets formula sheet · Formula sheet · Compulsory Mathematics · Neponix");
+  });
+
+  it("says not found for a file that is not published", async () => {
+    onboard();
+    render(<App initialPath="/files/00000000-0000-4000-8000-000000000999" />);
+    expect(await screen.findByText("We couldn't find this page")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Open/ })).toBeNull();
   });
 });
 

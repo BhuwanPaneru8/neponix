@@ -6,6 +6,7 @@ import {
   CheckResult,
   ContentReportCreated,
   CreateContentReport,
+  FilePage,
   NodePage,
   Outline,
   PracticeItemsQuery,
@@ -55,6 +56,10 @@ export function learnRoutes(
       "/chapters/:id",
       { schema: { tags, params: IdParam, response: { 200: ChapterResources } } },
       (req) => service.chapterResources(req.params.id),
+    );
+
+    app.get("/files/:id", { schema: { tags, params: IdParam, response: { 200: FilePage } } }, (req) =>
+      service.filePage(req.params.id),
     );
 
     app.get(

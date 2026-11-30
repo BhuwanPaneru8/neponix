@@ -113,6 +113,12 @@ export const routes: RouteObject[] = [
                 hydrateFallbackElement: <Skeleton lines={8} />,
               },
               {
+                // A file's own page: shareable, and found by search (D-083).
+                path: "/files/:id",
+                lazy: async () => ({ Component: (await import("./pages/FilePage.js")).FilePage }),
+                hydrateFallbackElement: <Skeleton lines={6} />,
+              },
+              {
                 path: "/learn/:id",
                 // Lessons carry the maths renderer and its fonts, so they load only when opened.
                 lazy: async () => ({ Component: (await import("./pages/Topic.js")).Topic }),

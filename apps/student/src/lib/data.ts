@@ -48,6 +48,17 @@ export function useChapter(id: string) {
   });
 }
 
+/** One file's own page (D-083). */
+export function useFilePage(id: string) {
+  return useQuery({
+    queryKey: ["file", id],
+    queryFn: ({ signal }) => api.file(id, signal),
+    staleTime: 5 * 60_000,
+    retry: (count, err) => !(err instanceof HttpError && err.status === 404) && count < 2,
+    enabled: id !== "",
+  });
+}
+
 /** Fetches a practice set from the API and falls back to saved offline chapter packs when offline. */
 export async function fetchPracticeSetWithOfflineFallback(nodeId: string, signal?: AbortSignal) {
   try {

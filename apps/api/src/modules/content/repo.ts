@@ -455,6 +455,41 @@ export const contentRepo = {
       .where(and(gte(reviews.createdAt, start), lt(reviews.createdAt, end)))
       .orderBy(asc(reviews.createdAt), asc(reviews.id)),
 
+  /** One published, non-archived document and the nodes it is placed on as a resource (D-083). */
+  publishedDocument: (t: Queryable, itemId: string) =>
+    t
+      .select({
+        itemId: items.id,
+        kind: items.kind,
+        questionType: items.questionType,
+        role: placements.role,
+        nodeId: placements.nodeId,
+        versionId: itemVersions.id,
+        body: itemVersions.body,
+        meta: itemVersions.meta,
+        publishedAt: itemVersions.publishedAt,
+      })
+      .from(items)
+      .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
+      .innerJoin(placements, and(eq(placements.itemId, items.id), eq(placements.role, "resource")))
+      .where(and(eq(items.id, itemId), eq(items.kind, "document"), isNull(items.archivedAt)))
+      .orderBy(asc(placements.position), asc(placements.nodeId)),
+
+  /** Every published document placement, for the sitemap: (item, node) pairs. */
+  publishedDocumentPlacements: (t: Queryable) =>
+    t
+      .selectDistinct({ itemId: items.id, nodeId: placements.nodeId })
+      .from(items)
+      .innerJoin(placements, and(eq(placements.itemId, items.id), eq(placements.role, "resource")))
+      .where(
+        and(
+          eq(items.kind, "document"),
+          sql`${items.publishedVersionId} IS NOT NULL`,
+          isNull(items.archivedAt),
+        ),
+      )
+      .orderBy(asc(items.id)),
+
   /** Published, non-archived placements under the given nodes: one row per placement (students). */
   publishedPlacementCounts: (t: Queryable, nodeIds: readonly string[]) =>
     nodeIds.length === 0

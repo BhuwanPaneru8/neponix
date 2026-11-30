@@ -4,6 +4,8 @@ This guide takes a folder of notes, formula sheets, model papers, worksheets and
 
 It takes two steps. **Plan** proposes where every file belongs. **Import** creates drafts from the rows you have approved.
 
+How to title, describe and place files so students find them (and Google does too): [structure-and-seo.md](structure-and-seo.md).
+
 ## Before you start
 
 - The syllabus must exist for each class. Files are placed under subjects and chapters, so a subject missing from the syllabus can't receive files. Add it in Studio → Curriculum first.

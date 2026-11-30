@@ -682,6 +682,34 @@ export function createContentService(db: Database, deps: ContentDeps) {
         }));
     },
 
+    /**
+     * One published document with the nodes it is placed on (D-083), or null when it is not
+     * published, archived, not a document, or placed nowhere (students cannot reach it).
+     */
+    publishedDocument: async (itemId: string): Promise<{ item: PublishedItem; nodeIds: string[] } | null> => {
+      const rows = await repo.publishedDocument(db.orm, itemId);
+      const first = rows[0];
+      if (!first) return null;
+      return {
+        item: {
+          itemId: first.itemId,
+          versionId: first.versionId,
+          kind: first.kind,
+          questionType: first.questionType,
+          role: first.role,
+          body: first.body as ItemBody,
+          meta: first.meta as ItemMeta,
+          answer: null,
+          publishedAt: (first.publishedAt ?? new Date(0)).toISOString(),
+        },
+        nodeIds: [...new Set(rows.map((r) => r.nodeId))],
+      };
+    },
+
+    /** (item, node) pairs for every published document, for the sitemap (D-083). */
+    publishedDocumentPlacements: (): Promise<{ itemId: string; nodeId: string }[]> =>
+      repo.publishedDocumentPlacements(db.orm),
+
     /** Records a student's mistake report against the exact published version they saw (H-01). */
     createReport: (input: CreateContentReport, reporterUserId: string | null): Promise<{ id: string }> =>
       tx(async (t) => {
