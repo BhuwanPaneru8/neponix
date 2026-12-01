@@ -991,6 +991,10 @@ td {
 .figure--drawing.figure--small svg {
   max-width: 70mm;
 }
+/* A detailed labelled diagram across the text column (D-107): draw it about 640 units wide. */
+.figure--drawing.figure--wide svg {
+  max-width: 100%;
+}
 /* Lens ray diagrams (D-095) */
 .figure--rays svg {
   width: 100%;

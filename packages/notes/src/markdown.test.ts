@@ -125,6 +125,9 @@ describe("Neponix resource sources (D-087)", () => {
     const beside = renderBody(`\`\`\`drawing right Field lines\n${svg}\n\`\`\``).html;
     expect(beside).toContain('<figure class="figure figure--drawing figure--right">');
     expect(beside).toContain("</span>Field lines</figcaption>");
+    const wide = renderBody(`\`\`\`drawing wide A plant cell\n${svg}\n\`\`\``).html;
+    expect(wide).toContain('<figure class="figure figure--drawing figure--wide">');
+    expect(wide).toContain("</span>A plant cell</figcaption>");
     // Only the word itself sets the size: "right-angled" is part of the caption.
     expect(renderBody(`\`\`\`drawing right-angled corner\n${svg}\n\`\`\``).html).toContain(
       '<figure class="figure figure--drawing">',

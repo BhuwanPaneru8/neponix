@@ -384,7 +384,8 @@ export function renderBody(
       // "```drawing small Caption" keeps a simple figure compact, so it fits where it belongs.
       // "```drawing right Caption" sets it beside the text that follows, as a teacher sketches in
       // the margin: the text keeps filling the page instead of leaving a gap (D-096).
-      const size = /^(small|right)(?:\s|$)/.exec(caption)?.[1];
+      // "```drawing wide Caption" spans the text column, for a detailed labelled diagram (D-107).
+      const size = /^(small|right|wide)(?:\s|$)/.exec(caption)?.[1];
       if (size) caption = caption.slice(size.length).trim();
       return numberCaption(
         `<figure class="figure figure--drawing${size ? ` figure--${size}` : ""}">${svg}${caption ? `<figcaption>${md.renderInline(caption)}</figcaption>` : ""}</figure>`,
