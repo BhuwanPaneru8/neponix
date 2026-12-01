@@ -1,0 +1,160 @@
+import { describe, expect, it } from "vitest";
+import { parseFrontMatter, renderBody, SourceError } from "./markdown.js";
+
+const FRONT = `---
+type: notes
+title: Sets
+class: SEE · Class 10
+subject: Compulsory Mathematics
+chapter: Chapter 1
+code: see-10-cmath-01-sets-notes
+---
+`;
+
+describe("Neponix resource sources (D-087)", () => {
+  it("reads front matter, and refuses files without what a resource needs", () => {
+    const { meta, body } = parseFrontMatter(`${FRONT}Hello`);
+    expect(meta).toMatchObject({
+      type: "notes",
+      title: "Sets",
+      language: "en",
+      version: "1",
+      reviewedBy: "",
+    });
+    expect(body).toBe("Hello");
+    expect(() => parseFrontMatter("No front matter")).toThrow(SourceError);
+    expect(() => parseFrontMatter(FRONT.replace("type: notes", "type: poster"))).toThrow(/type must be/);
+    expect(() => parseFrontMatter(FRONT.replace("title: Sets\n", ""))).toThrow(/needs "title"/);
+    expect(parseFrontMatter(`${FRONT}`.replace("---\n\n", "")).meta.style).toBe("");
+    expect(parseFrontMatter(FRONT.replace("type: notes", "type: notes\nstyle: handwritten")).meta.style).toBe(
+      "handwritten",
+    );
+    expect(() => parseFrontMatter(FRONT.replace("type: notes", "type: notes\nstyle: comic"))).toThrow(
+      /style must be/,
+    );
+  });
+
+  it("draws maths at build time, inline and on its own line, and keeps escaped dollars", () => {
+    const { html } = renderBody("If $n(A) = 5$ then\n\n$$n(A \\cup B) = 9$$\n\nIt costs \\$5.");
+    expect(html).toContain('class="katex"');
+    expect(html).toContain('<div class="math-display">');
+    expect(html).toContain("It costs $5.");
+    expect(html).not.toContain("@@M");
+  });
+
+  it("names the broken maths instead of printing it", () => {
+    expect(() => renderBody("Bad $\\frac{1}{$ here")).toThrow(/maths can't be drawn/);
+  });
+
+  it("keeps question parts as typed: (c) is not ©", () => {
+    expect(renderBody("(a) one, (b) two, (c) three").html).toContain("(c) three");
+  });
+
+  it("draws the teacher's pen marks, even around maths followed by punctuation", () => {
+    const { html } = renderBody(
+      "[[Learn this.]] So $x = 2$.\n\nHence, $x =$ (($\\frac{1}{2}$ or $-3$)). !!Key line!! and ==this==.",
+    );
+    expect(html).toContain('<span class="hand-note">Learn this.</span>');
+    expect(html).toMatch(/<span class="hand-circle"><span class="katex">[\s\S]*or [\s\S]*<\/span><\/span>\./);
+    expect(html).not.toContain("((");
+    expect(html).toContain('<span class="hand-highlight">Key line</span>');
+    expect(html).toContain('<span class="hand-underline">this</span>');
+  });
+
+  it("keeps punctuation on the same line as the maths before it", () => {
+    expect(renderBody("So $x = 2$.").html).toMatch(
+      /<span class="nobr"><span class="katex">[\s\S]*<\/span>\.<\/span>/,
+    );
+  });
+
+  it("renders labelled boxes, numbered examples and questions, and boxes inside boxes", () => {
+    const { html } = renderBody(
+      ":::: example A survey\nQuestion\n\n::: solution\nWorking\n:::\n::::\n\n:::: example\nNext\n::::\n\n::: question 3\nFind $x$.\n:::",
+      { number: "2" },
+    );
+    expect(html).toContain('<span class="box__label">Example 2.1</span>');
+    expect(html).toContain('<span class="box__label">Example 2.2</span>');
+    expect(html).toContain('<span class="box__title">A survey</span>');
+    expect(html).toContain('class="box box--solution"');
+    expect(html).toContain('<span class="question__no">1</span><span class="question__marks">[3]</span>');
+    expect(html).not.toContain(":::");
+  });
+
+  it("shows bilingual terms and refuses raw HTML", () => {
+    const { html } = renderBody("The {{union|संयोजन}} of sets. <script>alert(1)</script>");
+    expect(html).toContain('<span class="term__ne" lang="ne">संयोजन</span>');
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("turns venn blocks into checked diagrams, naming the line of a mistake", () => {
+    expect(renderBody("```venn\nsets: A | B\ntotals: A=5 B=4 AB=2\n```").html).toContain(
+      'class="figure figure--venn"',
+    );
+    expect(() => renderBody("Text\n\n```venn\nsets: A | B\ntotals: A=1 B=4 AB=2\n```")).toThrow(
+      /Venn diagram near line 3: these totals give region a = -1/,
+    );
+  });
+
+  it("numbers sections for the contents list, in the document's language", () => {
+    const { headings, html } = renderBody(
+      "## Introduction\n\nText\n\n## The formula $n(A)$\n\n### Not listed",
+      { number: "3" },
+    );
+    expect(headings).toEqual([
+      { id: "s1", no: "3.1", text: "Introduction" },
+      { id: "s2", no: "3.2", text: "The formula" },
+    ]);
+    expect(html).toContain(
+      '<h2 id="s1"><span class="h-no">3.1</span><span class="h-text">Introduction</span></h2>',
+    );
+    const nepali = renderBody("## परिचय\n\n:::: example\nप्रश्न\n::::", { number: "12", language: "ne" });
+    expect(nepali.headings[0]?.no).toBe("१२.१");
+    expect(nepali.html).toContain('<span class="box__label">उदाहरण १२.१</span>');
+  });
+
+  it("numbers figures, and accepts hand-drawn SVG with shapes and text only", () => {
+    const { html } = renderBody(
+      '```drawing A right-angled triangle\n<svg viewBox="0 0 10 10"><path d="M0 0L10 10"/><text x="1" y="1">A</text></svg>\n```',
+      { number: "10" },
+    );
+    expect(html).toContain(
+      '<figcaption><span class="fig-no">Figure 10.1</span>A right-angled triangle</figcaption>',
+    );
+    const svg = '<svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>';
+    const beside = renderBody(`\`\`\`drawing right Field lines\n${svg}\n\`\`\``).html;
+    expect(beside).toContain('<figure class="figure figure--drawing figure--right">');
+    expect(beside).toContain("</span>Field lines</figcaption>");
+    // Only the word itself sets the size: "right-angled" is part of the caption.
+    expect(renderBody(`\`\`\`drawing right-angled corner\n${svg}\n\`\`\``).html).toContain(
+      '<figure class="figure figure--drawing">',
+    );
+    const bad = (svg: string) => () => renderBody(`\`\`\`drawing\n${svg}\n\`\`\``);
+    expect(bad("<svg><script>alert(1)</script></svg>")).toThrow(/shapes and text/);
+    expect(bad('<svg><rect onclick="x()"/></svg>')).toThrow(/shapes and text/);
+    expect(bad('<svg><a href="https://example.com"><text>x</text></a></svg>')).toThrow(/link outside/);
+    expect(bad("<div>not svg</div>")).toThrow(/one <svg>/);
+  });
+});
+
+describe("chemical equations in sources (D-096)", () => {
+  it("renders inline and block equations, and stops on an unbalanced one with its line", () => {
+    const { html } = renderBody(
+      "Magnesium burns: `ce 2Mg + O2 -> 2MgO`.\n\n```ce\nZn + CuSO4 -> ZnSO4 + Cu\n```",
+    );
+    expect(html).toContain('<span class="ce">2Mg + O<sub>2</sub>');
+    expect(html).toContain(
+      '<div class="ce-block"><div class="ce-line"><span class="ce">Zn + CuSO<sub>4</sub>',
+    );
+    expect(() => renderBody("Line one\n\n```ce\nFe + O2 -> Fe2O3\n```")).toThrow(
+      /equation near line 3: "Fe \+ O2 -> Fe2O3" is not balanced/,
+    );
+  });
+  it("stops when a circled answer is written inside maths", () => {
+    expect(() => renderBody("$$x = ((5))$$")).toThrow(/circled/);
+  });
+  it("circles an answer that holds brackets", () => {
+    const { html } = renderBody("The roots are ((±(3 + 2i))).");
+    expect(html).toContain('class="hand-circle">±(3 + 2i)</span>');
+  });
+});

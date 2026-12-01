@@ -1,0 +1,614 @@
+/*
+ * Handwritten notes (D-089), loaded after styles.css when a resource's style is "handwritten".
+ *
+ * A clean notebook page written by a careful student or teacher: off-white paper with a red margin
+ * line, everything in one hand (Kalam, Latin and Devanagari), dark gel-pen ink for the text, red
+ * pen for headings and labels, green for key words, a yellow highlighter, and frames, circles and
+ * underlines drawn by hand. Tables are ruled with a scale, as students do. The text is still real
+ * text: it can be searched, copied and corrected.
+ */
+
+:root {
+  --ink: #23211f;
+  --ink-2: #4a4641;
+  --ink-3: #77716a;
+  --pen: #c42a2a;
+  --green: #1f6b45;
+  --paper: #fffdf6;
+  --margin-line: #de8f8f;
+  --hand: "Kalam", "Mukta", cursive;
+}
+
+@page {
+  margin: 16mm 16mm 17mm 17mm;
+  /* Cream paper on every page, margins included. */
+  background: #fffdf6;
+  @top-left {
+    font-family: "Kalam", cursive;
+    font-size: 9pt;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #77716a;
+  }
+  @top-right {
+    font-family: "Kalam", cursive;
+    font-size: 9pt;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #77716a;
+  }
+  @bottom-left {
+    font-family: "Kalam", cursive;
+    font-size: 8.5pt;
+    color: #77716a;
+  }
+  @bottom-right {
+    font-family: "Kalam", cursive;
+    font-size: 11pt;
+    font-weight: 700;
+    color: #c42a2a;
+  }
+}
+
+/* Paper on every page, margins included, and the red margin line of a school copy. */
+html {
+  background: var(--paper);
+}
+
+/* The red margin line of a school copy, drawn down the left of the writing on every page. */
+.doc--hand {
+  padding-left: 8mm;
+  background: linear-gradient(90deg, transparent 0 2.6mm, var(--margin-line) 2.6mm 3.1mm, transparent 3.1mm)
+    repeat-y;
+  font-family: var(--hand);
+  font-size: 12.5pt;
+  line-height: 1.5;
+  color: var(--ink);
+  font-weight: 400;
+}
+.doc--hand :is(h2, h3, h4, .box__label, .box__title, th, figcaption, .contents ol, .colophon) {
+  font-family: var(--hand);
+}
+.doc--hand [lang="ne"],
+.doc--hand .term__ne {
+  font-family: var(--hand);
+}
+
+/* ── Title page ─────────────────────────────────────────────────────────────────────────── */
+.doc--hand .masthead__bar {
+  border: 0;
+  padding: 0;
+  font-family: var(--hand);
+  font-size: 10pt;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-3);
+}
+.doc--hand .brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.doc--hand .masthead__head {
+  margin-top: 8mm;
+  column-gap: 5mm;
+  align-items: start;
+}
+.doc--hand .masthead__number {
+  font-family: var(--hand);
+  font-size: 58pt;
+  font-weight: 700;
+  color: var(--pen);
+  transform: rotate(-4deg);
+}
+.doc--hand .masthead__kicker {
+  font-family: var(--hand);
+  font-size: 12pt;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pen);
+}
+.doc--hand .masthead__title {
+  font-family: var(--hand);
+  font-size: 32pt;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0;
+  padding-bottom: 2.5mm;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 12' preserveAspectRatio='none'%3E%3Cpath d='M2 4C60 2.5 150 5 298 3.2M6 9.5C90 7.8 190 10 290 8' fill='none' stroke='%23c42a2a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat left bottom / 100% 3.2mm;
+}
+.doc--hand .masthead__title-ne {
+  font-family: var(--hand);
+  font-weight: 400;
+  font-size: 17pt;
+  color: var(--ink-3);
+}
+.doc--hand .masthead__subtitle {
+  font-style: normal;
+  font-size: 12pt;
+  color: var(--ink-2);
+}
+
+/* ── Contents ───────────────────────────────────────────────────────────────────────────── */
+.doc--hand .contents {
+  border: 0;
+  padding: 0;
+}
+.doc--hand .contents__title {
+  font-family: var(--hand);
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pen);
+}
+.doc--hand .contents ol {
+  font-size: 11.5pt;
+  line-height: 1.6;
+}
+.doc--hand .contents__no {
+  color: var(--pen);
+}
+
+/* ── Headings: red pen, underlined by hand ──────────────────────────────────────────────── */
+.doc--hand h2 {
+  display: table;
+  margin: 8mm 0 3mm;
+  padding-bottom: 1.6mm;
+  font-size: 18pt;
+  font-weight: 700;
+  color: var(--pen);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5C50 3 120 6.5 199 3.8' fill='none' stroke='%23c42a2a' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat left bottom / 100% 2.2mm;
+}
+.doc--hand h2 .h-no {
+  color: var(--pen);
+  margin-right: 2mm;
+}
+.doc--hand h3 {
+  font-size: 14pt;
+  color: var(--ink);
+}
+.doc--hand h4 {
+  font-size: 12.5pt;
+  font-style: normal;
+  color: var(--green);
+}
+
+/* ── Text ───────────────────────────────────────────────────────────────────────────────── */
+.doc--hand p {
+  margin-bottom: 2.2mm;
+}
+.doc--hand strong {
+  font-weight: 700;
+}
+/* Italics can't be handwritten: underline instead, as students are taught for scientific names. */
+.doc--hand em {
+  font-style: normal;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.doc--hand .term__en {
+  color: var(--green);
+}
+.doc--hand .term__ne {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.doc--hand li::marker {
+  font-family: var(--hand);
+  color: var(--pen);
+}
+
+/* Maths in the same hand. KaTeX still does the layout (fractions, powers, brackets); only the
+   letters and digits change, so formulas keep their structure and read like handwriting. */
+.doc--hand .katex {
+  font-size: 1.1em;
+}
+.doc--hand .math-display .katex {
+  font-size: 1.05em;
+}
+.doc--hand
+  .katex
+  :is(.mathnormal, .mathit, .mathrm, .mord, .mbin, .mrel, .mpunct, .mop, .mopen, .mclose, .minner, .text) {
+  font-family: "Kalam", cursive;
+  font-style: normal;
+}
+.doc--hand .katex .mfrac .frac-line {
+  /* KaTeX sets the width inline, so only !important can thicken it to a pen line. */
+  /* biome-ignore lint/complexity/noImportantStyles: overrides KaTeX's inline style */
+  border-bottom-width: 1.3px !important;
+}
+
+/* Tables: ruled with a scale, in pencil. */
+.doc--hand table {
+  font-size: 11.5pt;
+  border-top: 1px solid var(--ink-2);
+  border-bottom: 1px solid var(--ink-2);
+}
+.doc--hand th {
+  font-size: 11.5pt;
+  font-weight: 700;
+  color: var(--pen);
+  border-bottom: 1px solid var(--ink-2);
+}
+.doc--hand td {
+  border-bottom: 0.6px solid #cfc8bc;
+}
+
+/* ── Boxes ──────────────────────────────────────────────────────────────────────────────── */
+.doc--hand .box__label {
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--pen);
+}
+.doc--hand .box__title {
+  font-size: 12.5pt;
+  font-weight: 700;
+}
+
+/* A frame drawn by hand: four strokes that cross at the corners. */
+.doc--hand .box--formula,
+.doc--hand .box--summary,
+.doc--hand .box--check {
+  border: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%2323211f' stroke-width='1.4' stroke-linecap='round' vector-effect='non-scaling-stroke'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.6 1.6C30 0.9 70 1.9 99.2 1.1'/%3E%3Cpath vector-effect='non-scaling-stroke' d='M98.6 0.4C99.3 30 98.4 70 99 99.4'/%3E%3Cpath vector-effect='non-scaling-stroke' d='M99.5 98.5C70 99.2 30 98.3 0.8 98.9'/%3E%3Cpath vector-effect='non-scaling-stroke' d='M1.4 99.6C0.7 70 1.8 30 1.1 0.5'/%3E%3C/g%3E%3C/svg%3E")
+    no-repeat center / 100% 100%;
+  padding: 3.5mm 5mm 4mm;
+}
+.doc--hand .box--formula {
+  background-color: transparent;
+}
+
+/* Worked examples: a red label underlined by hand; the solution simply follows. */
+.doc--hand .box--example {
+  border-top: 0;
+  padding-top: 1mm;
+}
+.doc--hand .box--example > .box__head .box__label {
+  font-size: 13pt;
+  padding-bottom: 0.6mm;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.5C30 2 70 4.5 99 2.6' fill='none' stroke='%23c42a2a' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat left bottom / 100% 1.6mm;
+}
+.doc--hand .box--solution {
+  border-left: 0;
+  padding-left: 5mm;
+}
+.doc--hand .box--solution > .box__head .box__label,
+.doc--hand .box--answer > .box__head .box__label {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+/* Tips and warnings: a word in red, and a hand-drawn bracket down the side. */
+.doc--hand :is(.box--tip, .box--remember, .box--note, .box--mistake) {
+  border-left: 0;
+  padding-left: 5mm;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 100' preserveAspectRatio='none'%3E%3Cpath vector-effect='non-scaling-stroke' d='M7 1C3 3 3.5 6 3.6 20C3.8 40 3.2 70 3.5 92C3.6 96 4 98 7.5 99' fill='none' stroke='%23c42a2a' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat left top / 3mm 100%;
+}
+.doc--hand .box--mistake {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 100' preserveAspectRatio='none'%3E%3Cpath vector-effect='non-scaling-stroke' d='M7 1C3 3 3.5 6 3.6 20C3.8 40 3.2 70 3.5 92C3.6 96 4 98 7.5 99' fill='none' stroke='%2323211f' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.doc--hand .box--mistake > .box__head .box__label {
+  color: var(--ink);
+}
+.doc--hand .box--mistake > .box__head .box__label::before {
+  content: "✗ ";
+  color: var(--pen);
+}
+.doc--hand .box--tip > .box__head .box__label::before {
+  content: "★ ";
+}
+.doc--hand .box--answer {
+  border-left: 0;
+}
+
+/* The big idea: a sticky note stuck to the page. */
+.doc--hand .box--idea {
+  border-top: 0;
+  background: #fff3b0;
+  padding: 5mm 6mm 5.5mm;
+  transform: rotate(-0.6deg);
+  box-shadow: 0 1.5mm 2.5mm -1.5mm rgba(60, 50, 20, 0.25);
+}
+.doc--hand .box--idea .box__body {
+  font-size: 13pt;
+}
+.doc--hand .box--idea .box__body p:first-child {
+  font-size: 14.5pt;
+  font-weight: 700;
+}
+
+.doc--hand .box--summary {
+  background-color: #fffbe6;
+}
+.doc--hand .box--objectives {
+  border: 0;
+  padding-left: 0;
+}
+
+/* Figures */
+.doc--hand .figure figcaption {
+  font-size: 11pt;
+  color: var(--ink-2);
+}
+.doc--hand .solid .sk-label {
+  font-family: "Kalam", cursive;
+  font-style: normal;
+  font-size: 25px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+.doc--hand .solid .sk-label--red {
+  fill: var(--pen);
+}
+.doc--hand .venn text,
+.doc--hand .venn tspan {
+  font-family: "Kalam", cursive;
+  font-style: normal;
+}
+.doc--hand .venn .vn-set {
+  font-size: 21px;
+  font-weight: 700;
+}
+.doc--hand .venn .vn-val {
+  font-size: 21px;
+  stroke: var(--paper);
+}
+.doc--hand .venn .vn-sym {
+  font-size: 13.5px;
+  stroke: var(--paper);
+}
+
+/* The teacher's pen sits naturally on handwritten notes; circles and underlines stay red. */
+.doc--hand .hand-note {
+  font-size: 12pt;
+}
+
+.doc--hand .colophon {
+  border-top: 0;
+  font-size: 10pt;
+  color: var(--ink-3);
+}
+
+/* Geometry figures and charts in the same hand */
+.doc--hand .geo text,
+.doc--hand .chart text {
+  font-family: "Kalam", cursive;
+  font-style: normal;
+}
+.doc--hand .geo .fg-point {
+  font-size: 20px;
+  font-weight: 700;
+}
+.doc--hand .geo .fg-label,
+.doc--hand .geo .fg-angle {
+  font-size: 16px;
+}
+.doc--hand .geo .fg-angle,
+.doc--hand .geo .fg-red,
+.doc--hand .chart .ch-red {
+  fill: var(--pen);
+}
+.doc--hand .chart .ch-label,
+.doc--hand .chart .ch-note,
+.doc--hand .chart .ch-prob {
+  font-size: 13.5px;
+}
+.doc--hand .chart .ch-node {
+  font-size: 17px;
+}
+
+.doc--hand .box--theorem {
+  border-left: 0;
+  padding: 3mm 5mm 3.5mm;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23c42a2a' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M0.6 1.6C30 0.9 70 1.9 99.2 1.1'/%3E%3Cpath vector-effect='non-scaling-stroke' d='M98.6 0.4C99.3 30 98.4 70 99 99.4'/%3E%3Cpath vector-effect='non-scaling-stroke' d='M99.5 98.5C70 99.2 30 98.3 0.8 98.9'/%3E%3Cpath vector-effect='non-scaling-stroke' d='M1.4 99.6C0.7 70 1.8 30 1.1 0.5'/%3E%3C/g%3E%3C/svg%3E")
+    no-repeat center / 100% 100%;
+}
+.doc--hand .box--theorem .box__body {
+  font-weight: 700;
+}
+
+/* Science diagrams in the same hand */
+.doc--hand .sci text,
+.doc--hand .figure--drawing text {
+  font-family: "Kalam", cursive;
+}
+.doc--hand .sci .sc-stage {
+  font-size: 17px;
+}
+.doc--hand .sci .sc-note {
+  font-size: 13.5px;
+  fill: var(--ink-2);
+}
+.doc--hand .figure--drawing text {
+  font-size: 15px;
+  fill: var(--ink);
+}
+.doc--hand .pn-table {
+  border: 0;
+  font-family: "Kalam", cursive;
+  font-size: 13.5pt;
+}
+.doc--hand .pn-table th,
+.doc--hand .pn-table td {
+  border-color: var(--ink-2);
+}
+.doc--hand .pn-table .pn-gamete {
+  color: var(--pen);
+}
+
+/* ── Compact handwritten pages (D-093) ─────────────────────────────────────────────────── */
+.doc--hand {
+  font-size: 12pt;
+  line-height: 1.42;
+}
+.doc--hand .masthead__head {
+  margin-top: 3mm;
+}
+.doc--hand .masthead__number {
+  font-size: 38pt;
+}
+.doc--hand .masthead__kicker {
+  font-size: 10.5pt;
+  margin: 0;
+}
+.doc--hand .masthead__title {
+  font-size: 25pt;
+  padding-bottom: 1.6mm;
+  background-size: 100% 2.4mm;
+}
+.doc--hand .masthead__title-ne {
+  font-size: 14pt;
+}
+.doc--hand h2 {
+  margin: 5mm 0 2mm;
+  font-size: 16pt;
+  padding-bottom: 1.2mm;
+}
+.doc--hand h3 {
+  font-size: 13pt;
+  margin: 3mm 0 1mm;
+}
+.doc--hand p {
+  margin-bottom: 1.5mm;
+}
+.doc--hand table {
+  font-size: 11pt;
+}
+.doc--hand th {
+  font-size: 11pt;
+}
+.doc--hand .box__label {
+  font-size: 11.5pt;
+}
+.doc--hand .box--example > .box__head .box__label {
+  font-size: 12pt;
+}
+.doc--hand .box--formula,
+.doc--hand .box--summary,
+.doc--hand .box--check,
+.doc--hand .box--theorem {
+  padding: 2.4mm 4.5mm 2.8mm;
+}
+.doc--hand .hand-note {
+  font-size: 11pt;
+}
+.doc--hand .sci .sc-stage {
+  font-size: 22px;
+}
+.doc--hand .sci .sc-note {
+  font-size: 16px;
+}
+
+/* ── Headings (D-094) ───────────────────────────────────────────────────────────────────────
+ * As a careful student writes them: the section number in a small red circle, the heading in dark
+ * ink with a yellow highlighter swipe behind it; sub-headings in green with a short underline.
+ */
+.doc--hand h2 {
+  display: flex;
+  align-items: center;
+  gap: 2.6mm;
+  margin: 5.5mm 0 2.2mm;
+  padding: 0;
+  font-size: 16.5pt;
+  color: var(--ink);
+  background: none;
+}
+.doc--hand h2 .h-no {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 9.5mm;
+  height: 9.5mm;
+  padding: 0 1.7mm;
+  margin: 0;
+  font-size: 11.5pt;
+  color: var(--pen);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' preserveAspectRatio='none'%3E%3Cpath d='M21 3C31 3 37 10 37 20C37 30 30 37 20 37C10 37 3 30 3 20C3 11 9 4 18 3.4C22 3 26 4 28 5' fill='none' stroke='%23c42a2a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat center / 100% 100%;
+}
+.doc--hand h2 .h-text {
+  padding: 0 1.5mm;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath d='M1 5Q50 2 99 4L98 18Q50 20 2 17Z' fill='%23ffe066' fill-opacity='0.75'/%3E%3C/svg%3E")
+    no-repeat left 65% / 100% 62%;
+}
+.doc--hand h3 {
+  display: table;
+  margin: 3.5mm 0 1.2mm;
+  padding-bottom: 0.6mm;
+  font-size: 13.5pt;
+  color: var(--green);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.5C30 2 70 4.5 99 2.6' fill='none' stroke='%231f6b45' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat left bottom / 100% 1.4mm;
+}
+/* Questions sections: each question in bold ink, its answer just below, the way students revise. */
+.doc--hand .qa li {
+  margin-bottom: 1.6mm;
+}
+
+/* Structural formulas in the same hand (D-096) */
+.doc--hand .chem .ch-atom {
+  font-family: "Kalam", cursive;
+  font-size: 18px;
+}
+.doc--hand .figure--drawing.figure--right text {
+  font-size: 17px;
+}
+
+.doc--hand .figure--flow .sci .sc-note {
+  font-size: 18px;
+}
+
+/* A section heading never splits across pages (its number circle once did). */
+.doc--hand h2 {
+  break-inside: avoid;
+}
+
+/* Graphs in the same hand (D-100) */
+.doc--hand .graph .gr-tick {
+  font-family: "Kalam", cursive;
+  font-size: 13px;
+}
+.doc--hand .graph .gr-axis,
+.doc--hand .graph .gr-label,
+.doc--hand .graph .gr-note {
+  font-family: "Kalam", cursive;
+  font-style: normal;
+  font-size: 16px;
+}
+.doc--hand .graph .gr-red {
+  fill: var(--pen);
+}
+
+/* Program listings stay typed: students copy them into a computer exactly (D-104). */
+.doc--hand .code__head {
+  font-family: "Kalam", cursive;
+  font-size: 10.5pt;
+  color: var(--pen);
+}
+.doc--hand .code__lang {
+  text-transform: none;
+}

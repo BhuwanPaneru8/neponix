@@ -44,3 +44,8 @@ Academic_Resources/
 documents-plan*.csv
 *.results.csv
 !deploy/.env.production.example
+
+# Neponix study resources (D-087): proprietary content, kept in its own private repository.
+# This public repository holds only the build tools (packages/notes). Anchored to the root so
+# folders such as docs/content stay tracked.
+/content/

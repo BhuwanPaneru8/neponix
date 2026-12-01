@@ -1,0 +1,1136 @@
+/*
+ * Neponix print style for study notes (D-087, revised D-088).
+ *
+ * The look of a carefully typeset school handout, not an app: black ink on white, a serif for
+ * reading, a sans for headings, and one accent (a deep crimson) used sparingly for numbers and
+ * labels. No icons, no tinted cards, no decoration. Everything still reads on a black-and-white
+ * photocopy: labels and rules carry the meaning, never colour alone.
+ */
+
+@page {
+  size: A4;
+  margin: 18mm 18mm 19mm 18mm;
+  @top-left {
+    font-family: "Source Sans 3", "Mukta", sans-serif;
+    font-size: 7.5pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #555;
+    vertical-align: bottom;
+    padding-bottom: 3.5mm;
+  }
+  @top-right {
+    font-family: "Source Sans 3", "Mukta", sans-serif;
+    font-size: 7.5pt;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #555;
+    vertical-align: bottom;
+    padding-bottom: 3.5mm;
+  }
+  @bottom-left {
+    font-family: "Source Sans 3", "Mukta", sans-serif;
+    font-size: 7.5pt;
+    color: #555;
+    vertical-align: top;
+    padding-top: 3.5mm;
+  }
+  @bottom-right {
+    content: counter(page);
+    font-family: "Source Sans 3", "Mukta", sans-serif;
+    font-size: 8.5pt;
+    font-weight: 700;
+    color: #111;
+    vertical-align: top;
+    padding-top: 3.5mm;
+  }
+}
+
+:root {
+  --ink: #111;
+  --ink-2: #444;
+  --ink-3: #6b6b6b;
+  --rule: #111;
+  --hair: #cfcfcf;
+  --paper-2: #f4f3ef;
+  --accent: #9e1b1b;
+  --pen: #c8232c;
+  --sans: "Source Sans 3", "Mukta", sans-serif;
+  --serif: "Source Serif 4", "Noto Serif Devanagari", serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 10.5pt;
+  line-height: 1.5;
+  color: var(--ink);
+  font-variant-numeric: lining-nums;
+  hyphens: manual;
+  font-optical-sizing: auto;
+}
+:lang(ne),
+[lang="ne"] {
+  font-family: "Noto Serif Devanagari", var(--serif);
+  line-height: 1.65;
+}
+.doc--ne {
+  font-family: "Noto Serif Devanagari", var(--serif);
+  line-height: 1.7;
+}
+
+/* ── Masthead (page 1) ──────────────────────────────────────────────────────────────────── */
+.masthead {
+  margin-bottom: 7mm;
+}
+.masthead__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 2.5pt solid var(--rule);
+  border-bottom: 0.6pt solid var(--rule);
+  padding: 1.6mm 0;
+  font-family: var(--sans);
+  font-size: 8pt;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.8mm;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.brand svg {
+  width: 4.2mm;
+  height: 4.2mm;
+}
+.masthead__head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 6mm;
+  align-items: end;
+  margin-top: 10mm;
+}
+.masthead__number {
+  font-family: var(--sans);
+  font-size: 54pt;
+  line-height: 0.8;
+  font-weight: 700;
+  color: var(--accent);
+}
+.masthead__kicker {
+  margin: 0 0 1mm;
+  font-family: var(--sans);
+  font-size: 9pt;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.masthead__title {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 30pt;
+  line-height: 1.02;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.masthead__title-ne {
+  display: block;
+  margin-top: 1.5mm;
+  font-family: "Mukta", sans-serif;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-size: 16pt;
+  line-height: 1.3;
+}
+.masthead__subtitle {
+  margin: 4mm 0 0;
+  font-size: 11pt;
+  font-style: italic;
+  color: var(--ink-2);
+}
+
+/* ── Contents ───────────────────────────────────────────────────────────────────────────── */
+.contents {
+  margin: 0 0 7mm;
+  padding: 2.5mm 0 3mm;
+  border-top: 0.6pt solid var(--rule);
+  border-bottom: 0.6pt solid var(--rule);
+  break-inside: avoid;
+}
+.contents__title {
+  margin: 0 0 1.2mm;
+  font-family: var(--sans);
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: 10mm;
+  font-family: var(--sans);
+  font-size: 9.5pt;
+  line-height: 1.55;
+}
+.contents li {
+  margin: 0;
+  break-inside: avoid;
+}
+.contents a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.contents__no {
+  display: inline-block;
+  min-width: 8mm;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* ── Headings ───────────────────────────────────────────────────────────────────────────── */
+h2,
+h3,
+h4 {
+  font-family: var(--sans);
+  break-after: avoid;
+}
+h2 {
+  margin: 8mm 0 3mm;
+  font-size: 15pt;
+  line-height: 1.2;
+  font-weight: 700;
+}
+h2 .h-no {
+  color: var(--accent);
+  margin-right: 2.5mm;
+}
+h3 {
+  margin: 5mm 0 1.5mm;
+  font-size: 11.5pt;
+  font-weight: 700;
+}
+h4 {
+  margin: 3.5mm 0 1mm;
+  font-size: 10.5pt;
+  font-weight: 700;
+  font-style: italic;
+}
+
+/* ── Text ───────────────────────────────────────────────────────────────────────────────── */
+p {
+  margin: 0 0 2.4mm;
+  orphans: 3;
+  widows: 3;
+}
+ul,
+ol {
+  margin: 0 0 2.6mm;
+  padding-left: 5.5mm;
+}
+li {
+  margin-bottom: 0.9mm;
+}
+li::marker {
+  font-family: var(--sans);
+  font-weight: 700;
+}
+strong {
+  font-weight: 700;
+}
+em {
+  font-style: italic;
+}
+.term__en {
+  font-weight: 700;
+}
+.term__ne {
+  font-family: "Mukta", sans-serif;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.term__ne::before {
+  content: "(";
+}
+.term__ne::after {
+  content: ")";
+}
+.nobr {
+  white-space: nowrap;
+}
+.page-break {
+  break-after: page;
+}
+
+/* Maths */
+.katex {
+  font-size: 1.06em;
+}
+.math-display {
+  margin: 2.5mm 0 3mm;
+  break-inside: avoid;
+  overflow: hidden;
+}
+.math-display .katex-display {
+  margin: 0;
+}
+
+/* Tables: open, ruled like a book (top, header and bottom rules; hairlines between rows). */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 2.5mm 0 4mm;
+  font-size: 9.5pt;
+  break-inside: avoid;
+  border-top: 1pt solid var(--rule);
+  border-bottom: 1pt solid var(--rule);
+}
+th,
+td {
+  padding: 1.4mm 2.5mm 1.4mm 0;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  font-family: var(--sans);
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-bottom: 0.6pt solid var(--rule);
+}
+td {
+  border-bottom: 0.4pt solid var(--hair);
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ── Labelled blocks ────────────────────────────────────────────────────────────────────── */
+.box {
+  margin: 3mm 0 4mm;
+  break-inside: avoid;
+}
+.box__head {
+  break-after: avoid;
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+  margin-bottom: 1mm;
+  font-family: var(--sans);
+}
+.box__label {
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.box__title {
+  font-size: 10.5pt;
+  font-weight: 700;
+  color: var(--ink);
+}
+.box__body > :last-child {
+  margin-bottom: 0;
+}
+
+/* Definition: the term leads; a fine rule on the left. */
+.box--definition {
+  padding-left: 3.5mm;
+  border-left: 1.2pt solid var(--ink);
+}
+
+/* Formula: the one framed block, on a faint paper tint so it stands out on any page. */
+.box--formula {
+  padding: 2.2mm 4mm 2.5mm;
+  border: 0.8pt solid var(--ink);
+  background: var(--paper-2);
+}
+.box--formula .math-display {
+  margin: 1.2mm 0;
+}
+
+/* Worked example: label and number in the margin's voice; the solution is indented under it. */
+/* A worked example may run over a page, but its label never sits alone at the bottom of one. */
+.box--example > .box__body > p:first-child {
+  break-before: avoid;
+}
+.box--example {
+  break-inside: auto;
+  padding-top: 2mm;
+  border-top: 0.6pt solid var(--ink);
+}
+.box--example > .box__head .box__label {
+  font-size: 8.5pt;
+}
+.box--solution {
+  margin: 2mm 0 0;
+  padding-left: 4mm;
+  border-left: 0.6pt solid var(--ink-3);
+  break-inside: auto;
+}
+.box--solution > .box__head .box__label,
+.box--answer > .box__head .box__label {
+  color: var(--ink-2);
+}
+
+/* Notes, tips and warnings: a short accent rule on the left, nothing else. */
+.box--tip,
+.box--remember,
+.box--note {
+  padding-left: 3.5mm;
+  border-left: 2.4pt solid var(--accent);
+}
+.box--mistake {
+  padding-left: 3.5mm;
+  border-left: 2.4pt solid var(--ink);
+}
+.box--mistake > .box__head .box__label {
+  color: var(--ink);
+}
+.box--check,
+.box--objectives {
+  padding: 2.5mm 4mm;
+  border: 0.6pt solid var(--ink);
+}
+.box--objectives > .box__head .box__label,
+.box--check > .box__head .box__label {
+  color: var(--ink);
+}
+.box--answer {
+  padding-left: 4mm;
+  border-left: 0.6pt solid var(--ink-3);
+}
+
+/* ── Questions (practice sheets) ────────────────────────────────────────────────────────── */
+.question {
+  display: grid;
+  grid-template-columns: 8mm 1fr auto;
+  column-gap: 2mm;
+  margin: 0 0 4mm;
+  break-inside: avoid;
+}
+.question__head {
+  display: contents;
+}
+.question__no {
+  grid-column: 1;
+  font-family: var(--sans);
+  font-weight: 700;
+  color: var(--accent);
+}
+.question__no::after {
+  content: ".";
+}
+.question__marks {
+  grid-column: 3;
+  grid-row: 1;
+  font-family: var(--sans);
+  font-size: 8.5pt;
+  font-weight: 700;
+}
+.question__body {
+  grid-column: 2;
+  grid-row: 1;
+}
+.question__body > :last-child {
+  margin-bottom: 0;
+}
+.question__body ol {
+  list-style: lower-alpha;
+}
+.doc--solutions .question {
+  break-inside: auto;
+}
+
+/* ── Layout helpers ─────────────────────────────────────────────────────────────────────── */
+.columns {
+  columns: 2;
+  column-gap: 8mm;
+  column-rule: 0.4pt solid var(--hair);
+}
+.columns .math-display {
+  font-size: 0.92em;
+}
+.columns .box,
+.columns .figure {
+  break-inside: avoid;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2mm 8mm;
+  margin: 2mm 0 4mm;
+}
+.grid .figure {
+  margin: 0;
+}
+.grid .figure--venn svg {
+  max-width: 62mm;
+}
+
+/* ── Figures ────────────────────────────────────────────────────────────────────────────── */
+.figure {
+  margin: 3.5mm auto 4.5mm;
+  text-align: center;
+  break-inside: avoid;
+}
+.figure svg {
+  height: auto;
+}
+.figure--venn svg {
+  width: 100%;
+  max-width: 92mm;
+}
+.columns .figure--venn svg {
+  max-width: 74mm;
+}
+.figure--drawing svg {
+  width: 100%;
+  max-width: 118mm;
+}
+.figure--solid svg {
+  width: 100%;
+  max-width: 68mm;
+}
+.columns .figure--solid svg,
+.grid .figure--solid svg {
+  max-width: 48mm;
+}
+.solid .sk-label {
+  font-family: "Source Serif 4", serif;
+  font-style: italic;
+  font-size: 21px;
+  fill: #111;
+}
+.solid .sk-label--red {
+  fill: #9e1b1b;
+}
+.figure figcaption {
+  margin-top: 1.2mm;
+  font-family: var(--sans);
+  font-size: 8.5pt;
+  color: var(--ink-2);
+}
+.figure figcaption .fig-no {
+  font-weight: 700;
+  margin-right: 1.5mm;
+}
+.venn .vn-set {
+  font-family: "Source Serif 4", serif;
+  font-style: italic;
+  font-size: 18px;
+  font-weight: 600;
+  fill: #111;
+}
+.venn .vn-name {
+  font-family: "Source Sans 3", sans-serif;
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 400;
+  fill: #444;
+}
+.venn .vn-val {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  fill: #111;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+}
+.venn .vn-sym {
+  font-family: "Source Serif 4", serif;
+  font-size: 12px;
+  font-style: italic;
+  fill: #111;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+}
+
+/* ── Program listings and output (D-104) ─────────────────────────────────────────────────── */
+.code {
+  margin: 2mm 0 3mm;
+  border: 0.6pt solid var(--rule);
+  border-radius: 1.5mm;
+  background: #fbfaf6;
+  break-inside: avoid;
+}
+.code__head {
+  display: flex;
+  gap: 3mm;
+  align-items: baseline;
+  padding: 0.8mm 2.5mm;
+  border-bottom: 0.6pt solid var(--rule);
+  font-family: var(--sans);
+  font-size: 8.5pt;
+}
+.code__lang {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.code__title {
+  color: var(--ink-2);
+}
+.code pre {
+  margin: 0;
+  padding: 1.8mm 2.5mm;
+  white-space: pre-wrap;
+  font-family: Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 8.8pt;
+  line-height: 1.35;
+}
+.code__comment {
+  color: #6b7b6b;
+  font-style: italic;
+}
+.code--output {
+  background: #f3f1ea;
+}
+.code kbd {
+  font-family: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.6mm;
+}
+
+/* ── Closing line ───────────────────────────────────────────────────────────────────────── */
+.colophon {
+  margin-top: 9mm;
+  padding-top: 2.5mm;
+  border-top: 0.6pt solid var(--rule);
+  font-family: var(--sans);
+  font-size: 8pt;
+  color: var(--ink-2);
+  break-inside: avoid;
+}
+
+/* ── The teacher's pen (D-088) ──────────────────────────────────────────────────────────────
+ * A light handwritten layer over the printed page, the way a good teacher marks up notes: red-ink
+ * margin notes, underlines and circled answers, and a yellow highlighter on the lines that matter
+ * most. Used sparingly. The text underneath stays printed, so it is always easy to read.
+ */
+.hand-note {
+  float: right;
+  clear: right;
+  width: 43mm;
+  margin: 0.5mm 0 2mm 6mm;
+  padding-left: 7mm;
+  font-family: "Kalam", cursive;
+  font-size: 11.5pt;
+  line-height: 1.15;
+  font-weight: 400;
+  color: var(--pen);
+  transform: rotate(-2deg);
+  transform-origin: left top;
+  /* A curved arrow drawn in front of the note, pointing back at the text. */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3Cpath d='M28 4C19 2 10 6 4 14M4 14l1-6M4 14l6-1' fill='none' stroke='%23c8232c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat 0 0.5mm / 6mm 4mm;
+}
+/* A paragraph with a margin note stays on one page, so the note is never cut off. */
+p:has(> .hand-note) {
+  break-inside: avoid;
+}
+.hand-note .katex {
+  font-size: 0.9em;
+  color: var(--pen);
+}
+/* Framed blocks never slide under a margin note; they start below it. */
+.box--formula,
+.box--example,
+.box--check,
+.box--objectives,
+.box--idea,
+table,
+.figure {
+  clear: right;
+}
+.hand-underline {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-bottom: 0.12em;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 8' preserveAspectRatio='none'%3E%3Cpath d='M2 5C40 3 80 6.5 120 4.5S180 3 198 5.5' fill='none' stroke='%23c8232c' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat left bottom / 100% 0.38em;
+}
+/* Highlighter: a soft yellow stroke with uneven ends, like a real marker. Prints as light grey. */
+.hand-highlight {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0 0.15em;
+  margin: 0 -0.05em;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath d='M1 4.5Q50 2 99 3.5L98.5 17Q50 19 1.5 16.5Z' fill='%23ffe066' fill-opacity='0.85'/%3E%3C/svg%3E")
+    no-repeat center / 100% 92%;
+}
+.hand-circle {
+  /* An inline block, so the drawn circle always stays on the same page as its words. */
+  display: inline-block;
+  position: relative;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 0.12em 0.42em;
+  margin: 0 0.1em;
+  white-space: nowrap;
+  break-inside: avoid;
+}
+.hand-circle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.4px solid var(--pen);
+  border-radius: 52% 46% 55% 44% / 58% 50% 52% 46%;
+  transform: rotate(-2.5deg);
+}
+
+/* ── The big idea (opens a chapter) ─────────────────────────────────────────────────────── */
+.box--idea {
+  margin: 0 0 7mm;
+  padding: 4mm 5mm 4.5mm;
+  background: #fbf6ea;
+  border-top: 2pt solid var(--accent);
+  break-inside: avoid;
+}
+.box--idea > .box__head .box__label {
+  color: var(--accent);
+}
+.box--idea .box__body {
+  font-size: 12pt;
+  line-height: 1.5;
+}
+.box--idea .box__body p:first-child {
+  font-size: 13.5pt;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+/* ── Summary at a glance (closes a chapter) ─────────────────────────────────────────────── */
+.box--summary {
+  padding: 3.5mm 5mm 4mm;
+  border: 0.8pt solid var(--ink);
+  background: #fbf6ea;
+}
+.box--summary table {
+  margin: 1mm 0 0;
+  background: transparent;
+}
+
+/* These boxes sit under a section heading that already names them. */
+.box--summary > .box__head,
+.box--check > .box__head {
+  display: none;
+}
+
+/* Geometry figures and charts (D-091) */
+.figure--figure svg,
+.figure--ogive svg,
+.figure--tree svg {
+  width: 100%;
+  max-width: 80mm;
+}
+/* Tall figures (circles) are capped in height so a page is not left half empty. */
+.figure--figure svg {
+  max-height: 66mm;
+}
+.figure--ogive svg,
+.figure--tree svg {
+  max-width: 100mm;
+}
+.grid .figure--figure svg {
+  max-width: 62mm;
+}
+.geo .fg-point {
+  font-family: "Source Serif 4", serif;
+  font-style: italic;
+  font-size: 17px;
+  font-weight: 600;
+  fill: #111;
+}
+.geo .fg-label,
+.geo .fg-angle {
+  font-family: "Source Serif 4", serif;
+  font-style: italic;
+  font-size: 14px;
+  fill: #111;
+}
+.geo .fg-angle,
+.geo .fg-red,
+.chart .ch-red {
+  fill: #9e1b1b;
+}
+.chart .ch-label,
+.chart .ch-prob,
+.chart .ch-note {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 11.5px;
+  fill: #111;
+}
+.chart .ch-axis {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  fill: #444;
+}
+.chart .ch-node {
+  font-family: "Source Serif 4", serif;
+  font-size: 15px;
+  font-weight: 700;
+  fill: #111;
+}
+
+/* Theorem: like a definition, with a heavier rule. */
+.box--theorem {
+  padding-left: 3.5mm;
+  border-left: 2.4pt solid var(--ink);
+}
+
+/* Science diagrams (D-092) */
+.figure--cycle svg {
+  width: 100%;
+  max-width: 88mm;
+  max-height: 80mm;
+}
+.figure--flow svg {
+  width: 100%;
+  max-width: 125mm;
+  max-height: 110mm;
+}
+.sci .sc-stage {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  fill: #111;
+}
+.sci .sc-note {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 12px;
+  fill: #444;
+}
+.figure--drawing text {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 13px;
+  fill: #111;
+}
+.punnett {
+  display: inline-block;
+}
+.figure--punnett {
+  text-align: center;
+}
+.pn-table {
+  width: auto;
+  margin: 0 auto 2mm;
+  border-collapse: collapse;
+  font-size: 12pt;
+  border: 0;
+}
+.pn-table th,
+.pn-table td {
+  width: 14mm;
+  height: 10mm;
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+  border: 0.8pt solid #111;
+}
+.pn-table .pn-corner {
+  border: 0;
+}
+.pn-table .pn-gamete {
+  color: #9e1b1b;
+  font-weight: 700;
+  border: 0;
+}
+.pn-ratio {
+  margin: 0;
+  font-size: 10pt;
+  text-align: left;
+}
+.pn-ratio span {
+  font-weight: 700;
+}
+
+/* ── Compact pages (D-093) ──────────────────────────────────────────────────────────────────
+ * Real notes use the page: a slim title, tight spacing, figures only as big as they need to be,
+ * and tables and long boxes allowed to continue on the next page instead of leaving a gap.
+ */
+.masthead {
+  margin-bottom: 4mm;
+}
+.masthead__head {
+  margin-top: 4mm;
+}
+.masthead__number {
+  font-size: 34pt;
+}
+.masthead__title {
+  font-size: 22pt;
+}
+.masthead__title-ne {
+  font-size: 13pt;
+  margin-top: 0.5mm;
+}
+body {
+  line-height: 1.42;
+}
+p {
+  margin: 0 0 1.6mm;
+}
+h2 {
+  margin: 5mm 0 2mm;
+  font-size: 14pt;
+}
+h3 {
+  margin: 3.5mm 0 1mm;
+}
+ul,
+ol {
+  margin-bottom: 1.8mm;
+}
+li {
+  margin-bottom: 0.4mm;
+}
+.box {
+  margin: 2mm 0 2.8mm;
+}
+.box--formula,
+.box--summary,
+.box--check {
+  padding-top: 2mm;
+  padding-bottom: 2.2mm;
+}
+.box--example {
+  padding-top: 1mm;
+}
+.box--solution {
+  margin-top: 1mm;
+}
+table {
+  margin: 1.5mm 0 3mm;
+  break-inside: auto;
+}
+tr {
+  break-inside: avoid;
+}
+thead {
+  display: table-header-group;
+}
+th,
+td {
+  padding-top: 0.9mm;
+  padding-bottom: 0.9mm;
+}
+.figure {
+  margin: 2mm auto 3mm;
+}
+.figure figcaption {
+  margin-top: 0.6mm;
+}
+.figure--venn svg {
+  max-width: 78mm;
+}
+.figure--figure svg {
+  max-width: 64mm;
+  max-height: 52mm;
+}
+.figure--solid svg {
+  max-width: 56mm;
+}
+.figure--cycle svg {
+  max-width: 72mm;
+  max-height: 62mm;
+}
+.figure--flow svg {
+  max-width: 105mm;
+  max-height: 90mm;
+}
+.figure--drawing svg {
+  max-width: 105mm;
+}
+.figure--ogive svg,
+.figure--tree svg {
+  max-width: 88mm;
+}
+.colophon {
+  margin-top: 4mm;
+  padding-top: 1.5mm;
+}
+.figure--drawing svg {
+  max-width: 92mm;
+}
+/* Long boxes continue on the next page rather than leaving a gap. */
+.box--summary,
+.box--example,
+.box--solution {
+  break-inside: auto;
+}
+.sci .sc-stage {
+  font-size: 19px;
+}
+.sci .sc-note {
+  font-size: 14px;
+}
+.figure--drawing.figure--small svg {
+  max-width: 70mm;
+}
+/* Lens ray diagrams (D-095) */
+.figure--rays svg {
+  width: 100%;
+  max-width: 96mm;
+  max-height: 52mm;
+}
+.rays__note {
+  margin: 0.8mm 0 0;
+  font-size: 9.5pt;
+}
+/* Structural formulas (D-096) */
+.figure--structure svg {
+  max-width: 100%;
+}
+.chem .ch-atom {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 16px;
+  fill: #111;
+}
+.grid .figure--structure {
+  align-self: end;
+}
+/* A drawing beside its text (D-096): the text wraps round it, so a figure never leaves a gap. */
+.figure--drawing.figure--right {
+  float: right;
+  width: 47%;
+  margin: 0.5mm 0 2mm 5mm;
+}
+.figure--drawing.figure--right svg {
+  max-width: 100%;
+}
+.figure--drawing.figure--right text {
+  font-size: 16px;
+}
+h2,
+.box,
+table,
+.math-display {
+  clear: both;
+}
+/* A flow keeps its own scale, so its words match the text (D-096). */
+.figure--flow svg.flow--fixed {
+  width: auto;
+  max-width: 100%;
+  max-height: none;
+}
+/* Chemical equations (D-096) */
+.ce {
+  white-space: nowrap;
+}
+.ce sub {
+  font-size: 0.72em;
+  line-height: 0;
+}
+.ce-state {
+  font-size: 0.75em;
+}
+.ce-arrow {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 0.2em;
+  line-height: 1;
+}
+.ce-arrow__line {
+  font-size: 1.15em;
+}
+.ce-cond {
+  font-size: 0.68em;
+  margin-bottom: -0.15em;
+}
+.ce-block {
+  margin: 1.5mm 0 2.5mm;
+  text-align: center;
+  break-inside: avoid;
+}
+.ce-line {
+  margin: 0.8mm 0;
+}
+/* A label a line passes behind: the line breaks round the letters, as on paper (D-096). */
+.figure--drawing text.halo {
+  paint-order: stroke;
+  stroke: var(--paper, #fff);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.ce-arrow--cond .ce-arrow__line {
+  font-size: 1.5em;
+  line-height: 0.7;
+}
+/* The closing line never sits alone on a page: the last block of the text keeps 14 mm of room
+ * for it (given back by a negative margin), so when it doesn't fit, the two move on together. */
+main.content > :last-child:not(.columns) {
+  padding-bottom: 14mm;
+  margin-bottom: -14mm;
+  break-inside: avoid;
+}
+
+/* Graphs of functions (D-100): drawn at their own scale, equal units on both axes. */
+.figure--graph svg {
+  width: auto;
+  max-width: 100%;
+  max-height: none;
+}
+.figure--graph.figure--right {
+  float: right;
+  width: 44%;
+  margin: 0.5mm 0 2mm 5mm;
+}
+.graph .gr-tick {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 11px;
+  fill: #333;
+}
+.graph .gr-axis,
+.graph .gr-label,
+.graph .gr-note {
+  font-family: "Source Serif 4", serif;
+  font-style: italic;
+  font-size: 14px;
+  fill: #111;
+}
+.graph .gr-red {
+  fill: #9e1b1b;
+}
+.graph text.halo {
+  paint-order: stroke;
+  stroke: var(--paper, #fff);
+  stroke-width: 5px;
+}
+
+/* Any checked figure can sit beside its text with "right" (D-100). */
+.figure--figure.figure--right,
+.figure--tree.figure--right,
+.figure--ogive.figure--right {
+  float: right;
+  width: 44%;
+  margin: 0.5mm 0 2mm 5mm;
+}
+.figure--right svg {
+  max-width: 100%;
+}
