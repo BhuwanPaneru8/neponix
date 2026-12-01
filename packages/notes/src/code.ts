@@ -20,6 +20,7 @@
 
 export const CODE_LANGS: Record<string, string> = {
   c: "C",
+  cpp: "C++",
   js: "JavaScript",
   html: "HTML",
   css: "CSS",
@@ -34,6 +35,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 /** Comment syntax per language: line comments and block comments. */
 const COMMENTS: Record<string, RegExp> = {
   c: /\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
+  cpp: /\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
   js: /\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
   php: /\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\//g,
   css: /\/\*[\s\S]*?\*\//g,

@@ -11,8 +11,9 @@ import { parseOutput } from "./code.js";
  *
  * Every ```c listing with a main() is compiled with warnings as errors; if an ```output block
  * follows it, the program is run with the typed input (⟨ ⟩) and its output must match exactly.
- * Every ```js listing is syntax-checked with Node, and run the same way when an output block
- * follows and it does not use the browser (document, window, alert, prompt). It needs a C compiler
+ * C++ (```cpp) is compiled the same way. Every ```js listing is syntax-checked with Node and run
+ * against its output block, with document.write, alert and prompt stood in for (pages that use the
+ * DOM are only syntax-checked). It needs a C compiler
  * (cc) on the PATH, so it runs on a developer's machine rather than in the PDF build.
  */
 
@@ -47,6 +48,23 @@ function files(dir: string): string[] {
   return out.sort();
 }
 
+/** C and C++ listings are compiled with warnings as errors. */
+const COMPILERS: Record<string, { cmd: string; ext: string; flags: string[]; libs: string[] }> = {
+  c: { cmd: "cc", ext: "c", flags: ["-std=c99", "-Wall", "-Wextra", "-Werror"], libs: ["-lm"] },
+  cpp: { cmd: "c++", ext: "cpp", flags: ["-std=c++17", "-Wall", "-Wextra", "-Werror"], libs: [] },
+};
+
+/**
+ * Browser JavaScript run under Node: document.write prints (<br> as a new line), alert prints a
+ * line, and prompt shows its message and takes the next line of typed input.
+ */
+const BROWSER = `const __in = require("fs").readFileSync(0, "utf8").split("\\n"); let __at = 0;
+globalThis.document = { write: (...a) => process.stdout.write(a.join("").replace(/<br\\s*\\/?>/gi, "\\n")),
+  writeln: (...a) => process.stdout.write(a.join("") + "\\n") };
+globalThis.alert = (m) => console.log(String(m));
+globalThis.prompt = (m) => { process.stdout.write(String(m ?? "")); return __in[__at++] ?? ""; };
+`;
+
 const tidy = (s: string) =>
   s
     .replace(/\r/g, "")
@@ -73,11 +91,12 @@ function main() {
         const next = list[i + 1];
         const output = next?.kind === "output" ? parseOutput(next.content) : undefined;
         const where = `${relative(base, file)}:${b.line}`;
-        if (b.kind === "c" && /\bmain\s*\(/.test(b.content)) {
-          const src = join(work, `p${checked}.c`);
+        const compiled = COMPILERS[b.kind];
+        if (compiled && /\bmain\s*\(/.test(b.content)) {
+          const src = join(work, `p${checked}.${compiled.ext}`);
           const exe = join(work, `p${checked}`);
           writeFileSync(src, b.content);
-          const cc = spawnSync("cc", ["-std=c99", "-Wall", "-Wextra", "-Werror", "-o", exe, src, "-lm"], {
+          const cc = spawnSync(compiled.cmd, [...compiled.flags, "-o", exe, src, ...compiled.libs], {
             encoding: "utf8",
           });
           checked++;
@@ -86,7 +105,8 @@ function main() {
             continue;
           }
           if (!output) continue;
-          const run = spawnSync(exe, [], { input: output.stdin, encoding: "utf8", timeout: 5000 });
+          // Programs run in the scratch folder, so a file they write (score.dat) never lands in the repo.
+          const run = spawnSync(exe, [], { input: output.stdin, encoding: "utf8", timeout: 5000, cwd: work });
           if (tidy(run.stdout) !== tidy(output.stdout)) {
             failures.push(
               `${where}: output differs\n--- expected\n${tidy(output.stdout)}\n--- actual\n${tidy(run.stdout)}`,
@@ -94,18 +114,21 @@ function main() {
           }
         } else if (b.kind === "js") {
           const src = join(work, `p${checked}.js`);
-          writeFileSync(src, b.content);
+          writeFileSync(src, BROWSER + b.content);
           checked++;
           const syntax = spawnSync(process.execPath, ["--check", src], { encoding: "utf8" });
           if (syntax.status !== 0) {
             failures.push(`${where}: JavaScript syntax error\n${syntax.stderr}`);
             continue;
           }
-          if (!output || /\b(document|window|alert|prompt)\b/.test(b.content)) continue;
+          // document.write, alert and prompt are stood in for; real page work (the DOM) is not run.
+          if (!output || /getElementById|querySelector|innerHTML|addEventListener|\bwindow\b/.test(b.content))
+            continue;
           const run = spawnSync(process.execPath, [src], {
             input: output.stdin,
             encoding: "utf8",
             timeout: 5000,
+            cwd: work,
           });
           if (tidy(run.stdout) !== tidy(output.stdout)) {
             failures.push(
