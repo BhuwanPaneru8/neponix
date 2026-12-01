@@ -220,6 +220,13 @@ export function renderBody(
   });
   text = text.replace(/`ce ([^`\n]+)`/g, (_, eq: string, offset: number) => stash(equation(eq, offset)));
 
+  // Code is literal (D-104): fenced blocks and inline code are set aside before the maths, terms
+  // and pen marks below, so `$x`, `a == b && c == d` or `((n))` in a program stay as written.
+  const literal: string[] = [];
+  const shield = (code: string) => `@@L${literal.push(code) - 1}@@`;
+  text = text.replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, (block: string) => shield(block));
+  text = text.replace(/`[^`\n]+`/g, (code: string) => shield(code));
+
   // Maths first, so Markdown never sees (and mangles) TeX. Display maths sits on its own lines.
   text = text.replace(
     /^\s*\$\$([\s\S]+?)\$\$\s*$/gm,
@@ -384,7 +391,7 @@ export function renderBody(
       );
     }
     // Program listings and their output (D-104): checked by `npm run notes:check-code`.
-    if (token && CODE_LANGS[kind]) return codeHtml(kind, token.content, info.slice(kind.length).trim());
+    if (token && kind in CODE_LANGS) return codeHtml(kind, token.content, info.slice(kind.length).trim());
     if (token && kind === "output") return outputHtml(token.content);
     return defaultFence ? defaultFence(tokens, idx, options, env, self) : "";
   };
@@ -409,6 +416,7 @@ export function renderBody(
       ? `</span>${self.renderToken(tokens, idx, options)}`
       : self.renderToken(tokens, idx, options);
 
+  text = text.replace(/@@L(\d+)@@/g, (_, i: string) => literal[Number(i)] ?? "");
   let html = md.render(text);
   // Display maths and page breaks were on their own lines, so Markdown wrapped them in <p>.
   html = html.replace(/<p>(@@M\d+@@)<\/p>/g, (_, ph: string) => {

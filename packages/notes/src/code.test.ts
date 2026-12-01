@@ -26,8 +26,26 @@ describe("program listings and output (D-104)", () => {
     expect(two.stdout).toBe("a: b: 3");
   });
 
+  it("shows text blocks (pseudocode) in the same panel without a label", () => {
+    const html = codeHtml("text", "READ A\nPRINT A");
+    expect(html).toContain('class="code code--text"');
+    expect(html).not.toContain("code__head");
+  });
+
   it("draws typed input as keyboard input", () => {
     expect(outputHtml("n = ⟨4 < 5⟩\nok")).toContain("n = <kbd>4 &lt; 5</kbd>\nok");
+  });
+
+  it("keeps code literal: no maths, pen marks or terms inside code", () => {
+    const { html } = renderBody(
+      "Use `$x . $y` and `a == b && c == d`.\n\n```c\nif (a == b && c == d) x = ((n));\n```\n\n```php\n$sum = $a + $b;\n```\n",
+    );
+    expect(html).toContain("$x . $y");
+    expect(html).toContain("a == b &amp;&amp; c == d");
+    expect(html).toContain("((n))");
+    expect(html).toContain("$sum = $a + $b;");
+    expect(html).not.toContain("hand-underline");
+    expect(html).not.toContain("katex");
   });
 
   it("renders code and output fences in notes", () => {

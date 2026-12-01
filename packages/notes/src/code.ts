@@ -25,6 +25,8 @@ export const CODE_LANGS: Record<string, string> = {
   css: "CSS",
   sql: "SQL",
   php: "PHP",
+  // Pseudocode and plain layouts: the same panel, without a language label.
+  text: "",
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -53,7 +55,11 @@ export function codeHtml(lang: string, source: string, title = ""): string {
   }
   body += esc(src.slice(at));
   const label = CODE_LANGS[lang] ?? lang.toUpperCase();
-  return `<figure class="code code--${lang}"><figcaption class="code__head"><span class="code__lang">${esc(label)}</span>${title ? `<span class="code__title">${esc(title)}</span>` : ""}</figcaption><pre><code>${body}</code></pre></figure>`;
+  const head =
+    label || title
+      ? `<figcaption class="code__head">${label ? `<span class="code__lang">${esc(label)}</span>` : ""}${title ? `<span class="code__title">${esc(title)}</span>` : ""}</figcaption>`
+      : "";
+  return `<figure class="code code--${lang}">${head}<pre><code>${body}</code></pre></figure>`;
 }
 
 export interface ProgramOutput {
