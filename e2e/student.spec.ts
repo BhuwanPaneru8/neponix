@@ -217,6 +217,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("exams");
     await page.goto("/search?q=समूह");
     await expect(page.getByText(/नतिजा/)).toBeVisible();
+    // The chapter's formula sheet is found too, from the real API (D-085).
+    await expect(page.getByRole("region", { name: "फाइल" }).locator("a[href^='/files/']")).toBeVisible();
     await check("search");
     // The chapter page (D-075), reached from its search result.
     await page.locator("a[href^='/chapters/']").first().click();
@@ -231,6 +233,12 @@ for (const colorScheme of ["light", "dark"] as const) {
     // The file's own page (D-083), from its card's title.
     await page.locator("a[href^='/files/']").first().click();
     await expect(page.getByRole("heading", { level: 1, name: /formula sheet/i })).toBeVisible();
+    // Its first page, drawn on upload, really loads (D-086).
+    const firstPage = page.getByRole("img", { name: /पहिलो पाना/ });
+    await expect(firstPage).toBeVisible();
+    await expect
+      .poll(() => firstPage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+      .toBeGreaterThan(0);
     await check("file page");
     await page.goto("/privacy");
     await check("privacy");

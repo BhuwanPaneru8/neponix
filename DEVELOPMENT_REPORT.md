@@ -1,18 +1,29 @@
 # Development report
 
-**Updated:** 2026-11-30 (daytime session)
+**Updated:** 2026-12-01 (evening session)
 **Branch:** `main` holds everything up to D-082 (merged and pushed). New work is on `feat/seo-pages-and-resources`, **not pushed and not merged**.
-**Health:** green. `npm run check` passes: lint, types, 267 unit and integration tests, build. `npm run e2e` passes: 9 of 9, with accessibility checks in light and dark (now including the file page) and the security policy enforced. The first download is **142.5 KB of the 150 KB budget**.
+**Health:** green. `npm run check` passes: lint, types, 361 unit and integration tests (67 test files across all workspaces), build, and zero Drizzle schema drift. `npm run e2e` passes: 9 of 9, with accessibility checks in light and dark (including the file page) and the security policy enforced. The first download is **142.8 KB of the 150 KB budget**.
 
 To review: `git log main..feat/seo-pages-and-resources`. To merge when you're happy: `git checkout main && git merge feat/seo-pages-and-resources`.
 
-## Latest: found by search, easy to navigate (D-083, D-084)
+## Latest: found by search, easy to navigate (D-083 to D-086), Neponix's own notes (D-087 to D-104), Preeti search & scheduled class tests (D-105 to D-106)
 
 | # | What | Why it matters |
 |---|---|---|
 | A | **Every file has its own page** `/files/:id`: type, class and place as a breadcrumb, pages, size, language, description, Open/Download, a link to its chapter, and the other files beside it. Every file card links to it, and it is in the sitemap | Students search for "SEE maths model question pdf"; a page with a clear title ranks and can be shared on Viber or Facebook, while a bare PDF link does not |
 | B | **Pages arrive with their content in the HTML**: title, description, canonical address, structured data and the full lesson text (Nepali and English, maths included), a chapter's topics, key points and examples, a file's details. Unknown pages answer a real 404 | Google indexes every lesson and file at once, and Facebook/Viber previews show the right title. Before, every address looked like the same empty page to them |
 | C | **Content guide** `docs/content/structure-and-seo.md`: where each file goes (the smallest level that covers it), how to title it the way students search, descriptions, file quality | So the 1,200+ files arrive well organised and findable |
+| D | **Neponix search finds files**: "model question 2081", "sets formula" or "समाधान" lists matching notes, papers and solutions with type, pages, size and place, ranked with the syllabus results. Nepali digits, filler words ("class", "pdf") and plurals are handled | Students find a file in one step instead of guessing which chapter holds it. Costs one small request per search; the syllabus part still works offline |
+| E | **Every file shows its first page**: drawn on upload (about 10–35 KB), shown on the file's page and in Facebook/Viber link previews. Search also matches the words on a PDF's first pages. Old-font (Preeti) text is detected and left out | Students see the notes before spending 1–5 MB on a download; shared links look like real notes; files are found by what they contain. **After deploying, run `read-documents.js` once** (deploy/README.md) |
+| F | **Neponix's own study resources (D-087)**: a pipeline (`packages/notes`) that turns Markdown into branded A4 PDFs, with Venn diagrams computed from data and checked at build time. Pilot kit for SEE Compulsory Maths, Chapter 1 Sets: notes (9 pages), formula sheet (2), practice sheet (2), solutions (4). Sources live in a private `content/` repository | Our own high-quality material instead of re-badged files. Plan for all subjects in `docs/content/neponix-resources.md` |
+| G | **Handwritten notes (D-088–D-090)**: notes now look like a careful teacher's handwritten notes, with cream paper, a red margin line, one hand for text and maths, hand-drawn Venn diagrams and solids, a red teacher's pen and a highlighter. Each chapter has the big idea, numbered sections and examples, working one step per line, the chapter at a glance, and a check. **SEE Compulsory Maths: all 14 chapters written** (drafts), with hand-drawn geometry figures, ogives and probability trees. **SEE Science: all 19 units written** (drafts), with life-cycle rings, flows, computed Punnett squares, lens ray diagrams, hand-sketched biology drawings and laboratory set-ups | Notes students want to read, every number checked by the build |
+| H | **Chemistry the build checks (D-096)**: chemical equations stop the build when they aren't balanced, and structural formulas when an atom has the wrong number of bonds; both caught real mistakes while Units 15 and 18 were written. Figures can sit beside their text, so a figure that moves to the next page no longer leaves a gap | Chemistry notes students can trust line by line, and fuller pages: Unit 11 went from 7 pages with gaps to 6 full ones |
+| I | **Full kits for every Compulsory Maths chapter (D-097)**: a formula sheet, a 10-question practice sheet and step-by-step solutions for Chapters 2–14, like Sets. Every answer was computed before it was written. The build now lays pages out at print width before checking them, so a formula too wide for its column is caught | Students can revise, practise and check every chapter of the pilot subject: 56 maths PDFs in all |
+| J | **NEB Class 11 Physics notes, all 26 chapters (D-098)**: derivations step by step, worked numericals, short questions and exercises with answers, every number computed first | The first NEB subject; Class 12 Physics is next, then the other subjects one at a time |
+| K | **NEB Class 12 Physics notes, all 27 chapters (D-099)**: mechanics to modern physics, same pattern and checks as Class 11 | NEB Physics is now drafted for both classes (53 chapters); the next NEB subject is the founder's choice |
+| L | **NEB Class 11 Mathematics notes, all 23 chapters, and a checked `graph` block (D-100)**: curves plotted from their equations, feasible regions worked out from the inequalities, points and corners checked by the build | Mathematics Class 12 is next |
+| M | **Preeti-to-Unicode conversion for PDF search (D-105)**: older Nepali PDFs typed in Preeti are converted to Unicode Devanagari on upload/backfill (`preeti.ts`, `READING_VERSION = 2`), preserving mixed acronyms and years (`NEB - XII`, `2081`), validated as real Devanagari, and never displayed directly to learners | Older Nepali model/past papers become searchable by their body text in Nepali and English digits |
+| N | **Teacher scheduled test windows (`opensAt`) & classrooms repo cleanup (D-106)**: teachers can set optional `opensAt` and `dueAt` windows on class assignments in Studio (`opens_at < due_at` checked in Zod and Postgres); students see when upcoming tests open in Nepal Bikram Sambat time (`formatBsDateTime`) and cannot open them early. All classrooms SQL/ORM queries moved into `apps/api/src/modules/classrooms/repo.ts` (resolving D-062 debt) | Enables timed school mock test windows without extra apps or dashboards |
 
 Checked end to end with the production web-server config in Docker, including the fallback when the API is down.
 
@@ -68,22 +79,23 @@ Most "ready" files are placed on the **whole subject** (107 on a specific chapte
 - Studio: document placements said "Node in another curriculum" unless that syllabus was open.
 - Student app: the "Saved" list briefly said "nothing saved" while syllabi loaded.
 - Student app: sync only ran when a learner pressed "Sync now", so teachers never saw completed work.
+- Curriculum seed scripts: fixed 10 single-backslash LaTeX escape bugs (`\text`, `\frac`, `\cdot`) in `see-science-bio.ts`, `see-science-chem.ts`, and `see-science-phys.ts`, and resolved all Biome lint/formatting errors across `packages/notes/src/code.ts` and new curriculum scripts.
+- Production Dockerfiles (`deploy/Dockerfile.api`, `deploy/Dockerfile.web`): added `packages/notes/package.json` to `npm ci` workspace manifests so Docker builds do not fail on the added workspace.
 
 ## Needs you (decisions, credentials, or a human)
 
 1. **Merge the branch** after a look; push when you're happy.
 2. **Hosting** is still blocked (Oracle capacity; prepaid card). Nothing here depends on it, but students can't use any of this until a server exists.
 3. **Syllabus for Classes 11 and 12**: complete the chapter lists from the official NEB curricula, and add Social Studies. I didn't invent them, because the charter requires verified curricula.
-4. **Senior security reviews**: **SR-12** (file uploads) and **SR-13** (saved items and daily sessions: minors' data), as the project rules require. Open points: PDFs from a separate cookie-less origin, whether drafts' files should be staff-only, stripping PDF metadata, and malware scanning before teachers can upload.
+4. **Senior security reviews**: **SR-12** (file uploads), **SR-14** (reading PDFs on the server) and **SR-13** (saved items and daily sessions: minors' data), as the project rules require. Open points: PDFs from a separate cookie-less origin, whether drafts' files should be staff-only, stripping PDF metadata, and malware scanning before teachers can upload.
 5. **Content**: compress the 59 large files, convert the 91 Word files, decide on the 6 books, then follow `docs/content/importing-documents.md`.
 
 ## Next priorities (in order)
 
 1. **Weekly goal** (P1). First agree with the founder what counts as a week of real learning (practice answered and topics finished, never time spent).
-2. **Teacher test windows**: let a teacher set an opening time as well as a due date for a mock, and show students when it opens (classrooms D-059, mock runner D-069).
-3. **Search for files**: search currently covers subjects, chapters and topics only.
-4. **A first-page preview image for each PDF** on its page, and text from inside PDFs for descriptions and search.
-5. **Android packaging (TWA)**, once staging exists.
+2. **Hosting & first deploy** (ADR-0002), once the Oracle Arm capacity or Nepali VPS is ready.
+3. **Android packaging (TWA)**, once staging exists.
+4. **Complete Class 11/12 official syllabi and bulk-import `Academic_Resources`**, then run `read-documents.js` on the server so existing PDFs pick up `READING_VERSION = 2` (Preeti-to-Unicode search).
 
 ## Where things are
 
@@ -93,4 +105,4 @@ Most "ready" files are placed on the **whole subject** (107 on a specific chapte
 - Files: `apps/api/src/modules/media/documents.ts`, `apps/studio/src/editor/DocumentEditor.tsx`, `apps/student/src/components/DocumentCard.tsx`.
 - Bulk import: `apps/api/src/scripts/documents/` (`plan-core.ts`, `import-core.ts`), with commands `documents:plan` and `documents:import`.
 - Chapter page: `apps/student/src/pages/Chapter.tsx`. Today's practice: `apps/student/src/lib/today.ts`.
-- Migrations added: `0009_document_files`, `0010_today_practice`, `0011_saved_items` (applied to the local database only).
+- Migrations added: `0009_document_files`, `0010_today_practice`, `0011_saved_items`, `0012_organic_vargas` (applied to the local test database via Vitest/E2E; run `npm run db:migrate` against dev DB).

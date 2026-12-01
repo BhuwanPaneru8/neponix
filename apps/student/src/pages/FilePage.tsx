@@ -1,8 +1,10 @@
 import "katex/dist/katex.min.css";
 import type { PathNode } from "@elearning/contracts";
+import { documentPreviewJpeg } from "@elearning/contracts/media-urls";
 import { ArrowRight } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { DocumentCard } from "../components/DocumentCard.js";
+import { FilePreview } from "../components/FilePreview.js";
 import { DocumentDescription } from "../components/LearnCards.js";
 import { Breadcrumbs, ErrorState, NotFound } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
@@ -55,6 +57,9 @@ export function FilePage() {
           inLanguage: file.language === "both" ? ["ne", "en"] : file.language,
           isAccessibleForFree: true,
           url: `${window.location.origin}/files/${data.item.itemId}`,
+          ...(data.preview
+            ? { thumbnailUrl: `${window.location.origin}${documentPreviewJpeg(file.assetId)}` }
+            : {}),
           encoding: { "@type": "MediaObject", encodingFormat: "application/pdf" },
         }
       : null,
@@ -92,11 +97,21 @@ export function FilePage() {
         {className} · {placeText}
       </p>
 
-      <DocumentCard
-        item={data.item}
-        onOwnPage
-        description={<DocumentDescription item={data.item} readIn={locale} />}
-      />
+      <div className={data.preview ? "file-page__main file-page__main--preview" : "file-page__main"}>
+        <DocumentCard
+          item={data.item}
+          onOwnPage
+          description={<DocumentDescription item={data.item} readIn={locale} />}
+        />
+        {data.preview ? (
+          <FilePreview
+            assetId={file.assetId}
+            width={data.preview.width}
+            height={data.preview.height}
+            title={title}
+          />
+        ) : null}
+      </div>
 
       <section className="file-page__section" aria-labelledby="file-place">
         <h2 id="file-place" className="file-page__h2">

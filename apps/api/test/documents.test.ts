@@ -2,7 +2,9 @@ import type { FastifyInstance } from "fastify";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
-import { buildTestApp } from "./support/app.js";
+import { createMediaService } from "../src/modules/media/service.js";
+import type { MediaStorage } from "../src/modules/media/storage.js";
+import { buildTestApp, tempMediaStorage } from "./support/app.js";
 import { createUser, testDatabaseUrl, useTestDatabase } from "./support/db.js";
 
 /** A real PDF with the given number of pages. */
@@ -33,6 +35,7 @@ const para = (v: string) => [{ type: "paragraph", inlines: [{ t: "text", v }] }]
 describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
   const ctx = useTestDatabase();
   let app: FastifyInstance;
+  let storage: MediaStorage;
 
   beforeEach(async () => {
     const [author, reviewer, admin] = await Promise.all([
@@ -40,6 +43,7 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
       createUser(ctx.db, "Reviewer"),
       createUser(ctx.db, "Admin"),
     ]);
+    storage = tempMediaStorage();
     app = await buildTestApp(
       ctx.db,
       {
@@ -47,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
         reviewer: { id: reviewer, roles: ["reviewer"] },
         admin: { id: admin, roles: ["academic_admin"] },
       },
-      undefined,
+      storage,
       { loadIndexHtml: async () => SHELL },
     );
   });
@@ -90,6 +94,44 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
 
     const list = await ok(await studio("author", "GET", "/media/documents"));
     expect(list.items.map((i: { id: string }) => i.id)).toEqual([asset.id]);
+
+    // Its first page was drawn on upload (D-086): WebP for students, JPEG for link previews.
+    for (const [name, type, width] of [
+      ["preview-320.webp", "image/webp", 320],
+      ["preview-640.webp", "image/webp", 640],
+      ["preview-640.jpg", "image/jpeg", 640],
+    ] as const) {
+      const image = await app.inject({ method: "GET", url: `/v1/media/documents/${asset.id}/${name}` });
+      expect(image.statusCode).toBe(200);
+      expect(image.headers["content-type"]).toBe(type);
+      expect(image.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+      expect((await sharp(image.rawPayload).metadata()).width).toBe(width);
+    }
+    expect(
+      (await app.inject({ method: "GET", url: `/v1/media/documents/${asset.id}/preview-999.webp` }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/v1/media/documents/00000000-0000-4000-8000-000000000000/preview-320.webp",
+        })
+      ).statusCode,
+    ).toBe(404);
+  });
+
+  it("reads files stored before previews existed, once (D-086)", async () => {
+    const asset = (await upload("author", await pdf(1))).json();
+    // As if uploaded before D-086: no reading, no preview files read back.
+    await ctx.db.sql`update media_assets set renditions = renditions - 'reading' where id = ${asset.id}`;
+    const media = createMediaService(ctx.db, storage);
+    expect(await media.documentPreview(asset.id)).toBeNull();
+    expect(await media.readStoredDocuments(10)).toEqual({ read: 1, previews: 1, missing: [] });
+    expect(await media.documentPreview(asset.id)).toEqual({ width: 640, height: 906 });
+    expect((await media.documentTexts([asset.id])).get(asset.id)).toBe("Page 1");
+    // Already read: nothing to do the second time.
+    expect(await media.readStoredDocuments(10)).toEqual({ read: 0, previews: 0, missing: [] });
   });
 
   it("checks the real file, refuses locked or broken PDFs, and limits who can upload", async () => {
@@ -231,9 +273,36 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
       program: { code: "see" },
       path: [{ code: "maths" }, { code: "sets" }],
       related: [],
+      preview: { width: 640, height: 906 },
     });
     expect((await app.inject({ method: "GET", url: `/v1/files/${empty.itemId}` })).statusCode).toBe(404);
     expect((await app.inject({ method: "GET", url: `/v1/files/${sets.id}` })).statusCode).toBe(404);
+
+    // Neponix search finds it by title, by type and place in either language, and by its
+    // description; never a draft, and an empty query is refused (D-085).
+    const search = async (q: string) => {
+      const res = await app.inject({ method: "GET", url: `/v1/search/files?q=${encodeURIComponent(q)}` });
+      expect(res.statusCode).toBe(200);
+      return res.json().results;
+    };
+    expect(await search("Sets formula")).toEqual([
+      {
+        itemId: version.itemId,
+        title: "Sets formula sheet",
+        type: "formula_sheet",
+        language: "both",
+        pages: 2,
+        bytes: asset.bytes,
+        program: expect.objectContaining({ code: "see" }),
+        path: [expect.objectContaining({ code: "maths" }), expect.objectContaining({ code: "sets" })],
+      },
+    ]);
+    expect(await search("सूत्र maths")).toHaveLength(1);
+    expect(await search("formulas of the chapter")).toHaveLength(1);
+    expect(await search("model question")).toEqual([]);
+    // ...and by what the PDF itself says on its first pages (D-086).
+    expect(await search("page 2")).toHaveLength(1);
+    expect((await app.inject({ method: "GET", url: "/v1/search/files?q=%20" })).statusCode).toBe(400);
 
     // Search engines find it: in the sitemap, and as a rendered page with its own title (D-084).
     const sitemap = await app.inject({ method: "GET", url: "/v1/seo/sitemap.xml" });
@@ -247,6 +316,14 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
     expect(html.body).toContain(`/files/${version.itemId}" />`);
     expect(html.body).toContain('"@type":"LearningResource"');
     expect(html.body).toContain("<h1>Sets formula sheet</h1>");
+    // Its first page shows on the page and in Facebook and Viber link previews (D-086).
+    expect(html.body).toContain(`<img src="/v1/media/documents/${asset.id}/preview-320.webp"`);
+    expect(html.body).toMatch(
+      new RegExp(
+        `<meta property="og:image" content="https?://[^"]+/v1/media/documents/${asset.id}/preview-640\\.jpg" />`,
+      ),
+    );
+    expect(html.body).toContain('<meta property="og:image:height" content="906" />');
     expect(html.body).toContain("All the formulas of the chapter.");
     expect(html.body).toContain(`<a href="/chapters/${sets.id}">`);
     // The chapter's own page lists the file by its page, not as a bare PDF link.

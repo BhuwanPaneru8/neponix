@@ -2,6 +2,8 @@ import { z } from "zod";
 import { NodeKind } from "./academics.js";
 import {
   ContentReportReason,
+  DocumentLanguage,
+  DocumentType,
   ItemBody,
   ItemKind,
   ItemMeta,
@@ -117,5 +119,29 @@ export const FilePage = z.object({
   /** From the subject down to and including the node the file is placed on. */
   path: z.array(PathNode).min(1),
   related: z.array(PublishedItem),
+  /** Pixel size of the first-page preview (D-086), or null when the file has none. */
+  preview: z.object({ width: z.number().int(), height: z.number().int() }).nullable(),
 });
 export type FilePage = z.infer<typeof FilePage>;
+
+/** File search (D-085): one query, at most `FILE_SEARCH_MAX` results, each small enough for 2G. */
+export const FILE_SEARCH_MAX = 20;
+export const FileSearchQuery = z.object({ q: z.string().trim().min(1).max(100) });
+export type FileSearchQuery = z.infer<typeof FileSearchQuery>;
+
+export const FileHit = z.object({
+  itemId: z.uuid(),
+  /** Empty when the file has no title; the app then shows its type. */
+  title: z.string(),
+  type: DocumentType,
+  language: DocumentLanguage,
+  pages: z.number().int(),
+  bytes: z.number().int(),
+  program: CatalogProgram,
+  /** From the subject down to the node it sits on. */
+  path: z.array(PathNode).min(1),
+});
+export type FileHit = z.infer<typeof FileHit>;
+
+export const FileSearch = z.object({ results: z.array(FileHit).max(FILE_SEARCH_MAX) });
+export type FileSearch = z.infer<typeof FileSearch>;

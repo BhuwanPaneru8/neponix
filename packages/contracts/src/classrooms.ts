@@ -41,6 +41,7 @@ export const ClassroomAssignmentRecord = z.object({
   nodeTitleEn: z.string().nullable(),
   mockPaperId: z.uuid().nullable(),
   mockTitleEn: z.string().nullable(),
+  opensAt: z.iso.datetime().nullable(),
   dueAt: z.iso.datetime().nullable(),
   completedCount: z.number().int().nonnegative(),
   totalMembers: z.number().int().nonnegative(),
@@ -53,10 +54,15 @@ export const CreateClassroomAssignmentRequest = z
     title: z.string().trim().min(2).max(160),
     nodeId: z.uuid().optional(),
     mockPaperId: z.uuid().optional(),
+    opensAt: z.iso.datetime().optional(),
     dueAt: z.iso.datetime().optional(),
   })
   .refine((v) => (v.nodeId !== undefined) !== (v.mockPaperId !== undefined), {
     message: "Provide exactly one of nodeId or mockPaperId",
+  })
+  .refine((v) => !v.opensAt || !v.dueAt || Date.parse(v.opensAt) < Date.parse(v.dueAt), {
+    message: "Opening time must be before the due date",
+    path: ["dueAt"],
   });
 export type CreateClassroomAssignmentRequest = z.infer<typeof CreateClassroomAssignmentRequest>;
 
@@ -76,6 +82,7 @@ export const StudentClassroomAssignment = z.object({
   title: z.string(),
   nodeId: z.uuid().nullable(),
   mockPaperId: z.uuid().nullable(),
+  opensAt: z.iso.datetime().nullable(),
   dueAt: z.iso.datetime().nullable(),
   completed: z.boolean(),
 });

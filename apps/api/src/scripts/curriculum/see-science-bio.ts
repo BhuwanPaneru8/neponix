@@ -119,7 +119,7 @@ export async function seedSeeScienceBio(
       meta: { title: "SEE Sci 01 MCQ: Fundamental Units in Newton", marks: 1, difficulty: 1 },
       body: {
         ne: [p("बलको SI एकाइ न्युटन ($\\text{N}$) मा कुन-कुन आधारभूत एकाइहरू संलग्न हुन्छन् ?")],
-        en: [p("Which combination of fundamental SI units forms 1 Newton ($\text{N}$)?")],
+        en: [p("Which combination of fundamental SI units forms 1 Newton ($\\text{N}$)?")],
         options: [
           opt(
             "a",

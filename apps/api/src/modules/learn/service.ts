@@ -6,8 +6,14 @@ import {
   type CheckAnswer,
   type CreateContentReport,
   chapterResources,
+  type DocumentType,
   extractPackMediaUrls,
+  FILE_SEARCH_MAX,
+  type FileHit,
   type FilePage,
+  type FileSearch,
+  type LocalizedBlocks,
+  matchScore,
   type Node,
   type NodeCounts,
   type NodePage,
@@ -30,6 +36,32 @@ const add = (a: NodeCounts, b: NodeCounts): NodeCounts => ({
   practice: a.practice + b.practice,
   resources: a.resources + b.resources,
 });
+/**
+ * The words students use for each kind of file, in both languages, so "model question", "old
+ * questions" or "समाधान" find files whose titles don't say it (D-085).
+ */
+const FILE_TYPE_WORDS: Record<DocumentType, string> = {
+  notes: "notes note नोट्स नोट",
+  formula_sheet: "formula sheet formulae सूत्र पाना",
+  model_paper: "model question paper set मोडेल प्रश्नपत्र प्रश्न",
+  past_paper: "past exam paper old question board question विगतको प्रश्नपत्र पुरानो प्रश्न",
+  solutions: "solutions answers solved समाधान उत्तर",
+  worksheet: "worksheet exercise अभ्यास पाना",
+  syllabus: "syllabus curriculum specification grid पाठ्यक्रम",
+  other: "file फाइल",
+};
+
+/** The plain text of a file's description in both languages, for matching only. */
+function descriptionText(body: LocalizedBlocks): string {
+  const parts: string[] = [];
+  for (const blocks of [body.ne, body.en]) {
+    for (const b of blocks ?? []) {
+      if (b.type === "paragraph") parts.push(b.inlines.map((n) => n.v).join(""));
+    }
+  }
+  return parts.join(" ");
+}
+
 const pathNode = (n: Node): PathNode => ({
   id: n.id,
   kind: n.kind,
@@ -42,7 +74,38 @@ const pathNode = (n: Node): PathNode => ({
  * Student-facing learning reads (L-01–L-04). Owns no tables: it combines the academics module
  * (syllabus) and the content module (published items) through their services.
  */
-export function createLearnService(academics: AcademicsService, content: ContentService) {
+/** What the learn module needs from stored documents (D-086), supplied by the media module. */
+export interface DocumentReadings {
+  documentPreview(assetId: string): Promise<{ width: number; height: number } | null>;
+  documentTexts(assetIds: readonly string[]): Promise<Map<string, string>>;
+}
+
+const NO_READINGS: DocumentReadings = {
+  documentPreview: async () => null,
+  documentTexts: async () => new Map(),
+};
+
+export function createLearnService(
+  academics: AcademicsService,
+  content: ContentService,
+  documents: DocumentReadings = NO_READINGS,
+) {
+  /**
+   * Text read from each PDF, by asset. A stored file never changes, so its text never does; only
+   * files not seen yet are asked for. "" marks a file without text, so it isn't asked again.
+   */
+  const textCache = new Map<string, string>();
+  async function textsOf(assetIds: string[]): Promise<Map<string, string>> {
+    const missing = assetIds.filter((id) => !textCache.has(id));
+    if (missing.length > 0) {
+      const found = await documents.documentTexts(missing);
+      // Bounded: at about 2 KB of text per file, 20,000 files is 40 MB; beyond that, start over.
+      if (textCache.size + missing.length > 20_000) textCache.clear();
+      for (const id of missing) textCache.set(id, found.get(id) ?? "");
+    }
+    return textCache;
+  }
+
   /** Counts per node including everything beneath it, so a chapter shows its topics' material. */
   async function rolledUpCounts(nodes: Node[]): Promise<Map<string, NodeCounts>> {
     const direct = await content.publishedCounts(nodes.map((n) => n.id));
@@ -241,7 +304,9 @@ export function createLearnService(academics: AcademicsService, content: Content
         const related = (await content.publishedOnNode(nodeId)).filter(
           (i) => i.kind === "document" && i.itemId !== itemId,
         );
-        return { item: found.item, program: active.program, path, related: related.slice(0, 12) };
+        const assetId = found.item.body.document?.assetId;
+        const preview = assetId ? await documents.documentPreview(assetId) : null;
+        return { item: found.item, program: active.program, path, related: related.slice(0, 12), preview };
       }
       throw notFound("File");
     },
@@ -254,6 +319,75 @@ export function createLearnService(academics: AcademicsService, content: Content
         seen.add(p.itemId);
         return true;
       });
+    },
+
+    /**
+     * Finds published files by title, type, place and description (D-085). Only files in a syllabus
+     * students can see; each is shown at its first placement there, like its own page. Ranked by
+     * the shared matcher, then by syllabus order, so results are stable.
+     */
+    searchFiles: async (query: string): Promise<FileSearch> => {
+      const programs = await academics.catalog();
+      const places = new Map<
+        string,
+        { program: (typeof programs)[number]; path: PathNode[]; order: number }
+      >();
+      let order = 0;
+      for (const program of programs) {
+        const { nodes } = await academics.activeCurriculumNodes(program.curriculumId);
+        const byId = new Map(nodes.map((n) => [n.id, n]));
+        const children = new Map<string | null, Node[]>();
+        for (const n of nodes) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
+        const visit = (n: Node, trail: PathNode[]) => {
+          const path = [...trail, pathNode(n)];
+          places.set(n.id, { program, path, order: order++ });
+          for (const child of (children.get(n.id) ?? []).sort(byPosition)) visit(child, path);
+        };
+        for (const root of (children.get(null) ?? []).sort(byPosition)) {
+          if (byId.has(root.id)) visit(root, []);
+        }
+      }
+
+      const scored: { hit: FileHit; score: number; order: number }[] = [];
+      const docs = await content.publishedDocuments();
+      const texts = await textsOf(docs.flatMap((d) => (d.body.document ? [d.body.document.assetId] : [])));
+      for (const doc of docs) {
+        const file = doc.body.document;
+        const place = doc.nodeIds.map((id) => places.get(id)).find((p) => p !== undefined);
+        if (!file || !place) continue;
+        const title = doc.meta.title?.trim() ?? "";
+        const score = matchScore(
+          query,
+          [title],
+          [
+            FILE_TYPE_WORDS[file.type],
+            ...place.path.flatMap((n) => [n.titleNe, n.titleEn]),
+            place.program.nameNe,
+            place.program.nameEn,
+            place.program.code,
+            descriptionText(doc.body),
+            // What the PDF itself says on its first pages (D-086).
+            texts.get(file.assetId) ?? "",
+          ],
+        );
+        if (score === 0) continue;
+        scored.push({
+          score,
+          order: place.order,
+          hit: {
+            itemId: doc.itemId,
+            title,
+            type: file.type,
+            language: file.language,
+            pages: file.pages,
+            bytes: file.bytes,
+            program: place.program,
+            path: place.path,
+          },
+        });
+      }
+      scored.sort((a, b) => b.score - a.score || a.order - b.order || a.hit.title.localeCompare(b.hit.title));
+      return { results: scored.slice(0, FILE_SEARCH_MAX).map((s) => s.hit) };
     },
 
     report: (input: CreateContentReport) => content.createReport(input, null),

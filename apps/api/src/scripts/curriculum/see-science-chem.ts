@@ -270,7 +270,7 @@ export async function seedSeeScienceChem(
         ),
         callout(
           "commonMistake",
-          "Never use dilute $\\text{H}_2\\text{SO}_4$ with marble chips for $\\text{CO}_2$ because insoluble $\\text{CaSO}_4$ coats the marble. Always dry $\\text{NH}_3$ with quicklime ($\text{CaO}$)—never $\\text{H}_2\\text{SO}_4$ or fused $\\text{CaCl}_2$.",
+          "Never use dilute $\\text{H}_2\\text{SO}_4$ with marble chips for $\\text{CO}_2$ because insoluble $\\text{CaSO}_4$ coats the marble. Always dry $\\text{NH}_3$ with quicklime ($\\text{CaO}$)—never $\\text{H}_2\\text{SO}_4$ or fused $\\text{CaCl}_2$.",
         ),
         h("Acid Rain & Greenhouse Effect"),
         p(
@@ -307,7 +307,7 @@ export async function seedSeeScienceChem(
           ],
           en: [
             p(
-              "$2\\text{NH}_4\\text{Cl} + \\text{Ca(OH)}_2 \\xrightarrow{\\Delta} \\text{CaCl}_2 + 2\\text{H}_2\\text{O} + 2\\text{NH}_3\\uparrow$. Collected by downward displacement of air in an inverted gas jar (lighter than air, highly water-soluble) and dried over quicklime ($\text{CaO}$). Uses: urea fertiliser manufacture and refrigeration.",
+              "$2\\text{NH}_4\\text{Cl} + \\text{Ca(OH)}_2 \\xrightarrow{\\Delta} \\text{CaCl}_2 + 2\\text{H}_2\\text{O} + 2\\text{NH}_3\\uparrow$. Collected by downward displacement of air in an inverted gas jar (lighter than air, highly water-soluble) and dried over quicklime ($\\text{CaO}$). Uses: urea fertiliser manufacture and refrigeration.",
             ),
           ],
         },
@@ -319,7 +319,7 @@ export async function seedSeeScienceChem(
           ),
           schemeStep(
             2,
-            "उल्टो जारमा तल्लो विस्थापन र क्विकलाइम ($\text{CaO}$) द्वारा सुकाउने कारण",
+            "उल्टो जारमा तल्लो विस्थापन र क्विकलाइम ($\\text{CaO}$) द्वारा सुकाउने कारण",
             "Downward displacement of air + drying with $\\text{CaO}$",
           ),
           schemeStep(
@@ -429,7 +429,7 @@ export async function seedSeeScienceChem(
           ne: [p("बक्साइट ($\\text{Al}_2\\text{O}_3\\cdot 2\\text{H}_2\\text{O}$) एल्युमिनियमको प्रमुख धाउ हो।")],
           en: [
             p(
-              "Bauxite ($\text{Al}_2\text{O}_3cdot 2\text{H}_2\text{O}$) is the main commercial ore of aluminium.",
+              "Bauxite ($\\text{Al}_2\\text{O}_3\\cdot 2\\text{H}_2\\text{O}$) is the main commercial ore of aluminium.",
             ),
           ],
         },
@@ -494,8 +494,8 @@ export async function seedSeeScienceChem(
           "Hydrocarbons Summary",
         ),
         list([
-          "**Monohydric Alcohols ($1\\;-\\text{OH}$):** Methanol ($\text{CH}_3\\text{OH}$, industrial solvent) and Ethanol ($\text{C}_2\\text{H}_5\\text{OH}$, spirit lamps, sanitiser, beverages).",
-          "**Trihydric Alcohol ($3\\;-\\text{OH}$):** Glycerol ($\text{C}_3\\text{H}_5(\\text{OH})_3$ or propane-1,2,3-triol, humectant in skin creams and soaps).",
+          "**Monohydric Alcohols ($1\\;-\\text{OH}$):** Methanol ($\\text{CH}_3\\text{OH}$, industrial solvent) and Ethanol ($\\text{C}_2\\text{H}_5\\text{OH}$, spirit lamps, sanitiser, beverages).",
+          "**Trihydric Alcohol ($3\\;-\\text{OH}$):** Glycerol ($\\text{C}_3\\text{H}_5(\\text{OH})_3$ or propane-1,2,3-triol, humectant in skin creams and soaps).",
         ]),
       ],
     },

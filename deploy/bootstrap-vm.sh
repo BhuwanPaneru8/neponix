@@ -29,7 +29,9 @@ done
 if ! sudo iptables -C INPUT -p udp --dport 443 -j ACCEPT 2>/dev/null; then
   sudo iptables -I INPUT 6 -p udp --dport 443 -j ACCEPT
 fi
-sudo netfilter-persistent save
+if command -v netfilter-persistent >/dev/null; then
+  sudo netfilter-persistent save
+fi
 
 echo "==> SSH: keys only"
 sudo sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config

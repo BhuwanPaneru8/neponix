@@ -164,7 +164,7 @@ export async function buildApp({
       registerIdempotency(app, db);
       await v1.register(mediaPublicRoutes(media));
       await v1.register(publicOpsRoutes(db));
-      const learn = createLearnService(academics, content);
+      const learn = createLearnService(academics, content, media);
       await v1.register(learnRoutes(learn, rateLimitStore));
       await v1.register(
         seoRoutes(learn, config.PUBLIC_SITE_URL ?? config.BETTER_AUTH_URL ?? "http://localhost:5183", {

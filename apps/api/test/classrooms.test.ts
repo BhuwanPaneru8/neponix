@@ -170,13 +170,47 @@ describe.skipIf(!testDatabaseUrl)("Classrooms, suspended sign-in block & public 
     const cls = created.json();
     expect(cls.joinCode).toHaveLength(6);
 
+    const opensAt = "2026-12-02T04:15:00.000Z";
+    const dueAt = "2026-12-05T12:15:00.000Z";
     const assign = await app.inject({
       method: "POST",
       url: `/v1/studio/classrooms/${cls.id}/assignments`,
       headers: { cookie: t1Cookie, origin: ORIGIN, "content-type": "application/json" },
-      payload: { title: "Complete Sets Practice", nodeId: ch.id },
+      payload: { title: "Complete Sets Practice", nodeId: ch.id, opensAt, dueAt },
     });
     expect(assign.statusCode).toBe(201);
+    expect(assign.json()).toMatchObject({ opensAt, dueAt });
+
+    // An opening time after (or equal to) the due date is refused with 400.
+    const invalidWindow = await app.inject({
+      method: "POST",
+      url: `/v1/studio/classrooms/${cls.id}/assignments`,
+      headers: { cookie: t1Cookie, origin: ORIGIN, "content-type": "application/json" },
+      payload: { title: "Bad window", nodeId: ch.id, opensAt: dueAt, dueAt: opensAt },
+    });
+    expect(invalidWindow.statusCode).toBe(400);
+
+    // An assignment with only opensAt, only dueAt, or neither is also valid.
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: `/v1/studio/classrooms/${cls.id}/assignments`,
+          headers: { cookie: t1Cookie, origin: ORIGIN, "content-type": "application/json" },
+          payload: { title: "Scheduled start only", nodeId: ch.id, opensAt },
+        })
+      ).statusCode,
+    ).toBe(201);
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: `/v1/studio/classrooms/${cls.id}/assignments`,
+          headers: { cookie: t1Cookie, origin: ORIGIN, "content-type": "application/json" },
+          payload: { title: "Anytime practice", nodeId: ch.id },
+        })
+      ).statusCode,
+    ).toBe(201);
 
     // Work from another program cannot be assigned to this class.
     const other = await academics.createProgram(admin.userId, {
@@ -253,16 +287,26 @@ describe.skipIf(!testDatabaseUrl)("Classrooms, suspended sign-in block & public 
     });
     expect(joined.statusCode).toBe(200);
     expect(joined.json()).toHaveLength(1);
-    expect(joined.json()[0].assignments[0].title).toBe("Complete Sets Practice");
-    expect(joined.json()[0].assignments[0].completed).toBe(false);
+    const setsAssignment = joined
+      .json()[0]
+      .assignments.find((a: { title: string }) => a.title === "Complete Sets Practice");
+    expect(setsAssignment).toMatchObject({
+      title: "Complete Sets Practice",
+      opensAt,
+      dueAt,
+      completed: false,
+    });
 
-    // Teacher 1 sees student in roster
+    // Teacher 1 sees student in roster and the scheduled window on assignments
     const detail = await app.inject({
       method: "GET",
       url: `/v1/studio/classrooms/${cls.id}`,
       headers: { cookie: t1Cookie },
     });
     expect(detail.statusCode).toBe(200);
+    expect(
+      detail.json().assignments.find((a: { title: string }) => a.title === "Complete Sets Practice"),
+    ).toMatchObject({ opensAt, dueAt });
     expect(detail.json().members).toHaveLength(1);
     // Teachers see a name, never the learner's email (data minimisation).
     expect(detail.json().members[0]).toMatchObject({ name: "Suman Rai" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBsDate, gregorianToBs } from "./calendar.js";
+import { formatBsDate, formatBsDateTime, gregorianToBs } from "./calendar.js";
 
 describe("Bikram Sambat calendar utility", () => {
   it("maps known Nepal New Year (Baisakh 1) dates accurately in NST", () => {
@@ -43,5 +43,13 @@ describe("Bikram Sambat calendar utility", () => {
     const newYear2083 = new Date("2026-04-14T06:00:00.000Z");
     expect(formatBsDate(newYear2083, "ne")).toBe("१ बैशाख २०८३");
     expect(formatBsDate(newYear2083, "en")).toBe("1 Baisakh 2083");
+  });
+
+  it("formats Bikram Sambat date-times in Nepal time (UTC+05:45) across midnight", () => {
+    // 2026-04-13T18:30:00Z is 2026-04-14 00:15 NST -> 1 Baisakh 2083, 00:15
+    const justAfterMidnightNst = new Date("2026-04-13T18:30:00.000Z");
+    expect(formatBsDateTime(justAfterMidnightNst, "ne")).toBe("१ बैशाख २०८३, ००:१५");
+    expect(formatBsDateTime(justAfterMidnightNst, "en")).toBe("1 Baisakh 2083, 00:15");
+    expect(formatBsDateTime(new Date("invalid"), "en")).toBe("");
   });
 });

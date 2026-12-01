@@ -1,5 +1,6 @@
 import {
   DOCUMENT_MIME_TYPES,
+  DOCUMENT_PREVIEW_WIDTHS,
   IMAGE_MIME_TYPES,
   IMAGE_WIDTHS,
   MAX_DOCUMENT_BYTES,
@@ -8,6 +9,7 @@ import {
   MediaList,
 } from "@elearning/contracts";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import sharp from "sharp";
 import { z } from "zod";
 import { ANY_STAFF, type AuthResolver, type AuthUser, requireStaff } from "../../lib/auth.js";
 import { badRequest } from "../../lib/errors.js";
@@ -92,6 +94,10 @@ export function mediaStudioRoutes(service: MediaService, auth: AuthResolver): Fa
 
 const WIDTH_FILES = new Map(IMAGE_WIDTHS.map((w) => [`${w}.webp`, w]));
 
+const PREVIEW_FILES = new Map(DOCUMENT_PREVIEW_WIDTHS.map((w) => [`preview-${w}.webp`, w]));
+/** For link previews only (D-086): made from the stored WebP when asked; CDNs keep it a year. */
+const PREVIEW_JPEG = "preview-640.jpg";
+
 const DOCUMENT_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.pdf$/;
 
 /** Public image delivery, mounted under /v1. Renditions never change, so caches keep them a year. */
@@ -118,6 +124,35 @@ export function mediaPublicRoutes(service: MediaService): FastifyPluginAsyncZod 
             .header("x-content-type-options", "nosniff")
             .send(data)
         );
+      },
+    );
+
+    // A document's first-page preview (D-086): drawn once on upload, never changed.
+    app.get(
+      "/media/documents/:id/:file",
+      {
+        schema: {
+          tags: ["media"],
+          params: z.object({
+            id: z.uuid(),
+            file: z.enum([PREVIEW_JPEG, ...PREVIEW_FILES.keys()] as [string, ...string[]]),
+          }),
+        },
+      },
+      async (req, reply) => {
+        const jpeg = req.params.file === PREVIEW_JPEG;
+        const width = jpeg ? 640 : PREVIEW_FILES.get(req.params.file);
+        const webp = width ? await service.documentPreviewFile(req.params.id, width) : null;
+        if (!webp) return reply.callNotFound();
+        const data = jpeg
+          ? await sharp(webp).flatten({ background: "#ffffff" }).jpeg({ quality: 78 }).toBuffer()
+          : webp;
+        return reply
+          .header("content-type", jpeg ? "image/jpeg" : "image/webp")
+          .header("cache-control", "public, max-age=31536000, immutable")
+          .header("cross-origin-resource-policy", "cross-origin")
+          .header("x-content-type-options", "nosniff")
+          .send(data);
       },
     );
 

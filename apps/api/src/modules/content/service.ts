@@ -706,6 +706,25 @@ export function createContentService(db: Database, deps: ContentDeps) {
       };
     },
 
+    /** Every published document, with the nodes it is placed on in placement order (D-085). */
+    publishedDocuments: async (): Promise<
+      { itemId: string; body: ItemBody; meta: ItemMeta; nodeIds: string[] }[]
+    > => {
+      const byItem = new Map<string, { itemId: string; body: ItemBody; meta: ItemMeta; nodeIds: string[] }>();
+      for (const row of await repo.publishedDocuments(db.orm)) {
+        const doc = byItem.get(row.itemId);
+        if (doc) doc.nodeIds.push(row.nodeId);
+        else
+          byItem.set(row.itemId, {
+            itemId: row.itemId,
+            body: row.body as ItemBody,
+            meta: row.meta as ItemMeta,
+            nodeIds: [row.nodeId],
+          });
+      }
+      return [...byItem.values()];
+    },
+
     /** (item, node) pairs for every published document, for the sitemap (D-083). */
     publishedDocumentPlacements: (): Promise<{ itemId: string; nodeId: string }[]> =>
       repo.publishedDocumentPlacements(db.orm),

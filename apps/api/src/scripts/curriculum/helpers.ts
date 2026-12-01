@@ -205,3 +205,131 @@ export async function publishItemIfMissing(
   stats.itemsCreated += 1;
   return v.itemId;
 }
+
+export interface DigitalTopicSpec {
+  parentCode: string;
+  code: string;
+  titleNe: string;
+  titleEn: string;
+  /** Unique human/SEO prefix, e.g. "SEE Math Ch2 — Annual & Half-Yearly CI". */
+  prefix: string;
+  lessonNe: Block[];
+  lessonEn: Block[];
+  noteNe: Block[];
+  noteEn: Block[];
+  exampleNe: Block[];
+  exampleEn: Block[];
+  practice: {
+    questionType: "mcq" | "numeric";
+    marks?: number;
+    difficulty?: 1 | 2 | 3;
+    ne: Block[];
+    en: Block[];
+    options?: ReturnType<typeof opt>[];
+    answer: NonNullable<CreateItem["answer"]>;
+  };
+}
+
+/**
+ * Ensures each `topic` node under its chapter and publishes a complete bilingual 4-item kit:
+ * Lesson + Key Points Note + Worked Example + Interactive Practice question.
+ */
+export async function publishDigitalTopics(
+  academics: AcademicsService,
+  content: ContentService,
+  people: StaffPool,
+  curriculumId: string,
+  nodes: Map<string, string>,
+  specs: readonly DigitalTopicSpec[],
+  stats: SeedStats,
+  existingTitles: Map<string, string>,
+): Promise<void> {
+  for (const t of specs) {
+    const parentId = nodes.get(t.parentCode);
+    if (!parentId) throw new Error(`Missing chapter parent node "${t.parentCode}" for topic "${t.code}"`);
+    const topicId = await ensureNode(
+      academics,
+      people.admin,
+      curriculumId,
+      parentId,
+      "topic",
+      t.code,
+      t.titleNe,
+      t.titleEn,
+      stats,
+    );
+    nodes.set(t.code, topicId);
+
+    await publishItemIfMissing(
+      content,
+      people,
+      topicId,
+      "lesson",
+      {
+        kind: "lesson",
+        questionType: null,
+        answer: null,
+        meta: { title: `${t.prefix} — Lesson` },
+        body: { ne: t.lessonNe, en: t.lessonEn },
+      },
+      stats,
+      existingTitles,
+    );
+
+    await publishItemIfMissing(
+      content,
+      people,
+      topicId,
+      "note",
+      {
+        kind: "note",
+        questionType: null,
+        answer: null,
+        meta: { title: `${t.prefix} — Key Points` },
+        body: { ne: t.noteNe, en: t.noteEn },
+      },
+      stats,
+      existingTitles,
+    );
+
+    await publishItemIfMissing(
+      content,
+      people,
+      topicId,
+      "example",
+      {
+        kind: "lesson",
+        questionType: null,
+        answer: null,
+        meta: { title: `${t.prefix} — Worked Example` },
+        body: { ne: t.exampleNe, en: t.exampleEn },
+      },
+      stats,
+      existingTitles,
+    );
+
+    await publishItemIfMissing(
+      content,
+      people,
+      topicId,
+      "practice",
+      {
+        kind: "question",
+        questionType: t.practice.questionType,
+        meta: {
+          title: `${t.prefix} — Practice`,
+          marks: t.practice.marks ?? (t.practice.questionType === "mcq" ? 1 : 2),
+          difficulty: t.practice.difficulty ?? 2,
+        },
+        body: {
+          ne: t.practice.ne,
+          en: t.practice.en,
+          ...(t.practice.options ? { options: t.practice.options } : {}),
+        },
+        answer: t.practice.answer,
+      },
+      stats,
+      existingTitles,
+    );
+  }
+}

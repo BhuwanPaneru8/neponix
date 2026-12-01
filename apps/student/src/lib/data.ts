@@ -59,6 +59,17 @@ export function useFilePage(id: string) {
   });
 }
 
+/** Files matching a search (D-085). Needs a connection, as opening a file does. */
+export function useFileSearch(query: string) {
+  return useQuery({
+    queryKey: ["file-search", query],
+    queryFn: ({ signal }) => api.searchFiles(query, signal),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    enabled: query !== "",
+  });
+}
+
 /** Fetches a practice set from the API and falls back to saved offline chapter packs when offline. */
 export async function fetchPracticeSetWithOfflineFallback(nodeId: string, signal?: AbortSignal) {
   try {

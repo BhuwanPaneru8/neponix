@@ -172,6 +172,7 @@ beforeEach(() => {
           items: [],
         });
       if (input === `/v1/chapters/${ids.sets}`) return Response.json(setsChapter);
+      if (input.startsWith("/v1/search/files?")) return Response.json({ results: [] });
       if (input === "/v1/reports" && init?.method === "POST") {
         reports.push(JSON.parse(String(init.body)));
         return Response.json({ id: "r" }, { status: 201 });
@@ -645,6 +646,7 @@ describe("a file's own page (D-083)", () => {
           },
           path: [strip(maths), strip(sets)],
           related: [paper],
+          preview: { width: 640, height: 906 },
         });
       return (base as typeof fetch)(input, init);
     });
@@ -665,6 +667,12 @@ describe("a file's own page (D-083)", () => {
     expect(within(card).queryByRole("heading")).toBeNull();
     expect(within(card).getByRole("link", { name: "Open Sets formula sheet (PDF, 1.4 MB)" })).toBeTruthy();
     expect(within(card).getByText("Sets formula sheet description")).toBeTruthy();
+    // Its first page, sized before it loads so nothing jumps (D-086).
+    const page = screen.getByRole("img", { name: "First page of Sets formula sheet" });
+    expect(page.getAttribute("src")).toBe(
+      "/v1/media/documents/00000000-0000-4000-8000-0000000000d1/preview-320.webp",
+    );
+    expect(page.getAttribute("height")).toBe("453");
     const place = screen.getByRole("link", { name: /Go to Sets/ });
     expect(place.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
     const more = screen.getByRole("region", { name: /More files here/ });
@@ -672,6 +680,94 @@ describe("a file's own page (D-083)", () => {
       `/files/${paper.itemId}`,
     );
     expect(document.title).toBe("Sets formula sheet · Formula sheet · Compulsory Mathematics · Neponix");
+  });
+
+  it("is found by site search, ranked first when the words match a file (D-085)", async () => {
+    onboard();
+    const base = vi.mocked(fetch).getMockImplementation();
+    const asked: string[] = [];
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input).startsWith("/v1/search/files?")) {
+        asked.push(String(input));
+        return Response.json({
+          results: [
+            {
+              itemId: paper.itemId,
+              title: "SEE Model Question 2081",
+              type: "model_paper",
+              language: "ne",
+              pages: 8,
+              bytes: 524288,
+              program: {
+                id: "p",
+                code: "see",
+                nameNe: "एसईई",
+                nameEn: "SEE",
+                curriculumId: ids.curriculum,
+                versionLabel: "2078",
+              },
+              path: [strip(maths)],
+            },
+          ],
+        });
+      }
+      return (base as typeof fetch)(input, init);
+    });
+    render(<App initialPath="/search?q=model%20question%202081" />);
+    const files = await screen.findByRole("region", { name: "Files" });
+    const hit = within(files).getByRole("link", { name: /SEE Model Question 2081/ });
+    expect(hit.getAttribute("href")).toBe(`/files/${paper.itemId}`);
+    expect(within(hit).getByText("Model question paper · 8 pages · 512 KB")).toBeTruthy();
+    expect(within(hit).getByText("SEE › Compulsory Mathematics")).toBeTruthy();
+    expect(screen.getByText('1 result for "model question 2081"')).toBeTruthy();
+    expect(asked).toEqual(["/v1/search/files?q=model%20question%202081"]);
+  });
+
+  it("still shows syllabus results when files can't be searched", async () => {
+    onboard();
+    const base = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input).startsWith("/v1/search/files?")) throw new TypeError("offline");
+      return (base as typeof fetch)(input, init);
+    });
+    render(<App initialPath="/search?q=venn" />);
+    expect(await screen.findByRole("link", { name: /Venn diagrams/ })).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Files couldn't be searched just now. Check your connection.",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeTruthy();
+  });
+
+  it("waits for a tap before loading the first page when Data Saver is on (D-086)", async () => {
+    onboard();
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { connection: { saveData: true } }));
+    const base = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === `/v1/files/${sheet.itemId}`)
+        return Response.json({
+          item: sheet,
+          program: {
+            id: "p",
+            code: "see",
+            nameNe: "एसईई",
+            nameEn: "SEE",
+            curriculumId: ids.curriculum,
+            versionLabel: "2078",
+          },
+          path: [strip(maths), strip(sets)],
+          related: [],
+          preview: { width: 640, height: 906 },
+        });
+      return (base as typeof fetch)(input, init);
+    });
+    render(<App initialPath={`/files/${sheet.itemId}`} />);
+    const show = await screen.findByRole("button", { name: "Show the first page" }, { timeout: 5000 });
+    expect(screen.queryByRole("img", { name: /First page of/ })).toBeNull();
+    await userEvent.setup().click(show);
+    expect(screen.getByRole("img", { name: "First page of Sets formula sheet" })).toBeTruthy();
   });
 
   it("says not found for a file that is not published", async () => {
@@ -732,6 +828,7 @@ describe("classes and teachers' work (D-081)", () => {
         title: "Read Venn diagrams",
         nodeId: ids.venn,
         mockPaperId: null,
+        opensAt: null,
         dueAt: "2020-01-01T00:00:00.000Z",
         completed: false,
       },
@@ -740,6 +837,7 @@ describe("classes and teachers' work (D-081)", () => {
         title: "Sets chapter",
         nodeId: ids.sets,
         mockPaperId: null,
+        opensAt: null,
         dueAt: null,
         completed: true,
       },
@@ -807,5 +905,53 @@ describe("classes and teachers' work (D-081)", () => {
         .getAllByRole("link")
         .map((a) => a.textContent),
     ).toEqual([expect.stringContaining("Read Venn diagrams")]);
+  });
+
+  it("shows scheduled test windows with BS date/time and blocks opening before opensAt", async () => {
+    onboard();
+    const base = vi.mocked(fetch).getMockImplementation() as typeof fetch;
+    const scheduled = {
+      ...classroom,
+      assignments: [
+        {
+          id: "00000000-0000-4000-8000-0000000000a3",
+          title: "Scheduled Sets Test",
+          nodeId: ids.sets,
+          mockPaperId: null,
+          // 2026-04-14 10:15 NST (1 Baisakh 2083) — past relative to 2026-12-01, test both past and future
+          opensAt: "2026-04-14T04:30:00.000Z",
+          dueAt: "2029-04-14T11:30:00.000Z",
+          completed: false,
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a4",
+          title: "Upcoming Mock Exam",
+          nodeId: null,
+          mockPaperId: "00000000-0000-4000-8000-0000000000m1",
+          // 2029-04-14 10:15 NST -> 1 Baisakh 2086, 10:15 (in the future)
+          opensAt: "2029-04-14T04:30:00.000Z",
+          dueAt: "2029-04-15T04:30:00.000Z",
+          completed: false,
+        },
+      ],
+    };
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === "/v1/auth/get-session")
+        return Response.json({ user: { id: "u1", name: "Asha", email: "asha@example.com" } });
+      if (input === "/v1/classrooms/mine") return Response.json([scheduled]);
+      if (input === "/v1/sync") return Response.json({ code: "age_required" }, { status: 403 });
+      return base(input, init);
+    });
+
+    render(<App initialPath="/me" />);
+    const classes = await screen.findByRole("region", { name: "My classes" });
+    // Past opensAt is open and links to the chapter with its scheduled BS due date+time.
+    const openLink = await within(classes).findByRole("link", { name: /Scheduled Sets Test/ });
+    expect(openLink.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
+    // Future opensAt is shown as "Opens ..." in BS time and is NOT a clickable link.
+    expect(within(classes).getByText("Upcoming Mock Exam")).toBeTruthy();
+    expect(within(classes).queryByRole("link", { name: /Upcoming Mock Exam/ })).toBeNull();
+    expect(within(classes).getByText(/Opens 1 Baisakh 2086, 10:15/)).toBeTruthy();
+    expect(within(classes).getByLabelText("Not open yet")).toBeTruthy();
   });
 });

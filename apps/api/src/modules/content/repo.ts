@@ -475,6 +475,21 @@ export const contentRepo = {
       .where(and(eq(items.id, itemId), eq(items.kind, "document"), isNull(items.archivedAt)))
       .orderBy(asc(placements.position), asc(placements.nodeId)),
 
+  /** Every published document with each of its placements, for file search (D-085). */
+  publishedDocuments: (t: Queryable) =>
+    t
+      .select({
+        itemId: items.id,
+        nodeId: placements.nodeId,
+        body: itemVersions.body,
+        meta: itemVersions.meta,
+      })
+      .from(items)
+      .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
+      .innerJoin(placements, and(eq(placements.itemId, items.id), eq(placements.role, "resource")))
+      .where(and(eq(items.kind, "document"), isNull(items.archivedAt)))
+      .orderBy(asc(items.id), asc(placements.position), asc(placements.nodeId)),
+
   /** Every published document placement, for the sitemap: (item, node) pairs. */
   publishedDocumentPlacements: (t: Queryable) =>
     t

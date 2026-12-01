@@ -7,6 +7,8 @@ import {
   ContentReportCreated,
   CreateContentReport,
   FilePage,
+  FileSearch,
+  FileSearchQuery,
   NodePage,
   Outline,
   PracticeItemsQuery,
@@ -60,6 +62,16 @@ export function learnRoutes(
 
     app.get("/files/:id", { schema: { tags, params: IdParam, response: { 200: FilePage } } }, (req) =>
       service.filePage(req.params.id),
+    );
+
+    // File search (D-085). Each search reads every published file, so it is rate limited.
+    app.get(
+      "/search/files",
+      {
+        schema: { tags, querystring: FileSearchQuery, response: { 200: FileSearch } },
+        config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+      },
+      (req) => service.searchFiles(req.query.q),
     );
 
     app.get(

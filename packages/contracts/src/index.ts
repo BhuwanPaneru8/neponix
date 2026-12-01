@@ -18,5 +18,6 @@ export * from "./ops.js";
 export * from "./packs.js";
 export * from "./practice.js";
 export * from "./reports.js";
+export * from "./search.js";
 export * from "./sync.js";
 export * from "./text.js";

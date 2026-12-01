@@ -113,7 +113,7 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 
 - Teachers manage only their own classes; admins manage all. The roster shows name and activity counts only, never email or birth year.
 - Joining needs the consent gate and is limited to 10 tries per learner per minute.
-- Assignments are limited to the class's own program and to published mocks.
+- Assignments are limited to the class's own program and to published mocks; optional schedule windows (`opens_at < due_at`) are validated by Zod and enforced by a database CHECK constraint, and SQL/ORM queries are isolated in `modules/classrooms/repo.ts` (D-062, D-106).
 - [ ] Activity counts in the roster are the learner's *platform-wide* totals, not just this class. Decide whether a teacher should see only class-assigned work.
 - [ ] Removing a learner from a class keeps their data; confirm this is the intended behaviour.
 
@@ -170,3 +170,18 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - `learner_saved` cascades on account deletion (tested in the deletion test) and appears in the data export (tested).
 - The push accepts at most 500 saved items, and the `kind` must be `topic` or `chapter`, checked both by the contract and by a database CHECK (tested: an unknown kind is refused with 400).
 - [ ] Saved node ids are not checked against the syllabus, so a client could store ids of nodes that don't exist. That is harmless (they never display), but consider pruning unknown ids during sync.
+
+## SR-14: reading uploaded PDFs on the server (D-086)
+
+**Senior human review required** (the server now parses untrusted files; extends SR-12).
+
+- On upload, the API opens the PDF with pdf.js 6 (Mozilla) and draws its first page with @napi-rs/canvas, then reads the text of at most 3 pages. This runs only for files that already passed SR-12's checks, uploaded by staff with an uploader role.
+- pdf.js 6 has no code-evaluation path (the old `isEvalSupported` option is gone). Scripts, forms and annotations in a PDF are not run. Fonts are drawn as paths and never installed. No network requests are made: fonts and character maps are read from the package folder.
+- The work is bounded. The page is drawn at most 640 × 1280 pixels, text is cut at 2,000 characters, and everything stops after 20 seconds (`task.destroy()`). Failures never throw: the file is stored without a preview (tested with a broken file and a 1 ms limit).
+- The previews are re-encoded by sharp to WebP at fixed widths (320, 640). Keys are built from server UUIDs (`documents/previews/<uuid>/<width>.webp`). The public route accepts only a UUID and a fixed list of file names (zod enum; tested: an unknown width gives 400 and an unknown file 404). The JPEG for link previews is made from the stored WebP when asked, never from the PDF.
+- Extracted text is stored with the asset and used only for matching in search. It is never shown or sent to students, so a PDF cannot put text on a page through it. Text from old Nepali fonts such as Preeti is converted to Unicode Devanagari by a pure, zero-dependency mapper (`preeti.ts`, D-105), bounded to 2,000 characters, and kept only when it validates as real Devanagari; unconvertible font noise is dropped (tested).
+- Delivery: `image/webp` or `image/jpeg`, `nosniff`, a year-long immutable cache and `cross-origin-resource-policy: cross-origin`, like images (SR-3).
+- The backfill script (`read-documents.js`) only adds a `reading` to document assets. It never changes or deletes the PDF, and it runs again safely.
+- [ ] Parsing runs inside the API process. A pathological PDF could hold the event loop for up to 20 seconds, or use a lot of memory, during an upload. That is acceptable while only staff upload. Before teachers or the public can upload, move reading to a worker thread or a separate process with a memory limit.
+- [ ] Keep pdf.js and @napi-rs/canvas updated: both parse untrusted input. Add them to the dependency-update watch list.
+

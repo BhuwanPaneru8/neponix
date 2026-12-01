@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/renderer/package.json packages/renderer/
 COPY packages/design/package.json packages/design/
+COPY packages/notes/package.json packages/notes/
 COPY apps/api/package.json apps/api/
 COPY apps/student/package.json apps/student/
 COPY apps/studio/package.json apps/studio/
@@ -21,6 +22,7 @@ COPY package.json package-lock.json ./
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/renderer/package.json packages/renderer/
 COPY packages/design/package.json packages/design/
+COPY packages/notes/package.json packages/notes/
 COPY apps/api/package.json apps/api/
 COPY apps/student/package.json apps/student/
 COPY apps/studio/package.json apps/studio/

@@ -19,6 +19,15 @@ import {
 } from "../components/ui.js";
 import { can } from "../lib/permissions.js";
 
+function formatWindow(opensAt: string | null, dueAt: string | null): string {
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  if (opensAt && dueAt) return `${fmt(opensAt)} → ${fmt(dueAt)}`;
+  if (opensAt) return `Opens ${fmt(opensAt)}`;
+  if (dueAt) return `Due ${fmt(dueAt)}`;
+  return "Anytime";
+}
+
 function flattenChapters(nodes: NodeTree[], prefix = ""): { id: string; label: string }[] {
   const out: { id: string; label: string }[] = [];
   for (const n of nodes) {
@@ -46,6 +55,8 @@ export function ClassroomsPage() {
   const [targetType, setTargetType] = useState<"chapter" | "mock">("chapter");
   const [targetNodeId, setTargetNodeId] = useState("");
   const [targetMockId, setTargetMockId] = useState("");
+  const [assignOpensAt, setAssignOpensAt] = useState("");
+  const [assignDueAt, setAssignDueAt] = useState("");
 
   const allowed = can.manageClassrooms(me);
 
@@ -107,15 +118,23 @@ export function ClassroomsPage() {
     },
   });
 
+  const invalidWindow = Boolean(
+    assignOpensAt && assignDueAt && Date.parse(assignOpensAt) >= Date.parse(assignDueAt),
+  );
+
   const assignMutation = useMutation({
     mutationFn: () =>
       api.createClassroomAssignment(selectedId as string, {
         title: assignTitle.trim(),
         ...(targetType === "chapter" ? { nodeId: targetNodeId } : { mockPaperId: targetMockId }),
+        ...(assignOpensAt ? { opensAt: new Date(assignOpensAt).toISOString() } : {}),
+        ...(assignDueAt ? { dueAt: new Date(assignDueAt).toISOString() } : {}),
       }),
     onSuccess: () => {
       invalidate();
       setAssignTitle("");
+      setAssignOpensAt("");
+      setAssignDueAt("");
       toast("Assignment posted to classroom");
     },
   });
@@ -326,6 +345,27 @@ export function ClassroomsPage() {
                         </Field>
                       </div>
                       <div className="row row--wrap" style={{ alignItems: "flex-end" }}>
+                        <Field label="Opens at (optional)">
+                          <input
+                            type="datetime-local"
+                            value={assignOpensAt}
+                            onChange={(e) => setAssignOpensAt(e.target.value)}
+                          />
+                        </Field>
+                        <Field label="Due at (optional)">
+                          <input
+                            type="datetime-local"
+                            value={assignDueAt}
+                            onChange={(e) => setAssignDueAt(e.target.value)}
+                          />
+                        </Field>
+                      </div>
+                      {invalidWindow ? (
+                        <Alert tone="danger" title="Invalid schedule window">
+                          Opening time must be earlier than the due date.
+                        </Alert>
+                      ) : null}
+                      <div className="row row--wrap" style={{ alignItems: "flex-end" }}>
                         {targetType === "chapter" ? (
                           <Field label="Target chapter">
                             <select value={targetNodeId} onChange={(e) => setTargetNodeId(e.target.value)}>
@@ -354,6 +394,7 @@ export function ClassroomsPage() {
                           icon={Plus}
                           loading={assignMutation.isPending}
                           disabled={
+                            invalidWindow ||
                             assignTitle.trim().length < 2 ||
                             (targetType === "chapter" ? !targetNodeId : !targetMockId)
                           }
@@ -382,6 +423,7 @@ export function ClassroomsPage() {
                           <tr>
                             <th>Assignment</th>
                             <th>Target</th>
+                            <th>Schedule</th>
                             <th className="num">Completed</th>
                             <th style={{ textAlign: "right" }}>Remove</th>
                           </tr>
@@ -393,6 +435,7 @@ export function ClassroomsPage() {
                               <td className="subtle">
                                 {a.nodeTitleEn ?? a.mockTitleEn ?? "Curriculum task"}
                               </td>
+                              <td className="subtle">{formatWindow(a.opensAt, a.dueAt)}</td>
                               <td className="num">
                                 <span className="badge badge--green">
                                   {a.completedCount} / {a.totalMembers}

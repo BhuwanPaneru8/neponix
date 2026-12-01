@@ -168,7 +168,7 @@ export async function seedSeeSciencePhys(
       ],
       en: [
         list([
-          "**Pascal's Law:** Pressure applied to an enclosed incompressible fluid transmits equally in all directions ($\frac{F_1}{A_1} = \\frac{F_2}{A_2}$). Used in hydraulic brakes and hydraulic lifts.",
+          "**Pascal's Law:** Pressure applied to an enclosed incompressible fluid transmits equally in all directions ($\\frac{F_1}{A_1} = \\frac{F_2}{A_2}$). Used in hydraulic brakes and hydraulic lifts.",
           "**Upthrust (Buoyant Force):** Upward force exerted by a fluid: $U = V\\rho g$.",
           "**Archimedes' Principle:** When a body is partially or wholly immersed in a fluid, the upthrust equals the weight of fluid displaced.",
           "**Law of Floatation:** A floating body displaces its own weight of fluid ($W_{\\text{body}} = W_{\\text{displaced liquid}}$). Saltwater has higher density than freshwater, giving greater upthrust per unit immersed volume.",
@@ -242,7 +242,7 @@ export async function seedSeeSciencePhys(
     body: {
       ne: [
         p(
-          "$2\\text{ kg}$ पानीको तापक्रम $20^\\circ\\text{C}$ बाट $70^\\circ\\text{C}$ पुर्याउन कति जुल ($\text{J}$) ताप चाहिन्छ ? (पानीको $s = 4200\\text{ J/kg}\\,{^\\circ\\text{C}}$)",
+          "$2\\text{ kg}$ पानीको तापक्रम $20^\\circ\\text{C}$ बाट $70^\\circ\\text{C}$ पुर्याउन कति जुल ($\\text{J}$) ताप चाहिन्छ ? (पानीको $s = 4200\\text{ J/kg}\\,{^\\circ\\text{C}}$)",
         ),
       ],
       en: [
@@ -385,7 +385,7 @@ export async function seedSeeSciencePhys(
     body: {
       ne: [
         p(
-          "एउटा ट्रान्सफर्मरको प्राथमिक कुण्डलीमा ४४० फन्का र द्वितीयक कुण्डलीमा ११० फन्का छन्। प्राथमिकमा $220\\text{ V}$ AC दिँदा द्वितीयकबाट कति भोल्ट ($\text{V}$) निस्कन्छ ?",
+          "एउटा ट्रान्सफर्मरको प्राथमिक कुण्डलीमा ४४० फन्का र द्वितीयक कुण्डलीमा ११० फन्का छन्। प्राथमिकमा $220\\text{ V}$ AC दिँदा द्वितीयकबाट कति भोल्ट ($\\text{V}$) निस्कन्छ ?",
         ),
       ],
       en: [

@@ -53,6 +53,7 @@ export const classroomAssignments = pgTable(
     title: text("title").notNull(),
     nodeId: uuid("node_id").references(() => nodes.id, { onDelete: "cascade" }),
     mockPaperId: uuid("mock_paper_id").references(() => mockPapers.id, { onDelete: "cascade" }),
+    opensAt: timestamp("opens_at", { withTimezone: true }),
     dueAt: timestamp("due_at", { withTimezone: true }),
     createdBy: uuid("created_by")
       .notNull()
@@ -64,6 +65,10 @@ export const classroomAssignments = pgTable(
     check(
       "classroom_assignments_target_chk",
       sql`(${t.nodeId} IS NOT NULL) <> (${t.mockPaperId} IS NOT NULL)`,
+    ),
+    check(
+      "classroom_assignments_window_chk",
+      sql`${t.opensAt} IS NULL OR ${t.dueAt} IS NULL OR ${t.opensAt} < ${t.dueAt}`,
     ),
   ],
 );

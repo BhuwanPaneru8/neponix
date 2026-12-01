@@ -10,6 +10,17 @@ One Ampere A1 VM runs everything with Docker Compose: Caddy (HTTPS and the two w
 | `bootstrap-vm.sh` | One-time server setup: Docker, firewall, keys-only SSH, swap, security updates, nightly backup job. |
 | `deploy.sh` | Pull, build, migrate, start, health check. |
 | `backup.sh` / `restore-test.sh` | Nightly backup (with an optional offsite copy) and a proven restore. |
+| `oci-setup-backups.sh` | Idempotently creates the private `neponix-backups` bucket (14-day retention), least-privilege IAM, and `~/.oci/neponix-rclone.conf`. |
+| `oci-provision-vm.sh` | Clones, bootstraps, configures `.env.production` + `rclone`, deploys with HTTPS (`sslip.io` or custom domain), and runs backup + restore verification. |
+| `oci-install-retry.sh` | One-command Always Free setup on macOS: networking + offsite backups + `launchd` retry every 6 min that auto-provisions the VM when A1 capacity opens. |
+
+## 0. One-command Always Free setup (macOS with `oci` CLI)
+
+```bash
+bash deploy/oci-install-retry.sh
+```
+
+Monitor progress while Oracle Cloud A1 capacity opens (`tail -f ~/.oci/neponix-launch.log ~/.oci/neponix-provision.log`). Once provisioned, live URLs are written to `~/.oci/neponix-server.txt` and the retry agent unloads automatically. To switch from `sslip.io` to a custom domain later, point DNS `A` records for `APP_DOMAIN` and `STUDIO_DOMAIN` at the VM's public IP, update `deploy/.env.production` on the VM, and run `SKIP_PULL=1 bash deploy/deploy.sh`.
 
 Verified locally on arm64 (2026-11-28):
 - Both images build.
@@ -87,6 +98,7 @@ Either way, only **committed** code is deployed.
 |---|---|
 | Deploy the latest `main` | `bash deploy/deploy.sh` |
 | Logs | `docker compose -f deploy/compose.yml --env-file deploy/.env.production logs -f api` |
+| Draw first-page previews for files uploaded before D-086 (once; safe to repeat) | `docker compose -f deploy/compose.yml --env-file deploy/.env.production exec api node dist/scripts/read-documents.js` |
 | Restore test (monthly) | `bash deploy/restore-test.sh` |
 | Roll back | `git checkout <previous-sha> && SKIP_PULL=1 bash deploy/deploy.sh`. Migrations only add things (D-058), so older code runs on the newer schema |
 
@@ -94,5 +106,4 @@ Either way, only **committed** code is deployed.
 
 - No uptime alerts or error tracking yet.
 - Media is on the VM's disk; object storage comes when uploads grow.
-- No Content-Security-Policy header yet. Add one after testing KaTeX and the service worker against it.
 - The API's in-memory rate limiter is fine for one instance. Switch to `RATE_LIMIT_STORE=postgres` before running a second.

@@ -1,0 +1,2 @@
+ALTER TABLE "classroom_assignments" ADD COLUMN "opens_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "classroom_assignments" ADD CONSTRAINT "classroom_assignments_window_chk" CHECK ("classroom_assignments"."opens_at" IS NULL OR "classroom_assignments"."due_at" IS NULL OR "classroom_assignments"."opens_at" < "classroom_assignments"."due_at");

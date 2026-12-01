@@ -1,14 +1,16 @@
-import type { CatalogProgram, OutlineNode } from "@elearning/contracts";
-import { BookOpen, ChevronRight, FileText, Layers, SearchX } from "lucide-react";
+import type { CatalogProgram, FileHit, OutlineNode } from "@elearning/contracts";
+import { matchScore } from "@elearning/contracts/search";
+import { BookOpen, ChevronRight, Files, FileText, Layers, SearchX } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { SearchBox } from "../components/Shell.js";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui.js";
-import { useAllOutlines } from "../lib/data.js";
+import { useAllOutlines, useFileSearch } from "../lib/data.js";
+import { useFileSize } from "../lib/file-size.js";
 import { otherTitleOf, type StringKey, titleOf, useT } from "../lib/i18n.js";
 import { hasLearning } from "../lib/outline.js";
 import { useDocumentTitle } from "../lib/title.js";
 
-type Group = "subjects" | "chapters" | "topics";
+type Group = "subjects" | "chapters" | "topics" | "files";
 interface Hit {
   node: OutlineNode;
   group: Group;
@@ -22,36 +24,21 @@ const GROUPS: { key: Group; label: StringKey; icon: typeof BookOpen }[] = [
   { key: "subjects", label: "searchGroupSubjects", icon: BookOpen },
   { key: "chapters", label: "searchGroupChapters", icon: Layers },
   { key: "topics", label: "searchGroupTopics", icon: FileText },
+  { key: "files", label: "searchGroupFiles", icon: Files },
 ];
 const MAX_PER_GROUP = 20;
 
-/** Lower-case, accents removed, single spaces: "Venn  Diagrams" and "venn diagrams" match. */
-export function normalise(text: string): string {
-  return text.toLocaleLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
-}
-
-/** 3 = a title starts with the query, 2 = a word starts with it, 1 = every word appears, 0 = no match. */
-export function matchScore(query: string, titles: string[]): number {
-  const q = normalise(query);
-  if (!q) return 0;
-  const words = q.split(" ");
-  let best = 0;
-  for (const raw of titles) {
-    const title = normalise(raw);
-    if (title.startsWith(q)) best = Math.max(best, 3);
-    else if (title.includes(` ${q}`)) best = Math.max(best, 2);
-    else if (words.every((w) => title.includes(w))) best = Math.max(best, 1);
-  }
-  return best;
-}
-
-/** Site search across every class's published syllabus (D-067). */
+/**
+ * Site search (D-067): every class's syllabus, matched on the phone from the outlines it already
+ * has, and published files, matched by the API (D-085) because the phone has no list of them.
+ */
 export function SearchPage() {
   const { t } = useT();
   const [params] = useSearchParams();
   const query = (params.get("q") ?? "").trim();
   useDocumentTitle(query ? `${query} · ${t("searchTitle")}` : t("searchTitle"));
   const { entries, isLoading, error, catalog } = useAllOutlines();
+  const files = useFileSearch(query);
 
   const hits: Hit[] = [];
   if (query) {
@@ -71,6 +58,21 @@ export function SearchPage() {
     }
     hits.sort((a, b) => b.score - a.score);
   }
+  const fileHits = files.data?.results ?? [];
+  // The API ranks files the same way; its best score orders the groups (files rank first for
+  // "model question 2081", chapters first for "sets").
+  const fileBest = fileHits.length > 0 ? matchScore(query, [fileHits[0]?.title ?? ""]) || 1 : 0;
+  const groups = GROUPS.map((g, order) => {
+    const best =
+      g.key === "files"
+        ? fileBest
+        : Math.max(0, ...hits.filter((h) => h.group === g.key).map((h) => h.score));
+    return { ...g, best, order };
+  })
+    .filter((g) => g.best > 0)
+    .sort((a, b) => b.best - a.best || a.order - b.order);
+  const total = hits.length + fileHits.length;
+  const filesPending = files.isLoading;
 
   return (
     <div className="page">
@@ -78,42 +80,52 @@ export function SearchPage() {
       <SearchBox className="search-page__box" autoFocus={!query} />
       {!query ? (
         <p className="muted search-page__hint">{t("searchHint")}</p>
-      ) : error ? (
+      ) : error && fileHits.length === 0 ? (
         <ErrorState onRetry={() => void catalog.refetch()} />
-      ) : isLoading ? (
+      ) : (isLoading || filesPending) && total === 0 ? (
         <Skeleton lines={5} />
-      ) : hits.length === 0 ? (
-        <EmptyState icon={SearchX} title={t("searchNoResults", { q: query })}>
-          <p>{t("searchNoResultsHint")}</p>
-          <Link to="/subjects" className="button button--primary">
-            {t("landingBrowse")}
-          </Link>
-        </EmptyState>
+      ) : total === 0 ? (
+        <>
+          <EmptyState icon={SearchX} title={t("searchNoResults", { q: query })}>
+            <p>{t("searchNoResultsHint")}</p>
+            <Link to="/subjects" className="button button--primary">
+              {t("landingBrowse")}
+            </Link>
+          </EmptyState>
+          {files.isError ? <p className="muted search-page__hint">{t("searchFilesFailed")}</p> : null}
+        </>
       ) : (
         <>
           <p className="subtle search-page__count" role="status">
-            {hits.length === 1
+            {total === 1
               ? t("searchResultsFor1", { q: query })
-              : t("searchResultsFor", { q: query, n: hits.length })}
+              : t("searchResultsFor", { q: query, n: total })}
           </p>
-          {GROUPS.map(({ key, label, icon: Icon }) => {
-            const list = hits.filter((h) => h.group === key).slice(0, MAX_PER_GROUP);
-            if (list.length === 0) return null;
-            return (
-              <section key={key} className="section" aria-labelledby={`results-${key}`}>
-                <h2 id={`results-${key}`} className="section__title">
-                  <Icon size={18} aria-hidden className="inline-icon" /> {t(label)}
-                </h2>
-                <ul className="result-list">
-                  {list.map((hit) => (
-                    <li key={hit.node.id}>
-                      <ResultRow hit={hit} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+          {groups.map(({ key, label, icon: Icon }) => (
+            <section key={key} className="section" aria-labelledby={`results-${key}`}>
+              <h2 id={`results-${key}`} className="section__title">
+                <Icon size={18} aria-hidden className="inline-icon" /> {t(label)}
+              </h2>
+              <ul className="result-list">
+                {key === "files"
+                  ? fileHits.map((hit) => (
+                      <li key={hit.itemId}>
+                        <FileResultRow hit={hit} />
+                      </li>
+                    ))
+                  : hits
+                      .filter((h) => h.group === key)
+                      .slice(0, MAX_PER_GROUP)
+                      .map((hit) => (
+                        <li key={hit.node.id}>
+                          <ResultRow hit={hit} />
+                        </li>
+                      ))}
+              </ul>
+            </section>
+          ))}
+          {files.isError ? <p className="muted search-page__hint">{t("searchFilesFailed")}</p> : null}
+          {filesPending ? <Skeleton lines={2} /> : null}
         </>
       )}
     </div>
@@ -141,6 +153,32 @@ function ResultRow({ hit }: { hit: Hit }) {
         <span className="result-row__where">{where.join(" › ")}</span>
       </span>
       {soon ? <span className="tag">{t("comingSoon")}</span> : null}
+      <ChevronRight size={18} aria-hidden className="result-row__chevron" />
+    </Link>
+  );
+}
+
+/** A file result (D-085): what it is, how big, and where it sits; opens the file's own page. */
+function FileResultRow({ hit }: { hit: FileHit }) {
+  const { t, locale } = useT();
+  const size = useFileSize();
+  const type = t(`docType_${hit.type}` as StringKey);
+  const where = [
+    locale === "ne" ? hit.program.nameNe : hit.program.nameEn,
+    ...hit.path.map((n) => titleOf(n, locale)),
+  ];
+  return (
+    <Link to={`/files/${hit.itemId}`} className="result-row">
+      <span className="result-row__text">
+        <span className="result-row__title">{hit.title || type}</span>
+        <span className="result-row__other">
+          {[type, t(hit.pages === 1 ? "docPages1" : "docPages", { n: hit.pages }), size(hit.bytes)].join(
+            " · ",
+          )}
+        </span>
+        <span className="result-row__where">{where.join(" › ")}</span>
+      </span>
+      <span className="tag">PDF</span>
       <ChevronRight size={18} aria-hidden className="result-row__chevron" />
     </Link>
   );

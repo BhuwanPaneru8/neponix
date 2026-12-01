@@ -1,7 +1,7 @@
 import type { StudentClassroom, StudentClassroomAssignment } from "@elearning/contracts";
-import { formatBsDate } from "@elearning/contracts/calendar";
+import { formatBsDate, formatBsDateTime } from "@elearning/contracts/calendar";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Circle, School } from "lucide-react";
+import { CheckCircle2, Circle, Clock, School } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, HttpError } from "../lib/api.js";
@@ -30,30 +30,52 @@ function useAssignmentLink() {
   };
 }
 
-/** Work a teacher set, with its due date and whether it is done (worked out from synced practice). */
+/** Work a teacher set, with its opening window, due date and completion state. */
 export function AssignmentRow({ assignment }: { assignment: StudentClassroomAssignment }) {
   const { t, locale } = useT();
   const linkTo = useAssignmentLink()(assignment);
+  const now = Date.now();
+  const notOpenYet =
+    !assignment.completed && assignment.opensAt !== null && Date.parse(assignment.opensAt) > now;
   const overdue =
-    !assignment.completed && assignment.dueAt !== null && Date.parse(assignment.dueAt) < Date.now();
+    !assignment.completed && !notOpenYet && assignment.dueAt !== null && Date.parse(assignment.dueAt) < now;
+  const formatDate = assignment.opensAt ? formatBsDateTime : formatBsDate;
+
+  let meta: string | null = null;
+  if (notOpenYet && assignment.opensAt) {
+    const openText = t("classOpens", { date: formatBsDateTime(new Date(assignment.opensAt), locale) });
+    meta = assignment.dueAt
+      ? `${openText} · ${t("classDue", { date: formatBsDateTime(new Date(assignment.dueAt), locale) })}`
+      : openText;
+  } else if (assignment.dueAt) {
+    meta = `${overdue ? `${t("classOverdue")} · ` : ""}${t("classDue", {
+      date: formatDate(new Date(assignment.dueAt), locale),
+    })}`;
+  }
+
   const content = (
     <>
       {assignment.completed ? (
         <CheckCircle2 size={20} aria-label={t("done")} className="topic-row__done" />
+      ) : notOpenYet ? (
+        <Clock size={20} aria-label={t("classNotOpenYet")} className="topic-row__todo" />
       ) : (
         <Circle size={20} aria-hidden className="topic-row__todo" />
       )}
       <span className="assignment__text">
         <span className="assignment__title">{assignment.title}</span>
-        {assignment.dueAt ? (
-          <span className={`assignment__due${overdue ? " is-overdue" : ""}`}>
-            {overdue ? `${t("classOverdue")} · ` : ""}
-            {t("classDue", { date: formatBsDate(new Date(assignment.dueAt), locale) })}
-          </span>
-        ) : null}
+        {meta ? <span className={`assignment__due${overdue ? " is-overdue" : ""}`}>{meta}</span> : null}
       </span>
     </>
   );
+
+  if (notOpenYet) {
+    return (
+      <div className="assignment is-upcoming" aria-disabled="true">
+        {content}
+      </div>
+    );
+  }
   return linkTo ? (
     <Link to={linkTo} className="assignment">
       {content}
@@ -193,10 +215,16 @@ export function TeacherWork() {
     staleTime: 60_000,
     retry: false,
   });
+  const now = Date.now();
   const due = (classes.data ?? [])
     .flatMap((c) => c.assignments)
     .filter((a) => !a.completed)
-    .sort((a, b) => (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999"))
+    .sort((a, b) => {
+      const aUpcoming = a.opensAt !== null && Date.parse(a.opensAt) > now ? 1 : 0;
+      const bUpcoming = b.opensAt !== null && Date.parse(b.opensAt) > now ? 1 : 0;
+      if (aUpcoming !== bUpcoming) return aUpcoming - bUpcoming;
+      return (a.dueAt ?? a.opensAt ?? "9999").localeCompare(b.dueAt ?? b.opensAt ?? "9999");
+    })
     .slice(0, 3);
   if (due.length === 0) return null;
   return (

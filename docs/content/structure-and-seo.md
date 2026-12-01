@@ -5,7 +5,7 @@ This is the plan for every resource we add: lessons, notes, model papers, soluti
 1. **A student never gets lost.** Everything has one obvious place, at most three taps from their class.
 2. **Search brings students to us.** Whatever a student types into Google about a chapter, topic or paper, a Neponix page should answer it.
 
-Decisions behind this: D-072 (class hub), D-075 (chapter page), D-076 (files), D-083 (a page for every file), D-084 (pages arrive with their content).
+Decisions behind this: D-072 (class hub), D-075 (chapter page), D-076 (files), D-083 (a page for every file), D-084 (pages arrive with their content), D-085 (search finds files), D-086 (first-page previews). How Neponix writes its own resources: `neponix-resources.md` (D-087).
 
 ## 1. The structure (never changes)
 
@@ -79,7 +79,8 @@ Leave it empty rather than writing filler. The page then writes a factual one it
 - **Text, not just photos.** A PDF exported from Word, Docs or a design app contains real text, which is sharper and smaller, and can later be searched inside. A phone photo or scan has no text. If you scan: 150 dpi greyscale.
 - **25 MB at most** (most notes should be 1–5 MB; students pay for data).
 - **Diagrams:** draw them clearly, label them, and keep them close to the text that explains them.
-- **First page:** title, class, subject and chapter, and "Neponix". It's what students see first when they open the file.
+- **First page:** title, class, subject and chapter, and "Neponix". Neponix shows it as a picture on the file's page and in Facebook and Viber link previews (D-086), so it is the file's cover: make it clear and readable at a small size.
+- **Unicode Nepali, not Preeti.** Text typed in Unicode fonts (Kalimati, Mangal, Noto Sans Devanagari) can be searched. Old fonts such as Preeti look the same on paper, but search can't read them.
 - **Nothing we may not share.** Textbooks and other publishers' books stay out unless we have the rights.
 
 ## 6. Quality (unchanged)
@@ -95,11 +96,13 @@ You don't have to do anything for these:
 - The sitemap lists every public page and file as soon as it is published.
 - Personal pages (progress, account) are never indexed; deleted or unpublished pages answer "not found".
 - Sharing a link on Facebook or Viber shows the page's own title and description.
+- Neponix search finds every published file by its title, type, place and description, in Nepali or English (D-085), and by the words on its first pages (D-086). A good title and description help here too.
+- Every file's page shows a picture of its first page, and so do shared links (D-086).
 
 ## 8. What comes next on our side
 
-1. **Search inside Neponix** that finds files as well as topics.
-2. **A preview image of each PDF's first page** on its page, so students see it before downloading.
-3. **Text from inside PDFs** used for the page description and search, where the PDF has text.
+1. ~~Search inside Neponix that finds files as well as topics.~~ Done (D-085).
+2. ~~A preview image of each PDF's first page on its page~~ Done (D-086).
+3. ~~Text from inside PDFs used for search~~ Done (D-086). Next: convert Preeti text to Unicode, so older Nepali PDFs can be searched too.
 4. **Readable words in addresses** (`/chapters/…/sets`) once titles are stable, with redirects.
 5. **Google Search Console** once the site is live: submit the sitemap and watch which searches bring students.

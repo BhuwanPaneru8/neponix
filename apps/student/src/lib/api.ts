@@ -7,6 +7,7 @@ import type {
   ConsentStatus,
   ContentReportReason,
   FilePage,
+  FileSearch,
   NodePage,
   Outline,
   PracticeQuestion,
@@ -62,6 +63,8 @@ export const api = {
   chapter: (chapterId: string, signal?: AbortSignal) =>
     get<ChapterResources>(`/v1/chapters/${chapterId}`, signal),
   file: (itemId: string, signal?: AbortSignal) => get<FilePage>(`/v1/files/${itemId}`, signal),
+  searchFiles: (q: string, signal?: AbortSignal) =>
+    get<FileSearch>(`/v1/search/files?q=${encodeURIComponent(q)}`, signal),
   chapterPack: (chapterId: string, signal?: AbortSignal) =>
     get<ChapterPack>(`/v1/packs/chapters/${chapterId}`, signal),
   practiceSet: (nodeId: string, signal?: AbortSignal) =>

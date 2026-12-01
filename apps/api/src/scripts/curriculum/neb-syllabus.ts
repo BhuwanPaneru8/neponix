@@ -480,7 +480,8 @@ const CLASS_12_NODES: SyllabusNodeDef[] = [
   },
 ];
 
-async function ensureProgramTree(
+/** Ensures a program, active curriculum, and syllabus tree exist idempotently. */
+export async function ensureProgramTree(
   academics: AcademicsService,
   admin: AuthUser,
   code: string,

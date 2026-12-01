@@ -16,7 +16,8 @@
     "seed:demo": "tsx --env-file-if-exists=.env src/scripts/seed-demo.ts",
     "seed:curriculum": "tsx --env-file-if-exists=.env src/scripts/seed-curriculum.ts",
     "documents:plan": "tsx --env-file-if-exists=.env src/scripts/plan-documents.ts",
-    "documents:import": "tsx --env-file-if-exists=.env src/scripts/import-documents.ts"
+    "documents:import": "tsx --env-file-if-exists=.env src/scripts/import-documents.ts",
+    "documents:read": "tsx --env-file-if-exists=.env src/scripts/read-documents.ts"
   },
   "dependencies": {
     "@elearning/contracts": "0.0.0",
@@ -24,12 +25,14 @@
     "@fastify/helmet": "13.2.0",
     "@fastify/rate-limit": "11.3.0",
     "@fastify/swagger": "9.9.5",
+    "@napi-rs/canvas": "1.2.1",
     "better-auth": "1.7.28",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.8",
     "fastify-type-provider-zod": "7.0.0",
     "katex": "0.19.1",
     "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
     "postgres": "4.1.1",
     "sharp": "0.35.5",
     "zod": "4.6.7"

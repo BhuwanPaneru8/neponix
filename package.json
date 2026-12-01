@@ -23,7 +23,9 @@
     "db:generate": "npm run db:generate -w apps/api",
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:up": "docker compose up -d postgres",
-    "e2e": "npm run build:packages && npm run build -w apps/student && playwright test -c e2e/playwright.config.ts"
+    "e2e": "npm run build:packages && npm run build -w apps/student && playwright test -c e2e/playwright.config.ts",
+    "notes:build": "npm run build:notes -w packages/notes --",
+    "notes:check-code": "tsx packages/notes/src/check-code.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

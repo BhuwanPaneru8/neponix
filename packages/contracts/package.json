@@ -23,6 +23,10 @@
     "./chapter-resources": {
       "types": "./dist/chapter-resources.d.ts",
       "default": "./dist/chapter-resources.js"
+    },
+    "./search": {
+      "types": "./dist/search.d.ts",
+      "default": "./dist/search.js"
     }
   },
   "files": [

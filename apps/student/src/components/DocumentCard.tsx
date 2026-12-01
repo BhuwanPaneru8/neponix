@@ -3,6 +3,7 @@ import { documentSrc } from "@elearning/contracts/media-urls";
 import { Download, ExternalLink, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { useFileSize } from "../lib/file-size.js";
 import { type StringKey, useT } from "../lib/i18n.js";
 import { ReportButton } from "./ReportSheet.js";
 
@@ -10,15 +11,6 @@ import { ReportButton } from "./ReportSheet.js";
  * Document files (D-076). Kept apart from the lesson cards so pages in the first download (subject
  * pages) can list files without loading the maths renderer.
  */
-/** "1.4 MB" or "320 KB", in the learner's numerals. */
-function useFileSize() {
-  const { t } = useT();
-  return (bytes: number) =>
-    bytes >= 1024 * 1024
-      ? t("docSizeMb", { n: Math.round((bytes / (1024 * 1024)) * 10) / 10 })
-      : t("docSizeKb", { n: Math.max(1, Math.round(bytes / 1024)) });
-}
-
 /** A safe file name for "Download": the title, without characters phones reject. */
 const fileName = (title: string) =>
   `${

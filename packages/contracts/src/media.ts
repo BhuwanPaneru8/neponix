@@ -5,7 +5,17 @@ import { z } from "zod";
  * low-end phones download only the size they show. Video goes to the video host chosen in ADR-0002.
  */
 
-export { documentSrc, IMAGE_WIDTHS, type ImageWidth, imageSrc, imageSrcSet } from "./media-urls.js";
+export {
+  DOCUMENT_PREVIEW_WIDTHS,
+  type DocumentPreviewWidth,
+  documentPreviewJpeg,
+  documentPreviewSrc,
+  documentSrc,
+  IMAGE_WIDTHS,
+  type ImageWidth,
+  imageSrc,
+  imageSrcSet,
+} from "./media-urls.js";
 export const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** Documents are PDF only (D-076): every phone opens them without an extra app. */

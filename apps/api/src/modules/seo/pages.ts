@@ -1,9 +1,11 @@
-import type {
-  CatalogProgram,
-  DocumentType,
-  OutlineNode,
-  PathNode,
-  PublishedItem,
+import {
+  type CatalogProgram,
+  type DocumentType,
+  documentPreviewJpeg,
+  documentPreviewSrc,
+  type OutlineNode,
+  type PathNode,
+  type PublishedItem,
 } from "@elearning/contracts";
 import { AppError } from "../../lib/errors.js";
 import type { LearnService } from "../learn/service.js";
@@ -27,6 +29,8 @@ export interface RenderedPage {
   jsonLd: Record<string, unknown>[];
   /** HTML for inside the app's root element; empty keeps the plain shell. */
   body: string;
+  /** The page's own link-preview image (a path on this site); absent keeps the site's. */
+  image?: { path: string; width: number; height: number; alt: string };
 }
 
 type Learn = Pick<LearnService, "catalog" | "outline" | "nodePage" | "chapterResources" | "filePage">;
@@ -348,8 +352,29 @@ async function filePage(learn: Learn, id: string, siteUrl: string): Promise<Rend
     file.language === "both" ? "Nepali and English" : file.language === "ne" ? "Nepali" : "English";
   const facts = `${type.en} (${type.ne}) · ${file.pages} ${file.pages === 1 ? "page" : "pages"} · PDF · ${language}`;
   const description = firstText(page.item.body);
+  // The first page (D-086): seen by search engines and in Facebook and Viber link previews.
+  const preview = page.preview
+    ? {
+        width: page.preview.width,
+        height: page.preview.height,
+        alt: `First page of ${title}`,
+      }
+    : null;
+  const previewHtml = preview
+    ? `<figure><img src="${documentPreviewSrc(file.assetId, 320)}" srcset="${documentPreviewSrc(file.assetId, 320)} 320w, ${documentPreviewSrc(file.assetId, 640)} 640w" sizes="320px" width="320" height="${Math.round((320 * preview.height) / preview.width)}" alt="${escapeHtml(preview.alt)}"></figure>`
+    : "";
   return {
     status: 200,
+    ...(preview
+      ? {
+          image: {
+            path: documentPreviewJpeg(file.assetId),
+            width: preview.width,
+            height: preview.height,
+            alt: preview.alt,
+          },
+        }
+      : {}),
     title: `${title} · ${type.en} PDF · ${subject ? en(subject) : ""} ${name}`.replace(/\s+/g, " ").trim(),
     description: clip(
       description
@@ -369,6 +394,7 @@ async function filePage(learn: Learn, id: string, siteUrl: string): Promise<Rend
         inLanguage: file.language === "both" ? ["ne", "en"] : file.language,
         isAccessibleForFree: true,
         url: `${siteUrl}${fileHref(page.item)}`,
+        ...(preview ? { thumbnailUrl: `${siteUrl}${documentPreviewJpeg(file.assetId)}` } : {}),
         ...(subject ? { about: en(subject) } : {}),
         datePublished: page.item.publishedAt,
         encoding: {
@@ -383,7 +409,8 @@ async function filePage(learn: Learn, id: string, siteUrl: string): Promise<Rend
       crumbs.html,
       title,
       `${facts} · ${placeText}`,
-      localizedHtml(page.item.body) +
+      previewHtml +
+        localizedHtml(page.item.body) +
         (place ? `<p><a href="${escapeHtml(hrefOf(place))}">${escapeHtml(both(place))}</a></p>` : "") +
         section("More files · थप फाइलहरू", fileLinks(page.related)),
     ),
@@ -450,6 +477,12 @@ export function injectPage(template: string, page: RenderedPage, siteUrl: string
   } else {
     // A page with no canonical address must not claim the home page's.
     html = html.replace(/\s*<link rel="canonical" href="[^"]*"\s*\/?>/, "");
+  }
+  if (page.image) {
+    replaceMeta("property", "og:image", `${base}${page.image.path}`);
+    replaceMeta("property", "og:image:width", String(page.image.width));
+    replaceMeta("property", "og:image:height", String(page.image.height));
+    replaceMeta("property", "og:image:alt", page.image.alt);
   }
   if (page.noindex) replaceMeta("name", "robots", "noindex, follow");
   if (page.jsonLd.length > 0) {

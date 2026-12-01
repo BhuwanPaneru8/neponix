@@ -105,3 +105,14 @@ export function formatBsDate(date: Date, locale: Locale): string {
   const monthName = MONTHS_EN[bs.month - 1] ?? "";
   return `${bs.day} ${monthName} ${bs.year}`;
 }
+
+/** Formats a date and 24-hour Nepal time (UTC+05:45) in Bikram Sambat, falling back to ISO date. */
+export function formatBsDateTime(date: Date, locale: Locale): string {
+  if (Number.isNaN(date.getTime())) return "";
+  const nst = new Date(date.getTime() + NEPAL_OFFSET_MS);
+  const hh = String(nst.getUTCHours()).padStart(2, "0");
+  const mm = String(nst.getUTCMinutes()).padStart(2, "0");
+  const hm =
+    locale === "ne" ? `${hh}:${mm}`.replace(/\d/g, (d) => NEPALI_DIGITS[Number(d)] ?? d) : `${hh}:${mm}`;
+  return `${formatBsDate(date, locale)}, ${hm}`;
+}
