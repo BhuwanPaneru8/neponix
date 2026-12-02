@@ -12,4 +12,8 @@ describe("chapter label on the page", () => {
     expect(chapterLabel({ chapter: "Unit 9", number: "9", language: "ne" })).toBe("पाठ 9");
     expect(chapterLabel({ chapter: "Revision", number: "", language: "en" })).toBe("Revision");
   });
+
+  it("keeps a chapter word written in Nepali on Nepali pages", () => {
+    expect(chapterLabel({ chapter: "एकाइ ५", number: "5", language: "ne" })).toBe("एकाइ ५");
+  });
 });

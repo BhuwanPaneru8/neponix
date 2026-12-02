@@ -283,8 +283,8 @@ export function renderBody(
         if (name === "question") {
           questionNo += 1;
           const marks = /^\d+(\.\d+)?$/.test(arg) ? arg : "";
-          return `<section class="question"><header class="question__head"><span class="question__no">${questionNo}</span>${
-            marks ? `<span class="question__marks">[${marks}]</span>` : ""
+          return `<section class="question"><header class="question__head"><span class="question__no">${digits(questionNo)}</span>${
+            marks ? `<span class="question__marks">[${digits(marks)}]</span>` : ""
           }</header><div class="question__body">`;
         }
         let label = labels[name] ?? name;

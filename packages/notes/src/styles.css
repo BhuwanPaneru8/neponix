@@ -454,6 +454,18 @@ tr:last-child td {
 .question__body ol {
   list-style: lower-alpha;
 }
+/* Nepali documents count in Nepali: १, २, ३ in notes and क, ख, ग for the parts of an answer. */
+@counter-style nepali-letters {
+  system: alphabetic;
+  symbols: "क" "ख" "ग" "घ" "ङ" "च" "छ" "ज" "झ" "ञ";
+  suffix: ". ";
+}
+.doc--ne ol {
+  list-style-type: devanagari;
+}
+.doc--ne .question__body ol {
+  list-style-type: nepali-letters;
+}
 .doc--solutions .question {
   break-inside: auto;
 }

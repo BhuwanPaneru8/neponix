@@ -111,6 +111,10 @@ describe("Neponix resource sources (D-087)", () => {
     const nepali = renderBody("## परिचय\n\n:::: example\nप्रश्न\n::::", { number: "12", language: "ne" });
     expect(nepali.headings[0]?.no).toBe("१२.१");
     expect(nepali.html).toContain('<span class="box__label">उदाहरण १२.१</span>');
+    const paper = renderBody("::: question 4\nप्रश्न\n:::", { number: "1", language: "ne" });
+    expect(paper.html).toContain(
+      '<span class="question__no">१</span><span class="question__marks">[४]</span>',
+    );
   });
 
   it("numbers figures, and accepts hand-drawn SVG with shapes and text only", () => {

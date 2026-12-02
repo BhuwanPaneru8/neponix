@@ -29,7 +29,7 @@ const MARK = readFileSync(join(here, "../../design/brand/mark.svg"), "utf8")
 
 export const TYPE_LABEL: Record<ResourceType, { en: string; ne: string }> = {
   notes: { en: "Chapter notes", ne: "अध्याय नोट्स" },
-  formula_sheet: { en: "Formula & key points", ne: "सूत्र र मुख्य कुरा" },
+  formula_sheet: { en: "Formula & key points", ne: "मुख्य बुँदा" },
   practice: { en: "Practice sheet", ne: "अभ्यास पाना" },
   solutions: { en: "Solutions", ne: "समाधान" },
 };
@@ -48,11 +48,13 @@ export interface PageOptions {
 /** The whole document: masthead on page 1, contents for notes, then the body. */
 /**
  * What the page calls the chapter: the source's own `chapter` ("Chapter 4", "Unit 9", "Grammar 1"),
- * so a science unit or an English grammar topic is not relabelled "Chapter". Nepali pages say पाठ.
+ * so a science unit or an English grammar topic is not relabelled "Chapter". Nepali pages use the
+ * chapter text when it is written in Nepali ("एकाइ ५"), and otherwise say पाठ.
  */
 export function chapterLabel(meta: Pick<FrontMatter, "chapter" | "number" | "language">): string {
   if (!meta.number) return meta.chapter;
-  if (meta.language === "ne") return `पाठ ${meta.number}`;
+  if (meta.language === "ne")
+    return /[\u0900-\u097F]/.test(meta.chapter) ? meta.chapter : `पाठ ${meta.number}`;
   return meta.chapter || `Chapter ${meta.number}`;
 }
 
@@ -94,7 +96,7 @@ ${hand ? `<link rel="stylesheet" href="${HAND}">` : ""}
 @page {
   @top-left { content: ${cssString(`${meta.class} · ${meta.subject}`)}; }
   @top-right { content: ${cssString(headerRight)}; }
-  @bottom-left { content: ${cssString(footerLeft)}; }
+  @bottom-left { content: ${cssString(footerLeft)}; }${ne ? "\n  @bottom-right { content: counter(page, devanagari); }" : ""}
 }
 @page :first {
   @top-left { content: none; }
