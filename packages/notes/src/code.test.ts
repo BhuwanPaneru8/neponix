@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeHtml, outputHtml, parseOutput } from "./code.js";
+import { codeHtml, outputHtml, pairListings, parseOutput } from "./code.js";
 import { renderBody } from "./markdown.js";
 
 describe("program listings and output (D-104)", () => {
@@ -14,6 +14,25 @@ describe("program listings and output (D-104)", () => {
     expect(html).toContain('<span class="code__comment">/* done */</span>');
     expect(html).toContain('<span class="code__lang">C</span>');
     expect(html).toContain('<span class="code__title">Hello</span>');
+  });
+
+  it("labels QBASIC and dims ' and REM comments, but not an apostrophe inside a string", () => {
+    const html = codeHtml("qbasic", "REM Sum\nPRINT \"Ram's\" ' name\nCLS");
+    expect(html).toContain('<span class="code__lang">QBASIC</span>');
+    expect(html).toContain('<span class="code__comment">REM Sum</span>');
+    expect(html).toContain('PRINT "Ram\'s" <span class="code__comment">\' name</span>');
+  });
+
+  it("sets a narrow listing beside its output, and keeps a wide one above it", () => {
+    const narrow = `${codeHtml("c", "int main(void) { return 0; }")}\n${outputHtml("Sum = 12")}`;
+    expect(pairListings(narrow)).toMatch(/^<div class="code-pair"><figure class="code code--c">/);
+    const wide = `${codeHtml("c", `printf("${"x".repeat(60)}");`)}\n${outputHtml("Sum = 12")}`;
+    expect(pairListings(wide)).toBe(wide);
+    const longOutput = `${codeHtml("c", "x")}\n${outputHtml("y".repeat(40))}`;
+    expect(pairListings(longOutput)).toBe(longOutput);
+    // A listing without output never reaches across other content to a later pair.
+    const apart = `${codeHtml("text", "OPEN")}\n<p>text</p>\n${narrow}`;
+    expect(pairListings(apart)).toBe(`${codeHtml("text", "OPEN")}\n<p>text</p>\n${pairListings(narrow)}`);
   });
 
   it("separates typed input from the program's own output", () => {

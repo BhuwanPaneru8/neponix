@@ -24,7 +24,8 @@ import { lineStroke, random } from "./sketch.js";
  * the corners of the region. `shade: 1 | from 0 to 2` shades the area between plot 1 and the x-axis.
  * `ticks:` sets the step of the axis marks (default 1), or x and y steps (`ticks: 2 5`); `ticks: pi/2`
  * marks x in multiples of π. `size: wide` uses the full width;
- * `size: small` keeps a margin sketch compact. Parts are separated by " | " with
+ * `size: small` keeps a margin sketch compact; `scale: free` lets each axis fill the frame (for
+ * economics graphs, where y is in rupees and x in units). Parts are separated by " | " with
  * spaces, so a label may itself contain |x|.
  */
 
@@ -230,6 +231,8 @@ export interface GraphSpec {
   piTicks: number;
   wide: boolean;
   small: boolean;
+  /** `scale: free`: each axis fills the frame (economics and statistics, where y is in rupees). */
+  freeScale: boolean;
   plots: Plot[];
   points: Point[];
   vlines: { at: number; label: string }[];
@@ -258,6 +261,7 @@ export function parseGraph(source: string): GraphSpec {
     piTicks: 0,
     wide: false,
     small: false,
+    freeScale: false,
     plots: [],
     points: [],
     vlines: [],
@@ -298,6 +302,9 @@ export function parseGraph(source: string): GraphSpec {
       if (!["wide", "small"].includes(head)) throw new GraphError('size: write "wide" or "small"');
       spec.wide = head === "wide";
       spec.small = head === "small";
+    } else if (key === "scale") {
+      if (head !== "free") throw new GraphError('scale: write "free" (each axis fills the frame)');
+      spec.freeScale = true;
     } else if (key === "axes") {
       const [lx, ly] = head.split(/\s+/);
       spec.labelX = lx ?? "x";
@@ -472,11 +479,14 @@ export function graphSvg(spec: GraphSpec, options: { hand?: boolean; seed?: numb
   const maxW = spec.wide ? 440 : spec.small ? 210 : 280;
   const maxH = spec.small ? 170 : 230;
   const unit = Math.min(maxW / (x1 - x0), maxH / (y1 - y0));
+  // With `scale: free`, each axis fills the frame instead (y in rupees against x in units).
+  const unitX = spec.freeScale ? maxW / (x1 - x0) : unit;
+  const unitY = spec.freeScale ? maxH / (y1 - y0) : unit;
   const pad = 22;
-  const W = (x1 - x0) * unit + pad * 2;
-  const H = (y1 - y0) * unit + pad * 2;
-  const X = (v: number) => pad + (v - x0) * unit;
-  const Y = (v: number) => pad + (y1 - v) * unit;
+  const W = (x1 - x0) * unitX + pad * 2;
+  const H = (y1 - y0) * unitY + pad * 2;
+  const X = (v: number) => pad + (v - x0) * unitX;
+  const Y = (v: number) => pad + (y1 - v) * unitY;
   const parts: string[] = [];
   const line = (
     a: number,
@@ -511,22 +521,40 @@ export function graphSvg(spec: GraphSpec, options: { hand?: boolean; seed?: numb
     const top = Math.abs(n) === 1 ? "π" : `${Math.abs(n)}π`;
     return `${n < 0 ? "−" : ""}${top}${d === 1 ? "" : `/${d}`}`;
   };
-  const marks = (lo: number, hi: number, step: number, draw: (v: number, labelled: boolean) => void) => {
-    const every = Math.max(1, Math.ceil(22 / (step * unit)));
+  const marks = (
+    lo: number,
+    hi: number,
+    step: number,
+    draw: (v: number, labelled: boolean) => void,
+    u = unit,
+  ) => {
+    const every = Math.max(1, Math.ceil(22 / (step * u)));
     let k = 0;
     for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step, k++) {
       if (Math.abs(v) < 1e-9) continue;
       draw(v, k % every === 0);
     }
   };
-  marks(x0, x1, spec.ticks, (v, labelled) => {
-    parts.push(line(X(v), ax - 3, X(v), ax + 3, { w: 1 }));
-    if (labelled) parts.push(text(X(v), ax + 12, xLabel(v), "gr-tick"));
-  });
-  marks(y0, y1, spec.yTicks, (v, labelled) => {
-    parts.push(line(ay - 3, Y(v), ay + 3, Y(v), { w: 1 }));
-    if (labelled) parts.push(text(ay - 6, Y(v), fmt(v), "gr-tick", "end"));
-  });
+  marks(
+    x0,
+    x1,
+    spec.ticks,
+    (v, labelled) => {
+      parts.push(line(X(v), ax - 3, X(v), ax + 3, { w: 1 }));
+      if (labelled) parts.push(text(X(v), ax + 12, xLabel(v), "gr-tick"));
+    },
+    unitX,
+  );
+  marks(
+    y0,
+    y1,
+    spec.yTicks,
+    (v, labelled) => {
+      parts.push(line(ay - 3, Y(v), ay + 3, Y(v), { w: 1 }));
+      if (labelled) parts.push(text(ay - 6, Y(v), fmt(v), "gr-tick", "end"));
+    },
+    unitY,
+  );
   if (x0 <= 0 && 0 <= x1 && y0 <= 0 && 0 <= y1) parts.push(text(ay - 6, ax + 11, "O", "gr-tick", "end"));
 
   // A feasible region: shaded, with its boundary lines drawn across the window and its corners marked.
@@ -624,7 +652,7 @@ export function graphSvg(spec: GraphSpec, options: { hand?: boolean; seed?: numb
       const inside = Number.isFinite(y) && y >= y0 - margin && y <= y1 + margin;
       // A step of more than 20 px between neighbouring samples (under 1 px apart) is a jump: an
       // asymptote or a step function, never a stretch of curve.
-      const jump = Number.isFinite(prev) && Math.abs(y - prev) * unit > 20;
+      const jump = Number.isFinite(prev) && Math.abs(y - prev) * unitY > 20;
       if (!inside || jump) {
         if (run.length > 1) runs.push(run);
         run = [];
@@ -653,7 +681,7 @@ export function graphSvg(spec: GraphSpec, options: { hand?: boolean; seed?: numb
       }
       // Beside the curve, on the side away from it: below-right of a rising curve, above-right of
       // a falling one; mirrored to the left when the label would run off the edge.
-      const xs = (lx - pad) / unit + x0;
+      const xs = (lx - pad) / unitX + x0;
       const h = (x1 - x0) / 400;
       const rising = pl.fn(xs + h) >= pl.fn(xs - h);
       const room = lx + 10 + pl.label.length * 7.5 < W;

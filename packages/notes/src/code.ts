@@ -11,11 +11,12 @@
  * Sum = 12
  * ```
  *
- * A code fence (c, js, html, css, sql, php) is shown as a labelled listing; comments are dimmed.
+ * A code fence (c, js, html, css, sql, php, qbasic) is shown as a labelled listing; comments are dimmed.
  * An output fence shows what the program prints; text in ⟨ ⟩ is what the user types (one ⟨ ⟩ per
  * line of input), drawn as keyboard input. `npm run notes:check-code` compiles every C listing and
  * runs each one that is followed by an output block, feeding it the ⟨ ⟩ input, so a listing can
- * never disagree with the output printed under it.
+ * never disagree with the output printed under it. QBASIC listings are run the same way by a small
+ * interpreter (qbasic.ts, D-115).
  */
 
 export const CODE_LANGS: Record<string, string> = {
@@ -26,6 +27,7 @@ export const CODE_LANGS: Record<string, string> = {
   css: "CSS",
   sql: "SQL",
   php: "PHP",
+  qbasic: "QBASIC",
   // Pseudocode and plain layouts: the same panel, without a language label.
   text: "",
 };
@@ -41,7 +43,12 @@ const COMMENTS: Record<string, RegExp> = {
   css: /\/\*[\s\S]*?\*\//g,
   sql: /--[^\n]*/g,
   html: /<!--[\s\S]*?-->/g,
+  // Strings are matched too, so an apostrophe inside "Ram's" is not taken for a comment.
+  qbasic: /"[^"\n]*"|'[^\n]*|\bREM\b[^\n]*/g,
 };
+
+/** Listings longer than this many lines may break across pages. */
+export const LONG_LISTING = 16;
 
 /** The listing as HTML: escaped, with comments dimmed. */
 export function codeHtml(lang: string, source: string, title = ""): string {
@@ -51,6 +58,7 @@ export function codeHtml(lang: string, source: string, title = ""): string {
   let at = 0;
   if (re) {
     for (const m of src.matchAll(re)) {
+      if (m[0].startsWith('"')) continue;
       body += `${esc(src.slice(at, m.index))}<span class="code__comment">${esc(m[0])}</span>`;
       at = (m.index ?? 0) + m[0].length;
     }
@@ -61,7 +69,9 @@ export function codeHtml(lang: string, source: string, title = ""): string {
     label || title
       ? `<figcaption class="code__head">${label ? `<span class="code__lang">${esc(label)}</span>` : ""}${title ? `<span class="code__title">${esc(title)}</span>` : ""}</figcaption>`
       : "";
-  return `<figure class="code code--${lang}">${head}<pre><code>${body}</code></pre></figure>`;
+  // A long listing may continue on the next page rather than leave a gap before it (D-116).
+  const long = src.split("\n").length > LONG_LISTING ? " code--long" : "";
+  return `<figure class="code code--${lang}${long}">${head}<pre><code>${body}</code></pre></figure>`;
 }
 
 export interface ProgramOutput {
@@ -94,4 +104,30 @@ export function outputHtml(source: string): string {
   }
   body += esc(text.slice(at));
   return `<figure class="code code--output"><figcaption class="code__head"><span class="code__lang">Output</span></figcaption><pre><code>${body}</code></pre></figure>`;
+}
+
+/** The widest line of a listing as printed: tags dropped, each entity one character. */
+function widest(figure: string): number {
+  const pre = /<pre><code>([\s\S]*?)<\/code><\/pre>/.exec(figure)?.[1] ?? "";
+  const text = pre.replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/g, "x");
+  return Math.max(0, ...text.split("\n").map((l) => l.length));
+}
+
+/** Code lines and output lines that fit side by side in the text column (D-116). */
+export const PAIR_CODE_WIDTH = 52;
+export const PAIR_OUTPUT_WIDTH = 34;
+
+/**
+ * Sets a listing and the output that follows it side by side when both are narrow, as a teacher
+ * writes a program with its output beside it: half the height, so a short program no longer
+ * pushes a gap onto the page before it (D-116). Wide listings stay one above the other.
+ */
+export function pairListings(html: string): string {
+  return html.replace(
+    /(<figure class="code code--(?!output")[^"]*">(?:(?!<\/figure>)[\s\S])*<\/figure>)\s*(<figure class="code code--output">(?:(?!<\/figure>)[\s\S])*<\/figure>)/g,
+    (all, code: string, output: string) =>
+      widest(code) <= PAIR_CODE_WIDTH && widest(output) <= PAIR_OUTPUT_WIDTH
+        ? `<div class="code-pair${code.includes("code--long") ? " code-pair--long" : ""}">${code}${output}</div>`
+        : all,
+  );
 }

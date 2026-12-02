@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { parseOutput } from "./code.js";
+import { parseQbasic, runQbasic } from "./qbasic.js";
 
 /**
  * Checks the program listings in Neponix resources (D-104).
@@ -13,26 +14,38 @@ import { parseOutput } from "./code.js";
  * follows it, the program is run with the typed input (⟨ ⟩) and its output must match exactly.
  * C++ (```cpp) is compiled the same way. Every ```js listing is syntax-checked with Node and run
  * against its output block, with document.write, alert and prompt stood in for (pages that use the
- * DOM are only syntax-checked). It needs a C compiler
+ * DOM are only syntax-checked). Every ```qbasic listing is parsed, and run against its output block
+ * by the interpreter in qbasic.ts (D-115); a ```text block titled with a file name (```text
+ * MARKS.DAT) earlier in the same file is the data the program reads from that file. A listing in
+ * any language titled "with bugs" (a debugging exercise) is skipped. It needs a C compiler
  * (cc) on the PATH, so it runs on a developer's machine rather than in the PDF build.
  */
 
 interface Block {
   kind: string;
+  title: string;
   content: string;
   line: number;
+  /** The line of the closing fence. */
+  end: number;
 }
 
 function blocks(text: string): Block[] {
   const out: Block[] = [];
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
-    const open = /^```(\S+)/.exec(lines[i] ?? "");
+    const open = /^```(\S+)\s*(.*)$/.exec(lines[i] ?? "");
     if (!open) continue;
     const start = i;
     const body: string[] = [];
     for (i++; i < lines.length && !/^```\s*$/.test(lines[i] ?? ""); i++) body.push(lines[i] ?? "");
-    out.push({ kind: open[1] ?? "", content: body.join("\n"), line: start + 1 });
+    out.push({
+      kind: open[1] ?? "",
+      title: (open[2] ?? "").trim(),
+      content: body.join("\n"),
+      line: start + 1,
+      end: i + 1,
+    });
   }
   return out;
 }
@@ -87,9 +100,16 @@ function main() {
   try {
     for (const file of files(root).filter((f) => !only || f.includes(only))) {
       const list = blocks(readFileSync(file, "utf8"));
+      const disk = new Map<string, string>();
       for (const [i, b] of list.entries()) {
+        if (b.kind === "text" && /^[\w-]+\.(dat|txt|csv)$/i.test(b.title))
+          disk.set(b.title.toUpperCase(), b.content);
+        // A listing titled "with bugs" is a debugging exercise: it is meant not to compile or run.
+        if (/\bbugs?\b/i.test(b.title)) continue;
         const next = list[i + 1];
-        const output = next?.kind === "output" ? parseOutput(next.content) : undefined;
+        // An output block belongs to the listing only when it follows it directly (a blank line apart).
+        const output =
+          next?.kind === "output" && next.line - b.end <= 2 ? parseOutput(next.content) : undefined;
         const where = `${relative(base, file)}:${b.line}`;
         const compiled = COMPILERS[b.kind];
         if (compiled && /\bmain\s*\(/.test(b.content)) {
@@ -111,6 +131,20 @@ function main() {
             failures.push(
               `${where}: output differs\n--- expected\n${tidy(output.stdout)}\n--- actual\n${tidy(run.stdout)}`,
             );
+          }
+        } else if (b.kind === "qbasic") {
+          checked++;
+          try {
+            if (!output) parseQbasic(b.content);
+            else {
+              const run = runQbasic(b.content, output.stdin, new Map(disk));
+              if (tidy(run.stdout) !== tidy(output.stdout))
+                failures.push(
+                  `${where}: output differs\n--- expected\n${tidy(output.stdout)}\n--- actual\n${tidy(run.stdout)}`,
+                );
+            }
+          } catch (error) {
+            failures.push(`${where}: ${(error as Error).message}`);
           }
         } else if (b.kind === "js") {
           const src = join(work, `p${checked}.js`);

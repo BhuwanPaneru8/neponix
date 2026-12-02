@@ -29,6 +29,14 @@ describe("graphs", () => {
     const curves = svg.match(/stroke-width="1.7"/g) ?? [];
     expect(curves.length).toBe(2);
   });
+  it("lets each axis fill the frame with scale: free, for rupees against units", () => {
+    const equal = graphSvg(parseGraph("x: 0 7\ny: 0 170\nplot: 100/x"));
+    const free = graphSvg(parseGraph("x: 0 7\ny: 0 170\nscale: free\nplot: 100/x"));
+    const width = (svg: string) => Number(/viewBox="0 0 ([\d.]+)/.exec(svg)?.[1]);
+    expect(width(equal)).toBeLessThan(60);
+    expect(width(free)).toBeGreaterThan(300);
+    expect(() => parseGraph("scale: tight")).toThrow(/scale: write "free"/);
+  });
   it("keeps |x| inside a label and allows an empty label", () => {
     const spec = parseGraph("plot: abs(x) | y = |x|\npoint: 0, 0 | | on 1");
     expect(spec.plots[0]?.label).toBe("y = |x|");

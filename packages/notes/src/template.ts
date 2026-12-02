@@ -63,7 +63,14 @@ export function documentHtml(meta: FrontMatter, body: Rendered, options: PageOpt
   const hand = meta.style === "handwritten";
   const type = TYPE_LABEL[meta.type];
   const draft = meta.reviewedBy ? "" : ne ? "मस्यौदा" : "Draft";
-  const footerLeft = ["Neponix", options.site, draft].filter(Boolean).join("   ·   ");
+  const footerLeft = ["Neponix", options.site, draft, `${meta.code} · v${meta.version}`]
+    .filter(Boolean)
+    .join("   ·   ");
+  // The closing line sits in the first page's footer, above the file code, so it never spills
+  // onto a page of its own after the last line of a one-page sheet.
+  const closing = ne
+    ? "सबै विद्यार्थीका लागि नि:शुल्क · गल्ती भेटिए यो फाइलको पेजबाट जानकारी दिनुहोस्।"
+    : "Free for every student in Nepal · found a mistake? Report it on this file’s page.";
   const label = chapterLabel(meta);
   const headerRight = [label, meta.title].filter(Boolean).join(" · ");
   // No contents box: real notes start with the notes (D-093). Long resources may opt in later.
@@ -101,6 +108,7 @@ ${hand ? `<link rel="stylesheet" href="${HAND}">` : ""}
 @page :first {
   @top-left { content: none; }
   @top-right { content: none; }
+  @bottom-left { content: ${cssString(closing)} "\\A" ${cssString(footerLeft)}; white-space: pre; }
 }
 </style>
 </head>
@@ -123,13 +131,6 @@ ${contents}
 <main class="content">
 ${body.html}
 </main>
-<footer class="colophon">
-  <p>${
-    ne
-      ? "Neponix · नेपालका सबै विद्यार्थीका लागि नि:शुल्क। गल्ती भेटिए Neponix मा यो फाइलको पेजबाट जानकारी दिनुहोस्।"
-      : "Neponix · Free for every student in Nepal. If you find a mistake, report it from this file’s page on Neponix and we will correct it."
-  } ${esc(meta.code)} · v${esc(meta.version)}</p>
-</footer>
 </body>
 </html>`;
 }

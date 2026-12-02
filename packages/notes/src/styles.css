@@ -273,8 +273,10 @@ em {
 .nobr {
   white-space: nowrap;
 }
+/* \newpage: what follows starts on a new page. Breaking *before* the marker (not after it) means a
+   marker pushed onto the next page by a margin can never leave a blank page behind. */
 .page-break {
-  break-after: page;
+  break-before: page;
 }
 
 /* Maths */
@@ -466,8 +468,37 @@ tr:last-child td {
 .doc--ne .question__body ol {
   list-style-type: nepali-letters;
 }
-.doc--solutions .question {
+/* Solutions: a long answer must be able to continue on the next page. A grid item can't be split
+   across pages in Chromium, so a long answer used to jump whole to the next page and leave a gap.
+   Here the answer is an ordinary block, with the number and marks placed in the margins. */
+.doc--solutions .question,
+.doc--practice .question {
+  display: block;
+  position: relative;
+  padding: 0 9mm 0 10mm;
   break-inside: auto;
+}
+.doc--solutions .question__no,
+.doc--practice .question__no {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.doc--solutions .question__marks,
+.doc--practice .question__marks {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.doc--solutions table,
+.doc--practice .question table,
+.doc--solutions .code,
+.doc--solutions .code pre,
+.doc--solutions blockquote {
+  break-inside: auto;
+}
+.doc--solutions tr {
+  break-inside: avoid;
 }
 
 /* ── Layout helpers ─────────────────────────────────────────────────────────────────────── */
@@ -492,7 +523,8 @@ tr:last-child td {
 .grid .figure {
   margin: 0;
 }
-.grid .figure--venn svg {
+.grid .figure--venn svg,
+.box--example .figure--venn svg {
   max-width: 62mm;
 }
 
@@ -616,22 +648,28 @@ tr:last-child td {
 .code--output {
   background: #f3f1ea;
 }
+/* A narrow listing and its output side by side (D-116). */
+.code-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0 4mm;
+  align-items: start;
+  margin: 2mm 0 3mm;
+  break-inside: avoid;
+}
+.code-pair > .code {
+  margin: 0;
+}
+.code--long,
+.code-pair--long,
+.code-pair--long > .code--long {
+  break-inside: auto;
+}
 .code kbd {
   font-family: inherit;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 0.6mm;
-}
-
-/* ── Closing line ───────────────────────────────────────────────────────────────────────── */
-.colophon {
-  margin-top: 9mm;
-  padding-top: 2.5mm;
-  border-top: 0.6pt solid var(--rule);
-  font-family: var(--sans);
-  font-size: 8pt;
-  color: var(--ink-2);
-  break-inside: avoid;
 }
 
 /* ── The teacher's pen (D-088) ──────────────────────────────────────────────────────────────
@@ -981,10 +1019,6 @@ td {
 .figure--tree svg {
   max-width: 88mm;
 }
-.colophon {
-  margin-top: 4mm;
-  padding-top: 1.5mm;
-}
 .figure--drawing svg {
   max-width: 92mm;
 }
@@ -1098,12 +1132,17 @@ table,
   font-size: 1.5em;
   line-height: 0.7;
 }
-/* The closing line never sits alone on a page: the last block of the text keeps 14 mm of room
+/* The closing line never sits alone on a page: the last block of the text keeps 10 mm of room
  * for it (given back by a negative margin), so when it doesn't fit, the two move on together. */
 main.content > :last-child:not(.columns) {
-  padding-bottom: 14mm;
-  margin-bottom: -14mm;
+  padding-bottom: 10mm;
+  margin-bottom: -10mm;
   break-inside: avoid;
+}
+/* A long last answer on a solutions sheet may run over the page; only a short one moves whole. */
+.doc--solutions main.content > .question:last-child,
+.doc--practice main.content > .question:last-child {
+  break-inside: auto;
 }
 
 /* Graphs of functions (D-100): drawn at their own scale, equal units on both axes. */

@@ -3,7 +3,7 @@ import MarkdownIt from "markdown-it";
 import container from "markdown-it-container";
 import { ChartError, ogiveSvg, parseOgive, parseTree, treeSvg } from "./charts.js";
 import { ChemistryError, equationHtml, structureSvg } from "./chemistry.js";
-import { CODE_LANGS, codeHtml, outputHtml } from "./code.js";
+import { CODE_LANGS, codeHtml, outputHtml, pairListings } from "./code.js";
 import { FigureError, figureSvg, parseFigure } from "./geometry.js";
 import { GraphError, graphSvg, parseGraph } from "./graph.js";
 import { cycleSvg, flowSvg, punnettHtml, raysFigure, ScienceError } from "./science.js";
@@ -430,6 +430,7 @@ export function renderBody(
   // until none are left.
   for (let pass = 0; pass < 5 && html.includes("@@M"); pass++)
     html = html.replace(/@@M(\d+)@@/g, (_, i: string) => math[Number(i)] ?? "");
+  html = pairListings(html);
   return { html, headings };
 }
 
