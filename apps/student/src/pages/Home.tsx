@@ -15,7 +15,8 @@ import { lazy, Suspense } from "react";
 import { Link } from "react-router";
 import { TodayCard } from "../components/TodayCard.js";
 import { EmptyState, ErrorState, Progress } from "../components/ui.js";
-import { computeStudyActivity } from "../lib/activity.js";
+import { WeeklyGoalCard } from "../components/WeeklyGoalCard.js";
+import { computeStudyActivity, computeWeeklyGoal } from "../lib/activity.js";
 import { useOutline } from "../lib/data.js";
 import { otherTitleOf, titleOf, useT } from "../lib/i18n.js";
 import { hasLearning, type TopicRef, topicsInOrder } from "../lib/outline.js";
@@ -52,6 +53,7 @@ function Dashboard() {
   const dueCount = dueTopics(masteries).length;
   const today = useTodayPlan();
   const activity = computeStudyActivity(sessions);
+  const weeklyGoal = computeWeeklyGoal(sessions, prefs.doneTopicLog, prefs.weeklyGoal);
   const weekdayLabels = t("weekdaysShort").split(",");
 
   if (catalog.error || outline.error)
@@ -204,6 +206,8 @@ function Dashboard() {
                 </div>
               </Link>
             ) : null}
+
+            <WeeklyGoalCard summary={weeklyGoal} />
 
             <section className="section">
               <div className="section__head">

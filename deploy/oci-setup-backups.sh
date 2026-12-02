@@ -13,6 +13,7 @@ CONFIG_FILE="${OCI_CONFIG_FILE:-$HOME/.oci/config}"
 RCLONE_CONF="${RCLONE_CONF:-$HOME/.oci/neponix-rclone.conf}"
 BUCKET="${BACKUP_BUCKET:-neponix-backups}"
 USER_NAME="neponix-backup"
+BACKUP_USER_EMAIL="${BACKUP_USER_EMAIL:-panerubhuwan8+neponix-backup@gmail.com}"
 GROUP_NAME="neponix-backup-group"
 POLICY_NAME="neponix-backup-policy"
 OCI=(oci --profile "$PROFILE")
@@ -67,7 +68,7 @@ if [ -z "$USER_SCIM_ID" ]; then
     --user-name "$USER_NAME" \
     --display-name "Neponix Backup" \
     --name '{"givenName":"Neponix","familyName":"Backup"}' \
-    --emails '[{"primary":true,"type":"work","value":"neponix-backup@neponix.local"}]' \
+    --emails "[{\"primary\":true,\"type\":\"work\",\"value\":\"$BACKUP_USER_EMAIL\"}]" \
     --active true --output json)"
   read -r USER_SCIM_ID USER_OCID < <(printf '%s' "$CREATED_USER" | python3 -c '
 import json, sys
@@ -105,7 +106,7 @@ if [ -z "$POLICY_ID" ] || [ "$POLICY_ID" = "null" ]; then
     --statements "$STATEMENTS" >/dev/null
   echo "Created bucket-scoped IAM policy $POLICY_NAME"
 else
-  "${OCI[@]}" iam policy update --policy-id "$POLICY_ID" --force --statements "$STATEMENTS" >/dev/null
+  "${OCI[@]}" iam policy update --policy-id "$POLICY_ID" --force --version-date "" --statements "$STATEMENTS" >/dev/null
   echo "Updated bucket-scoped IAM policy $POLICY_NAME"
 fi
 

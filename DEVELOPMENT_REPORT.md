@@ -1,12 +1,12 @@
 # Development report
 
-**Updated:** 2026-12-01 (evening session)
+**Updated:** 2026-12-02
 **Branch:** `main` holds everything up to D-082 (merged and pushed). New work is on `feat/seo-pages-and-resources`, **not pushed and not merged**.
-**Health:** green. `npm run check` passes: lint, types, 361 unit and integration tests (67 test files across all workspaces), build, and zero Drizzle schema drift. `npm run e2e` passes: 9 of 9, with accessibility checks in light and dark (including the file page) and the security policy enforced. The first download is **142.8 KB of the 150 KB budget**.
+**Health:** green. `npm run check` passes: lint (`391` files), types across all workspaces, `368` unit and integration tests (`67` test files across all workspaces), production builds, and zero Drizzle schema drift (`npm run db:generate`). `npm run e2e` passes: `9` of `9`, with accessibility checks in light and dark and the security policy enforced. The first download is **143.5 KB of the 150 KB budget**.
 
 To review: `git log main..feat/seo-pages-and-resources`. To merge when you're happy: `git checkout main && git merge feat/seo-pages-and-resources`.
 
-## Latest: found by search, easy to navigate (D-083 to D-086), Neponix's own notes (D-087 to D-104), Preeti search & scheduled class tests (D-105 to D-106)
+## Latest: found by search, easy to navigate (D-083 to D-086), Neponix's own notes (D-087 to D-104), Preeti search, scheduled tests, weekly goal & classroom privacy scoping (D-105 to D-114)
 
 | # | What | Why it matters |
 |---|---|---|
@@ -24,6 +24,8 @@ To review: `git log main..feat/seo-pages-and-resources`. To merge when you're ha
 | L | **NEB Class 11 Mathematics notes, all 23 chapters, and a checked `graph` block (D-100)**: curves plotted from their equations, feasible regions worked out from the inequalities, points and corners checked by the build | Mathematics Class 12 is next |
 | M | **Preeti-to-Unicode conversion for PDF search (D-105)**: older Nepali PDFs typed in Preeti are converted to Unicode Devanagari on upload/backfill (`preeti.ts`, `READING_VERSION = 2`), preserving mixed acronyms and years (`NEB - XII`, `2081`), validated as real Devanagari, and never displayed directly to learners | Older Nepali model/past papers become searchable by their body text in Nepali and English digits |
 | N | **Teacher scheduled test windows (`opensAt`) & classrooms repo cleanup (D-106)**: teachers can set optional `opensAt` and `dueAt` windows on class assignments in Studio (`opens_at < due_at` checked in Zod and Postgres); students see when upcoming tests open in Nepal Bikram Sambat time (`formatBsDateTime`) and cannot open them early. All classrooms SQL/ORM queries moved into `apps/api/src/modules/classrooms/repo.ts` (resolving D-062 debt) | Enables timed school mock test windows without extra apps or dashboards |
+| O | **Honest weekly learning goal & SR-13 sync hardening (D-113)**: students can choose a weekly target (`15 \| 25 \| 40 \| 60`, default `25`) in Me and track questions answered plus finished topics per NST Sunday–Saturday week on Home and Progress (never minutes spent). `/v1/sync` push prunes unknown saved `nodeId`s via `academics.describeNodes` | Celebrates weekly consistency honestly and prevents stale or fabricated saved IDs in sync state |
+| P | **Program-scoped classroom roster stats (D-114)**: teacher roster stats (`sessionCount`, `responsesCount`, `accuracyPct`, `lastActiveAt`) in `classroomsRepo.listMembersWithStats` now filter strictly to the classroom's own `program_id`, matching the updated `/privacy` disclosure | Protects student privacy across classes so teachers never see practice done for other programs |
 
 Checked end to end with the production web-server config in Docker, including the fallback when the API is down.
 
@@ -92,10 +94,9 @@ Most "ready" files are placed on the **whole subject** (107 on a specific chapte
 
 ## Next priorities (in order)
 
-1. **Weekly goal** (P1). First agree with the founder what counts as a week of real learning (practice answered and topics finished, never time spent).
-2. **Hosting & first deploy** (ADR-0002), once the Oracle Arm capacity or Nepali VPS is ready.
-3. **Android packaging (TWA)**, once staging exists.
-4. **Complete Class 11/12 official syllabi and bulk-import `Academic_Resources`**, then run `read-documents.js` on the server so existing PDFs pick up `READING_VERSION = 2` (Preeti-to-Unicode search).
+1. **Hosting & first deploy** (ADR-0002), once the Oracle Arm capacity or Nepali VPS is ready.
+2. **Android packaging (TWA)**, once staging exists.
+3. **Complete Class 11/12 official syllabi and bulk-import `Academic_Resources`**, then run `read-documents.js` on the server so existing PDFs pick up `READING_VERSION = 2` (Preeti-to-Unicode search).
 
 ## Where things are
 

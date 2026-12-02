@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeStudyActivity, nepalDayKey } from "./activity.js";
+import { computeStudyActivity, computeWeeklyGoal, nepalDayKey, normalizeWeeklyGoal } from "./activity.js";
 import type { PracticeResponse, PracticeSession } from "./practice.js";
 
 function resp(answeredAt: string, idx: number): PracticeResponse {
@@ -61,5 +61,41 @@ describe("study activity & NST streak", () => {
     );
     expect(pendingToday.todayQuestions).toBe(0);
     expect(pendingToday.streakDays).toBe(2);
+  });
+
+  it("computes Sunday–Saturday weekly goal in NST using questions and completed topics", () => {
+    // 2026-04-14 is Tuesday (2026-04-12 Sun through 2026-04-18 Sat)
+    const now = new Date("2026-04-14T06:00:00.000Z");
+    const summary = computeWeeklyGoal(
+      [
+        sessionWith([
+          "2026-04-11T18:14:00.000Z", // Saturday 23:59 NST (previous week -> excluded)
+          "2026-04-11T18:16:00.000Z", // Sunday 00:01 NST (included)
+          "2026-04-14T03:00:00.000Z", // Tuesday (included)
+        ]),
+      ],
+      {
+        t1: { completedAt: "2026-04-13T05:00:00.000Z" },
+        t2: { completedAt: "2026-04-14T02:00:00.000Z", removedAt: "2026-04-14T03:00:00.000Z" }, // un-done -> excluded
+        t3: { completedAt: "2026-04-11T10:00:00.000Z" }, // previous week -> excluded
+      },
+      15,
+      now,
+    );
+
+    expect(summary).toEqual({
+      target: 15,
+      questionsThisWeek: 2,
+      topicsThisWeek: 1,
+      completed: 3,
+      remaining: 12,
+      reached: false,
+      weekStartDayKey: "2026-04-12",
+      weekEndDayKey: "2026-04-18",
+    });
+
+    expect(normalizeWeeklyGoal(undefined)).toBe(25);
+    expect(normalizeWeeklyGoal(999)).toBe(25);
+    expect(normalizeWeeklyGoal(40)).toBe(40);
   });
 });

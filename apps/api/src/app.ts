@@ -176,7 +176,10 @@ export async function buildApp({
         }),
       );
       await v1.register(assessmentPublicRoutes(assessment, rateLimitStore));
-      const sync = createSyncService(db, { assertMayStoreLearningData: identity.assertMayStoreLearningData });
+      const sync = createSyncService(db, {
+        assertMayStoreLearningData: identity.assertMayStoreLearningData,
+        existingNodeIds: async (ids) => new Set((await academics.describeNodes(ids)).keys()),
+      });
       await v1.register(
         learnerIdentityRoutes(
           identity,

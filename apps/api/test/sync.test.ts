@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
+import { createAcademicsService } from "../src/modules/academics/service.js";
 import { createAuth } from "../src/modules/identity/auth.js";
+import { createOrUpdateStaff } from "../src/modules/identity/staff.js";
 import { tempMediaStorage } from "./support/app.js";
 import { testDatabaseUrl, useTestDatabase } from "./support/db.js";
 
@@ -99,8 +101,46 @@ describe.skipIf(!testDatabaseUrl)("learner sync", () => {
   });
 
   it("keeps saved topics and chapters, and the newest save or un-save wins (D-080)", async () => {
-    const nodeId = randomUUID();
-    await push({ saved: [{ nodeId, kind: "chapter", savedAt: "2026-11-20T08:00:00.000Z" }] });
+    const admin = await createOrUpdateStaff(ctx.db, {
+      email: "admin-sync@example.com",
+      password: "correct-horse-battery-staple",
+      name: "Admin",
+      roles: ["academic_admin"],
+    });
+    const academics = createAcademicsService(ctx.db);
+    const prog = await academics.createProgram(admin.userId, {
+      code: "see-sync",
+      nameNe: "एसईई",
+      nameEn: "SEE",
+    });
+    const curr = await academics.createCurriculum(admin.userId, prog.id, { versionLabel: "CDC" });
+    const subj = await academics.createNode(admin.userId, curr.id, {
+      parentId: null,
+      kind: "subject",
+      code: "maths",
+      titleNe: "गणित",
+      titleEn: "Maths",
+    });
+    const ch = await academics.createNode(admin.userId, curr.id, {
+      parentId: subj.id,
+      kind: "chapter",
+      code: "sets",
+      titleNe: "समूह",
+      titleEn: "Sets",
+    });
+    const nodeId = ch.id;
+    const unknownNodeId = randomUUID();
+
+    await push({
+      saved: [
+        { nodeId, kind: "chapter", savedAt: "2026-11-20T08:00:00.000Z" },
+        { nodeId: unknownNodeId, kind: "topic", savedAt: "2026-11-20T08:00:00.000Z" },
+      ],
+    });
+    // Unknown saved nodeIds are pruned before storage (SR-13).
+    const afterFirstPush = (await app.inject({ method: "GET", url: "/v1/sync", headers: { cookie } })).json();
+    expect(afterFirstPush.saved).toEqual([{ nodeId, kind: "chapter", savedAt: "2026-11-20T08:00:00.000Z" }]);
+
     // Un-saved later on one phone…
     await push({
       saved: [

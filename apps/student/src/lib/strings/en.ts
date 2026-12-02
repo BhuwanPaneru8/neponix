@@ -563,6 +563,16 @@ export const en = {
     "From Me → Your data you can download everything we hold or delete your account. A deleted account leaves our backups within 14 days.",
   privacyTeachersTitle: "Teachers and classes",
   privacyTeachersText:
-    "If you join a class, your teacher sees only your name and a summary of your practice, never your email or birth year.",
+    "If you join a class, your teacher sees only your name and a summary of your practice in that class's program, never your email, birth year, or practice from other classes.",
   privacyNoSale: "We never sell your information or use it for advertising.",
+  weeklyGoalTitle: "Weekly goal",
+  weeklyGoalIntro:
+    "Counted by questions answered and topics finished from Sunday to Saturday — never minutes spent.",
+  weeklyGoalProgress: "{done} of {target} this week",
+  weeklyGoalBreakdown: "{questions} questions · {topics} topics",
+  weeklyGoalRemaining: "{n} left this week",
+  weeklyGoalReached: "Weekly goal reached!",
+  weeklyGoalTargetLabel: "Weekly target",
+  weeklyGoalOption: "{n} / week",
+  weeklyGoalEdit: "Change target",
 } as const;

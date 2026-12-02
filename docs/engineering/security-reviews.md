@@ -97,7 +97,7 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 **Reviewer checklist**
 - [ ] Guardian consent is a checkbox the child's own session submits, so it is *declared, not verified*. Decide whether that is acceptable for the pilot, or whether guardian SMS OTP is required first.
 - [ ] A lawyer reviews Nepal's Individual Privacy Act 2075 and any rules for minors' data. Write the privacy notice and consent text that the app links to.
-- [ ] **Account deletion and data export** do not exist yet. Build them before public launch (P0).
+- [x] **Account deletion and data export** are implemented (D-066: `GET /v1/me/export`, `POST /v1/auth/delete-user`, cascading delete verified in `apps/api/test/account.test.ts`).
 - [ ] Revoking consent stops further sync but keeps data already stored. Decide the retention rule: delete on revocation, or after a set period.
 - [ ] Sign-up abuse: 10 per minute per IP. Decide on email verification and bot protection before launch (none today; no email sender is configured).
 - [ ] The `/v1/sync` pull returns only the caller's own rows (`user_id = session user`). Confirm in `modules/sync/repo.ts`.
@@ -114,7 +114,7 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - Teachers manage only their own classes; admins manage all. The roster shows name and activity counts only, never email or birth year.
 - Joining needs the consent gate and is limited to 10 tries per learner per minute.
 - Assignments are limited to the class's own program and to published mocks; optional schedule windows (`opens_at < due_at`) are validated by Zod and enforced by a database CHECK constraint, and SQL/ORM queries are isolated in `modules/classrooms/repo.ts` (D-062, D-106).
-- [ ] Activity counts in the roster are the learner's *platform-wide* totals, not just this class. Decide whether a teacher should see only class-assigned work.
+- [x] Roster activity counts (`session_count`, `responses_count`, `accuracy_pct`, `last_active_at`) are scoped strictly to sessions belonging to the classroom's own `program_id` in `classroomsRepo.listMembersWithStats` (D-114; tested in `apps/api/test/classrooms.test.ts`). Decide later if teachers should further restrict to assigned-only nodes.
 - [ ] Removing a learner from a class keeps their data; confirm this is the intended behaviour.
 
 ## SR-9: backend hardening
@@ -141,7 +141,7 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - `POST /v1/auth/delete-user` needs the current password. A missing password returns 400, a wrong one is refused, staff get 403. The `/delete-user/callback` token route is refused outright, because no email-verification flow is configured.
 - Tested: after deletion, no rows remain in users, profiles, consents, sessions, accounts, or the learner_* tables. The old cookie returns 401, and sign-in fails.
 - [ ] Confirm the order of Better Auth's delete with our `beforeDelete` and `afterDelete` hooks: a failed audit write must not block deletion.
-- [ ] Backups still contain deleted accounts for up to 14 days (`backup.sh`). The privacy notice must say so.
+- [x] Backups still contain deleted accounts for up to 14 days (`backup.sh`), and the privacy page discloses this clearly in both English and Nepali (`privacyControlText` in `apps/student/src/lib/strings/{en,ne}.ts`).
 - [ ] Decide how support verifies a guardian's deletion request when the learner has lost the password.
 
 ## SR-12: document file uploads (D-076)
@@ -169,7 +169,7 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - Both go through the existing sync route, behind sign-in and the consent gate (`assertMayStoreLearningData`). Each learner reads and writes only their own rows (`user_id` from the session, never from the body).
 - `learner_saved` cascades on account deletion (tested in the deletion test) and appears in the data export (tested).
 - The push accepts at most 500 saved items, and the `kind` must be `topic` or `chapter`, checked both by the contract and by a database CHECK (tested: an unknown kind is refused with 400).
-- [ ] Saved node ids are not checked against the syllabus, so a client could store ids of nodes that don't exist. That is harmless (they never display), but consider pruning unknown ids during sync.
+- [x] Saved node ids are checked against the syllabus via `academics.describeNodes` during `/v1/sync` push so unknown or deleted node ids are pruned before writing `learner_saved` (D-113; tested in `apps/api/test/sync.test.ts` and `apps/api/test/account.test.ts`).
 
 ## SR-14: reading uploaded PDFs on the server (D-086)
 

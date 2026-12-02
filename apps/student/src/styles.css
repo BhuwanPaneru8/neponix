@@ -592,6 +592,55 @@ input[type="radio"] {
   color: var(--color-text-subtle);
   font-weight: var(--weight-semibold);
 }
+.weekly-goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-xs);
+}
+.weekly-goal-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.weekly-goal-card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+.weekly-goal-card__title svg {
+  color: var(--color-primary);
+}
+.weekly-goal-card__progress {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+.weekly-goal-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+.weekly-goal-card__done {
+  font-weight: var(--weight-semibold);
+  color: var(--color-success-text);
+}
+.settings-card__desc {
+  font-size: var(--text-sm);
+}
 .next-card {
   position: relative;
   overflow: hidden;

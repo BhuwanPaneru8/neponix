@@ -25,6 +25,8 @@ export interface Prefs {
   lastTopic: { id: string; titleNe: string; titleEn: string } | null;
   /** Saved topics and chapters, with un-saves kept for last-writer-wins sync (D-080). */
   saved?: Record<string, SavedEntry>;
+  /** Weekly questions + completed topics target (defaults to 25, D-113). */
+  weeklyGoal?: number;
 }
 
 export interface SavedEntry {

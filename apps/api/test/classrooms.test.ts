@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
@@ -297,7 +298,64 @@ describe.skipIf(!testDatabaseUrl)("Classrooms, suspended sign-in block & public 
       completed: false,
     });
 
-    // Teacher 1 sees student in roster and the scheduled window on assignments
+    // Learner syncs one session in this class's program (see-10, 1/1) and one in another (neb-11, 0/1).
+    const synced = await app.inject({
+      method: "POST",
+      url: "/v1/sync",
+      headers: { cookie: studentCookie, origin: ORIGIN, "content-type": "application/json" },
+      payload: {
+        sessions: [
+          {
+            id: randomUUID(),
+            kind: "topic",
+            nodeId: ch.id,
+            titleNe: "समूह",
+            titleEn: "Sets",
+            startedAt: "2026-12-01T10:00:00.000Z",
+            finishedAt: "2026-12-01T10:05:00.000Z",
+            responses: [
+              {
+                id: randomUUID(),
+                itemId: randomUUID(),
+                versionId: randomUUID(),
+                questionType: "mcq",
+                score: 1,
+                maxScore: 1,
+                marking: "auto",
+                answeredAt: "2026-12-01T10:02:00.000Z",
+                nodeId: ch.id,
+              },
+            ],
+          },
+          {
+            id: randomUUID(),
+            kind: "topic",
+            nodeId: otherSubject.id,
+            titleNe: "भौतिक",
+            titleEn: "Physics",
+            startedAt: "2026-12-02T10:00:00.000Z",
+            finishedAt: "2026-12-02T10:05:00.000Z",
+            responses: [
+              {
+                id: randomUUID(),
+                itemId: randomUUID(),
+                versionId: randomUUID(),
+                questionType: "mcq",
+                score: 0,
+                maxScore: 1,
+                marking: "auto",
+                answeredAt: "2026-12-02T10:02:00.000Z",
+                nodeId: otherSubject.id,
+              },
+            ],
+          },
+        ],
+        topicCompletions: [],
+      },
+    });
+    expect(synced.statusCode).toBe(200);
+
+    // Teacher 1 sees student in roster with stats scoped to see-10 only (excluding neb-11), never email.
     const detail = await app.inject({
       method: "GET",
       url: `/v1/studio/classrooms/${cls.id}`,
@@ -308,8 +366,13 @@ describe.skipIf(!testDatabaseUrl)("Classrooms, suspended sign-in block & public 
       detail.json().assignments.find((a: { title: string }) => a.title === "Complete Sets Practice"),
     ).toMatchObject({ opensAt, dueAt });
     expect(detail.json().members).toHaveLength(1);
-    // Teachers see a name, never the learner's email (data minimisation).
-    expect(detail.json().members[0]).toMatchObject({ name: "Suman Rai" });
+    expect(detail.json().members[0]).toMatchObject({
+      name: "Suman Rai",
+      sessionCount: 1,
+      responsesCount: 1,
+      accuracyPct: 100,
+    });
+    expect(detail.json().members[0].lastActiveAt).toBeTruthy();
     expect(detail.json().members[0]).not.toHaveProperty("email");
   });
 });

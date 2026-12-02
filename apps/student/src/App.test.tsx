@@ -954,4 +954,29 @@ describe("classes and teachers' work (D-081)", () => {
     expect(within(classes).getByText(/Opens 1 Baisakh 2086, 10:15/)).toBeTruthy();
     expect(within(classes).getByLabelText("Not open yet")).toBeTruthy();
   });
+
+  it("lets the learner change their weekly goal in Me and tracks progress on Home and Progress", async () => {
+    const nowIso = new Date().toISOString();
+    onboard({
+      doneTopics: [ids.venn],
+      doneTopicLog: { [ids.venn]: { completedAt: nowIso } },
+    });
+    const user = userEvent.setup();
+    render(<App initialPath="/me" />);
+
+    const goalCard = await screen.findByRole("region", { name: "Weekly target" });
+    expect(within(goalCard).getByRole("button", { name: "25 / week", pressed: true })).toBeTruthy();
+    await user.click(within(goalCard).getByRole("button", { name: "15 / week" }));
+    expect(within(goalCard).getByRole("button", { name: "15 / week", pressed: true })).toBeTruthy();
+
+    await user.click(screen.getAllByRole("link", { name: "Home" })[0]!);
+    const homeGoal = await screen.findByRole("region", { name: "Weekly goal" });
+    expect(within(homeGoal).getByText("1 of 15 this week")).toBeTruthy();
+    expect(within(homeGoal).getByText("0 questions · 1 topics")).toBeTruthy();
+    expect(within(homeGoal).getByText("14 left this week")).toBeTruthy();
+
+    await user.click(screen.getAllByRole("link", { name: "Progress" })[0]!);
+    const progressGoal = await screen.findByRole("region", { name: "Weekly goal" });
+    expect(within(progressGoal).getByText("1 of 15 this week")).toBeTruthy();
+  });
 });

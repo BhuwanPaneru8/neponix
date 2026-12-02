@@ -12,6 +12,7 @@ import {
   RefreshCw,
   ShieldCheck,
   SunMoon,
+  Target,
   Trash2,
   UserX,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import { DeleteAccountSheet } from "../components/DeleteAccountSheet.js";
 import { MyClasses } from "../components/MyClasses.js";
 import { SavedList } from "../components/SavedList.js";
 import { Button } from "../components/ui.js";
+import { normalizeWeeklyGoal, WEEKLY_GOAL_CHOICES } from "../lib/activity.js";
 import { api } from "../lib/api.js";
 import { useOfflinePacks, useOutline } from "../lib/data.js";
 import { PROVINCES } from "../lib/districts.js";
@@ -168,6 +170,26 @@ export function Me() {
                 onClick={() => updatePrefs({ theme: value })}
               >
                 {t(key)}
+              </button>
+            ))}
+          </fieldset>
+        </section>
+
+        <section className="settings-card" id="weekly-goal" aria-labelledby="weekly-goal-heading">
+          <h2 id="weekly-goal-heading" className="settings-card__title">
+            <Target size={18} aria-hidden /> {t("weeklyGoalTargetLabel")}
+          </h2>
+          <p className="muted settings-card__desc">{t("weeklyGoalIntro")}</p>
+          <fieldset className="lang-switch lang-switch--wide">
+            <legend className="visually-hidden">{t("weeklyGoalTargetLabel")}</legend>
+            {WEEKLY_GOAL_CHOICES.map((choice) => (
+              <button
+                key={choice}
+                type="button"
+                aria-pressed={normalizeWeeklyGoal(prefs.weeklyGoal) === choice}
+                onClick={() => updatePrefs({ weeklyGoal: choice })}
+              >
+                {t("weeklyGoalOption", { n: choice })}
               </button>
             ))}
           </fieldset>

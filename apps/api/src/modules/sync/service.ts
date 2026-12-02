@@ -12,6 +12,16 @@ import {
 export interface SyncDeps {
   /** Identity's consent gate; throws when this learner's data may not be stored yet. */
   assertMayStoreLearningData: (userId: string) => Promise<void>;
+  /** Resolves known syllabus nodeIds so fabricated or deleted IDs are pruned before storage (SR-13). */
+  existingNodeIds?: (ids: readonly string[]) => Promise<Set<string>>;
+}
+
+async function filterSavedNodes(
+  items: NonNullable<SyncPushRequest["saved"]>,
+  existingNodeIds: NonNullable<SyncDeps["existingNodeIds"]>,
+) {
+  const known = await existingNodeIds([...new Set(items.map((item) => item.nodeId))]);
+  return items.filter((item) => known.has(item.nodeId));
 }
 
 export function createSyncService(db: Database, deps: SyncDeps) {
@@ -23,6 +33,10 @@ export function createSyncService(db: Database, deps: SyncDeps) {
 
     push: async (userId: string, input: SyncPushRequest): Promise<SyncPushResponse> => {
       await deps.assertMayStoreLearningData(userId);
+      const saved =
+        input.saved?.length && deps.existingNodeIds
+          ? await filterSavedNodes(input.saved, deps.existingNodeIds)
+          : input.saved;
       return db.orm.transaction(async (tx) => {
         const { acceptedSessions, acceptedResponses } = await upsertSessionsAndResponses(
           tx,
@@ -30,7 +44,7 @@ export function createSyncService(db: Database, deps: SyncDeps) {
           input.sessions,
         );
         const acceptedCompletions = await upsertTopicCompletions(tx, userId, input.topicCompletions);
-        await upsertSaved(tx, userId, input.saved);
+        await upsertSaved(tx, userId, saved);
         if (input.prefs) await upsertProfilePrefs(tx, userId, input.prefs);
         const state = await pullUserState(tx, userId);
 

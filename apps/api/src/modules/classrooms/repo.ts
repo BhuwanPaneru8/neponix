@@ -119,28 +119,39 @@ export const classroomsRepo = {
 
   listMembersWithStats(sql: Database["sql"], classroomId: string): Promise<ClassroomMemberRow[]> {
     return sql<ClassroomMemberRow[]>`
+      WITH scoped_sessions AS (
+        SELECT ls.id, ls.user_id, ls.started_at, ls.finished_at
+        FROM learner_sessions ls
+        INNER JOIN classrooms c ON c.id = ${classroomId}
+        LEFT JOIN nodes n ON n.id = ls.node_id
+        LEFT JOIN curricula cn ON cn.id = n.curriculum_id
+        LEFT JOIN mock_papers mp ON mp.id = ls.mock_paper_id
+        LEFT JOIN nodes mn ON mn.id = mp.subject_node_id
+        LEFT JOIN curricula cmn ON cmn.id = mn.curriculum_id
+        WHERE cn.program_id = c.program_id OR cmn.program_id = c.program_id
+      )
       SELECT
         u.id AS student_id,
         u.name,
         cm.joined_at,
-        COALESCE((SELECT COUNT(*)::int FROM learner_sessions ls WHERE ls.user_id = u.id), 0) AS session_count,
+        COALESCE((SELECT COUNT(*)::int FROM scoped_sessions ss WHERE ss.user_id = u.id), 0) AS session_count,
         COALESCE((
           SELECT COUNT(*)::int FROM learner_responses lr
-          INNER JOIN learner_sessions ls ON ls.id = lr.session_id
-          WHERE ls.user_id = u.id
+          INNER JOIN scoped_sessions ss ON ss.id = lr.session_id
+          WHERE ss.user_id = u.id
         ), 0) AS responses_count,
         (
           SELECT CASE WHEN SUM(lr.max_score_x2) > 0
             THEN ROUND(SUM(lr.score_x2)::numeric * 100 / SUM(lr.max_score_x2))::int
             ELSE NULL END
           FROM learner_responses lr
-          INNER JOIN learner_sessions ls ON ls.id = lr.session_id
-          WHERE ls.user_id = u.id
+          INNER JOIN scoped_sessions ss ON ss.id = lr.session_id
+          WHERE ss.user_id = u.id
         ) AS accuracy_pct,
         (
-          SELECT MAX(COALESCE(ls.finished_at, ls.started_at))
-          FROM learner_sessions ls
-          WHERE ls.user_id = u.id
+          SELECT MAX(COALESCE(ss.finished_at, ss.started_at))
+          FROM scoped_sessions ss
+          WHERE ss.user_id = u.id
         ) AS last_active_at
       FROM classroom_members cm
       INNER JOIN users u ON u.id = cm.student_id

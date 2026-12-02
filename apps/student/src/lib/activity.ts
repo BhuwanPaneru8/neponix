@@ -71,3 +71,73 @@ export function computeStudyActivity(sessions: readonly PracticeSession[], now =
 
   return { streakDays, todayQuestions, weekDays };
 }
+
+export const WEEKLY_GOAL_CHOICES = [15, 25, 40, 60] as const;
+export const DEFAULT_WEEKLY_GOAL = 25;
+
+export interface WeeklyGoalSummary {
+  target: number;
+  questionsThisWeek: number;
+  topicsThisWeek: number;
+  completed: number;
+  remaining: number;
+  reached: boolean;
+  weekStartDayKey: string;
+  weekEndDayKey: string;
+}
+
+/** Clamps stored weekly goal preferences to one of the supported honest milestone options. */
+export function normalizeWeeklyGoal(value?: number): number {
+  return WEEKLY_GOAL_CHOICES.includes(value as (typeof WEEKLY_GOAL_CHOICES)[number])
+    ? (value as number)
+    : DEFAULT_WEEKLY_GOAL;
+}
+
+/**
+ * Counts questions answered and topics finished in the current Sunday–Saturday week (NST, UTC+05:45).
+ * Deliberately excludes time spent (D-080 / D-113).
+ */
+export function computeWeeklyGoal(
+  sessions: readonly PracticeSession[],
+  doneTopicLog: Record<string, { completedAt: string; removedAt?: string | null | undefined }> | undefined,
+  target?: number,
+  now = new Date(),
+): WeeklyGoalSummary {
+  const safeTarget = normalizeWeeklyGoal(target);
+  const todayMidnight = toNstMidnightDate(now);
+  const weekStartMs = todayMidnight.getTime() - todayMidnight.getUTCDay() * DAY_MS;
+  const weekEndMs = weekStartMs + 6 * DAY_MS;
+  const weekStartDayKey = new Date(weekStartMs).toISOString().slice(0, 10);
+  const weekEndDayKey = new Date(weekEndMs).toISOString().slice(0, 10);
+  const inThisWeek = (iso: string): boolean => {
+    const key = nepalDayKey(iso);
+    return key.length > 0 && key >= weekStartDayKey && key <= weekEndDayKey;
+  };
+
+  let questionsThisWeek = 0;
+  for (const s of sessions) {
+    for (const r of s.responses) {
+      if (inThisWeek(r.answeredAt)) questionsThisWeek += 1;
+    }
+  }
+
+  let topicsThisWeek = 0;
+  if (doneTopicLog) {
+    for (const entry of Object.values(doneTopicLog)) {
+      if (entry.removedAt) continue;
+      if (inThisWeek(entry.completedAt)) topicsThisWeek += 1;
+    }
+  }
+
+  const completed = questionsThisWeek + topicsThisWeek;
+  return {
+    target: safeTarget,
+    questionsThisWeek,
+    topicsThisWeek,
+    completed,
+    remaining: Math.max(0, safeTarget - completed),
+    reached: completed >= safeTarget,
+    weekStartDayKey,
+    weekEndDayKey,
+  };
+}

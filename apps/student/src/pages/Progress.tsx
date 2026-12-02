@@ -8,6 +8,8 @@ import {
 import { ArrowRight, BarChart3, CheckCircle2, RefreshCw } from "lucide-react";
 import { Link } from "react-router";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui.js";
+import { WeeklyGoalCard } from "../components/WeeklyGoalCard.js";
+import { computeWeeklyGoal } from "../lib/activity.js";
 import { useOutline } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { hasLearning, type TopicRef, topicsInOrder } from "../lib/outline.js";
@@ -40,12 +42,14 @@ export function Progress() {
 
   const masteries = computeTopicMastery(allResponses(sessions));
   const due = dueTopics(masteries);
+  const weeklyGoal = computeWeeklyGoal(sessions, prefs.doneTopicLog, prefs.weeklyGoal);
 
   if (masteries.length === 0) {
     return (
       <div className="page">
         <h1 className="page-title">{t("progressTitle")}</h1>
         <p className="muted page-sub">{t("progressIntro")}</p>
+        <WeeklyGoalCard summary={weeklyGoal} />
         <EmptyState icon={BarChart3} title={t("progressEmptyTitle")}>
           <p>{t("progressEmpty")}</p>
           <Link to="/subjects" className="button button--primary">
@@ -69,6 +73,8 @@ export function Progress() {
     <div className="page">
       <h1 className="page-title">{t("progressTitle")}</h1>
       <p className="muted page-sub">{t("progressIntro")}</p>
+
+      <WeeklyGoalCard summary={weeklyGoal} />
 
       {due.length > 0 ? (
         <section className="revision-card">

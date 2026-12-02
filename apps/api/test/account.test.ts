@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { auditLog } from "../src/db/schema/index.js";
+import { createAcademicsService } from "../src/modules/academics/service.js";
 import { createAuth } from "../src/modules/identity/auth.js";
 import { createOrUpdateStaff } from "../src/modules/identity/staff.js";
 import { tempMediaStorage } from "./support/app.js";
@@ -52,13 +53,40 @@ describe.skipIf(!testDatabaseUrl)("learner data export and account deletion", ()
     const post = (url: string, payload: object) =>
       app.inject({ method: "POST", url, headers: { ...json, cookie }, payload });
     await post("/v1/consents", { kind: "terms", version: "2026-v1", grantedBy: "self", birthYear: 2005 });
+    const admin = await createOrUpdateStaff(ctx.db, {
+      email: "admin-export@example.com",
+      password: PASSWORD,
+      name: "Admin",
+      roles: ["academic_admin"],
+    });
+    const academics = createAcademicsService(ctx.db);
+    const prog = await academics.createProgram(admin.userId, {
+      code: "see-exp",
+      nameNe: "एसईई",
+      nameEn: "SEE",
+    });
+    const curr = await academics.createCurriculum(admin.userId, prog.id, { versionLabel: "CDC" });
+    const subj = await academics.createNode(admin.userId, curr.id, {
+      parentId: null,
+      kind: "subject",
+      code: "maths",
+      titleNe: "गणित",
+      titleEn: "Maths",
+    });
+    const topic = await academics.createNode(admin.userId, curr.id, {
+      parentId: subj.id,
+      kind: "topic",
+      code: "venn",
+      titleNe: "भेन चित्र",
+      titleEn: "Venn",
+    });
     const sessionId = randomUUID();
     const push = await post("/v1/sync", {
       sessions: [
         {
           id: sessionId,
           kind: "topic",
-          nodeId: randomUUID(),
+          nodeId: topic.id,
           titleNe: "समूह",
           titleEn: "Sets",
           startedAt: "2026-11-20T08:00:00.000Z",
@@ -78,8 +106,8 @@ describe.skipIf(!testDatabaseUrl)("learner data export and account deletion", ()
           ],
         },
       ],
-      topicCompletions: [{ nodeId: randomUUID(), completedAt: "2026-11-20T08:11:00.000Z" }],
-      saved: [{ nodeId: randomUUID(), kind: "topic", savedAt: "2026-11-20T08:12:00.000Z" }],
+      topicCompletions: [{ nodeId: topic.id, completedAt: "2026-11-20T08:11:00.000Z" }],
+      saved: [{ nodeId: topic.id, kind: "topic", savedAt: "2026-11-20T08:12:00.000Z" }],
       prefs: { schoolName: "Shree Janata Secondary School" },
     });
     expect(push.statusCode).toBe(200);
