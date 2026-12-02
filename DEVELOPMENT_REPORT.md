@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-02
 **Branch:** `main` holds everything up to D-082 (merged and pushed). New work is on `feat/seo-pages-and-resources`, **not pushed and not merged**.
-**Health:** green. `npm run check` passes: lint (`391` files), types across all workspaces, `368` unit and integration tests (`67` test files across all workspaces), production builds, and zero Drizzle schema drift (`npm run db:generate`). `npm run e2e` passes: `9` of `9`, with accessibility checks in light and dark and the security policy enforced. The first download is **143.5 KB of the 150 KB budget**.
+**Health:** green. `npm run check` passes: lint (`393` files), types across all workspaces, `370` unit and integration tests (`67` test files across all workspaces), production builds, and zero Drizzle schema drift (`npm run db:generate`). `npm run e2e` passes: `10` of `10`, with accessibility checks in light and dark and the security policy enforced. The first download is **143.5 KB of the 150 KB budget**.
 
 To review: `git log main..feat/seo-pages-and-resources`. To merge when you're happy: `git checkout main && git merge feat/seo-pages-and-resources`.
 

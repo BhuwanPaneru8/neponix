@@ -324,3 +324,31 @@ test("M6: creates an under-16 learner account with guardian consent and syncs pr
   const studioCheck = await page.request.get("/v1/studio/me");
   expect(studioCheck.status()).toBe(403);
 });
+
+test("D-113: sets weekly learning goal in Me and tracks completed work on Home and Progress", async ({
+  page,
+}) => {
+  await returningLearner(page, "en");
+  await page.goto("/me");
+
+  const goalSettings = page.getByRole("region", { name: "Weekly target" });
+  await expect(goalSettings.getByRole("button", { name: "25 / week", pressed: true })).toBeVisible();
+  await goalSettings.getByRole("button", { name: "15 / week" }).click();
+  await expect(goalSettings.getByRole("button", { name: "15 / week", pressed: true })).toBeVisible();
+
+  await tab(page, "Subjects").click();
+  await page.locator(".subject-card", { hasText: "Compulsory Mathematics" }).click();
+  await page.getByRole("link", { name: "Venn diagrams" }).click();
+  await page.getByRole("button", { name: "I've finished this topic" }).click();
+  await expect(page.getByRole("button", { name: "Finished" })).toBeVisible();
+
+  await tab(page, "Home").click();
+  const homeGoal = page.getByRole("region", { name: "Weekly goal" });
+  await expect(homeGoal.getByText("1 of 15 this week")).toBeVisible();
+  await expect(homeGoal.getByText("0 questions · 1 topics")).toBeVisible();
+  await expect(homeGoal.getByText("14 left this week")).toBeVisible();
+
+  await page.goto("/progress");
+  const progressGoal = page.getByRole("region", { name: "Weekly goal" });
+  await expect(progressGoal.getByText("1 of 15 this week")).toBeVisible();
+});
