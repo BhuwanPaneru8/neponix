@@ -201,3 +201,11 @@ code: see-10-cmath-model-1-paper
     expect(renderBody(body).html).not.toContain('class="mk"');
   });
 });
+
+describe("question numbers (D-118)", () => {
+  it("can start numbering at a given question, then continue", () => {
+    const html = renderBody("::: question 2 #11\nA\n:::\n\n::: question 3\nB\n:::\n").html;
+    expect(html).toContain('<span class="question__no">11</span><span class="question__marks">[2]</span>');
+    expect(html).toContain('<span class="question__no">12</span><span class="question__marks">[3]</span>');
+  });
+});

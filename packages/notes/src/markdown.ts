@@ -16,7 +16,7 @@ import { describeVenn, parseVenn, VennError, vennSvg } from "./venn.js";
  *
  * - maths: `$…$` inline and `$$…$$` on their own lines (KaTeX, drawn at build time; no scripts);
  * - boxes: `::: definition Title`, `::: example`, `::: solution`, `::: tip`, `::: mistake`,
- *   `::: remember`, `::: note`, `::: check`, `::: formula`, `::: objectives`, `::: question 3` (marks),
+ *   `::: remember`, `::: note`, `::: check`, `::: formula`, `::: objectives`, `::: question 3` (marks; `#11` sets its number),
  *   `::: answer`, `::: columns`, `::: grid` (small diagrams side by side), each closed by `:::`.
  *   A box inside a box uses a longer fence outside: `:::: example` … `::: solution` … `:::` … `::::`;
  * - bilingual terms: `{{Union|सम्मिलन}}`, so Nepali-medium students meet both words;
@@ -290,8 +290,11 @@ export function renderBody(
         if (name === "columns") return '<div class="columns">';
         if (name === "grid") return '<div class="grid">';
         if (name === "question") {
-          questionNo += 1;
-          const marks = /^\d+(\.\d+)?$/.test(arg) ? arg : "";
+          // "::: question 2 #11" numbers this question 11 (and the next 12), as on the paper it answers.
+          const set = /#(\d+)/.exec(arg);
+          questionNo = set ? Number(set[1]) : questionNo + 1;
+          const rest = arg.replace(/#\d+/, "").trim();
+          const marks = /^\d+(\.\d+)?$/.test(rest) ? rest : "";
           return `<section class="question"><header class="question__head"><span class="question__no">${digits(questionNo)}</span>${
             marks ? `<span class="question__marks">[${digits(marks)}]</span>` : ""
           }</header><div class="question__body">`;
