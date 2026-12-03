@@ -12,7 +12,8 @@
  * maths functions, and sequential files (OPEN, WRITE #, PRINT #, INPUT #, LINE INPUT #, EOF, CLOSE,
  * KILL, NAME). Numbers print as QBASIC prints them: a leading space or minus sign, a trailing space,
  * seven significant digits for single precision and no zero before the decimal point (.5).
- * It refuses what it cannot reproduce exactly (RND, TIMER, DATE$, GOTO, very large or very small
+ * GOTO jumps to a label in the same or an enclosing block. It refuses what it cannot reproduce
+ * exactly (RND, TIMER, DATE$, GOSUB, very large or very small
  * single-precision numbers) rather than guessing.
  */
 
@@ -88,6 +89,8 @@ type Stmt = { line: number } & (
   | { k: "name"; from: Expr; to: Expr }
   | { k: "read"; targets: Target[] }
   | { k: "restore" }
+  | { k: "label"; name: string }
+  | { k: "goto"; name: string }
 );
 
 interface Param {
@@ -317,6 +320,11 @@ class Parser {
     if (!t) return undefined;
     if (t.t !== "id") this.fail(`a statement cannot start with ${t.v}`);
     const k = t.v;
+    // A label ("AA:") is a name followed by a colon at the start of a line.
+    if (this.p === 0 && this.is(":", 1) && !KEYWORDS.has(k) && !["CLS", "END", "PRINT"].includes(k)) {
+      this.p++;
+      return { k: "label", name: k, line };
+    }
     switch (k) {
       case "CLS":
       case "BEEP":
@@ -334,6 +342,8 @@ class Parser {
           "RANDOMIZE and RND give different numbers on every run, so their output cannot be checked",
         );
       case "GOTO":
+        this.p++;
+        return { k: "goto", name: this.next().v, line };
       case "GOSUB":
       case "RETURN":
         return this.fail(`${k} is not used in Neponix programs: use loops, SUB and FUNCTION`);
@@ -769,6 +779,9 @@ class Exit {
   constructor(readonly what: string) {}
 }
 class End {}
+class Goto {
+  constructor(readonly name: string) {}
+}
 
 interface Handle {
   name: string;
@@ -1168,6 +1181,11 @@ class Machine {
       file.col = nl >= 0 ? text.length - nl - 1 : file.col + text.length;
       return;
     }
+    // The QBASIC screen is 80 columns wide and wraps longer lines; a listing must stay within it.
+    const parts = text.split("\n");
+    const widths = parts.map((part, k) => (k === 0 ? this.col + part.length : part.length));
+    if (Math.max(...widths) > 80)
+      throw new QbasicError("a printed line is wider than the 80-column QBASIC screen");
     this.out += text;
     const nl = text.lastIndexOf("\n");
     this.col = nl >= 0 ? text.length - nl - 1 : this.col + text.length;
@@ -1220,7 +1238,18 @@ class Machine {
   }
 
   run(body: Stmt[], scope: Scope): void {
-    for (const s of body) this.exec(s, scope);
+    for (let i = 0; i < body.length; i++) {
+      try {
+        this.exec(body[i] as Stmt, scope);
+      } catch (x) {
+        // GOTO jumps to a label in this block or an enclosing one, as SEE programs use it.
+        if (!(x instanceof Goto)) throw x;
+        const at = body.findIndex((b) => b.k === "label" && b.name === x.name);
+        if (at < 0) throw x;
+        i = at;
+        if (++this.steps > 2_000_000) throw new QbasicError("the program runs too long (an endless loop?)");
+      }
+    }
   }
 
   private exec(s: Stmt, scope: Scope): void {
@@ -1455,6 +1484,10 @@ class Machine {
       case "restore":
         this.dataAt = 0;
         return;
+      case "label":
+        return;
+      case "goto":
+        throw new Goto(s.name);
       case "kill": {
         const name = this.str(this.eval(s.file, scope, line), line).toUpperCase();
         if (!this.files.delete(name)) this.fail(line, `file not found: ${name}`);
@@ -1502,6 +1535,7 @@ class Machine {
     try {
       this.run(p.body, local);
     } catch (x) {
+      if (x instanceof Goto) throw new QbasicError(`GOTO ${x.name}: there is no such label in ${p.name}`);
       if (!(x instanceof Exit && (x.what === "SUB" || x.what === "FUNCTION"))) throw x;
     }
     return p.fn ? (local.vars.get(p.name)?.get() ?? 0) : 0;
@@ -1529,6 +1563,7 @@ export function runQbasic(source: string, stdin = "", files: Map<string, string>
   try {
     m.run(main, m.global);
   } catch (x) {
+    if (x instanceof Goto) throw new QbasicError(`GOTO ${x.name}: there is no such label here`);
     if (!(x instanceof End)) throw x;
   }
   return { stdout: m.out, files: m.files };

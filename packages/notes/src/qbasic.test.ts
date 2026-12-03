@@ -139,9 +139,26 @@ CLOSE #1`;
     expect(() => run("READ A, B\nDATA 1")).toThrow(/out of DATA/);
   });
 
+  it("follows GOTO to a label in the same or an enclosing block", () => {
+    const src = `N = 87
+DO
+B = N MOD 6 + 3
+IF B MOD 4 = 0 THEN GOTO AA
+PRINT B;
+AA:
+N = N - 10
+LOOP WHILE N >= 50`;
+    expect(run(src)).toBe(" 6  6 ");
+    expect(() => run("GOTO NOWHERE")).toThrow(/no such label/);
+  });
+
+  it("refuses a printed line wider than the 80-column screen", () => {
+    expect(() => run('PRINT "a", "b", "c", "d", "e", "f", "g"')).toThrow(/80-column/);
+    expect(run('PRINT "a", "b", "c", "d", "e"')).toContain("e");
+  });
+
   it("refuses what it cannot check, and reports mistakes with the line", () => {
     expect(() => run("RANDOMIZE TIMER")).toThrow(QbasicError);
-    expect(() => run("10 GOTO 10")).toThrow(QbasicError);
     expect(() => run('A = "x"')).toThrow(/line 1: type mismatch/);
     expect(() => run("FOR I = 1 TO 3\nPRINT I")).toThrow(/missing NEXT/);
     expect(() => run("INPUT A")).toThrow(/waits for input/);

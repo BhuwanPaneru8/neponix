@@ -34,14 +34,17 @@ function blocks(text: string): Block[] {
   const out: Block[] = [];
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
-    const open = /^```(\S+)\s*(.*)$/.exec(lines[i] ?? "");
+    // A fence may be indented inside a list item (as on a model paper); its indent is removed.
+    const open = /^(\s*)```(\S+)\s*(.*)$/.exec(lines[i] ?? "");
     if (!open) continue;
+    const indent = open[1]?.length ?? 0;
     const start = i;
     const body: string[] = [];
-    for (i++; i < lines.length && !/^```\s*$/.test(lines[i] ?? ""); i++) body.push(lines[i] ?? "");
+    for (i++; i < lines.length && !/^\s*```\s*$/.test(lines[i] ?? ""); i++)
+      body.push((lines[i] ?? "").slice(indent));
     out.push({
-      kind: open[1] ?? "",
-      title: (open[2] ?? "").trim(),
+      kind: open[2] ?? "",
+      title: (open[3] ?? "").trim(),
       content: body.join("\n"),
       line: start + 1,
       end: i + 1,
