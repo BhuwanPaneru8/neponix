@@ -448,7 +448,7 @@ export function renderBody(
   // margin as on the printed paper (D-118).
   if (doc.paper)
     html = html.replace(
-      /\s\[(\d+(?:\s*[×x+]\s*\d+)*(?:\s*=\s*\d+)?)\](?=\s*(?:<\/p>|<\/li>|<br>|<\/h3>|<ul>|<ol>|\n))/g,
+      /\s\[([0-9०-९]+(?:\s*[×x+]\s*[0-9०-९]+)*(?:\s*=\s*[0-9०-९]+)?)\](?=\s*(?:<\/p>|<\/li>|<br>|<\/h3>|<ul>|<ol>|\n))/g,
       (_, m: string) => ` <span class="mk">[${m}]</span>`,
     );
   return { html, headings };
