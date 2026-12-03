@@ -33,7 +33,7 @@ import { describeVenn, parseVenn, VennError, vennSvg } from "./venn.js";
  * Raw HTML is switched off: every resource looks the same and nothing unexpected gets in.
  */
 
-export type ResourceType = "notes" | "formula_sheet" | "practice" | "solutions";
+export type ResourceType = "notes" | "formula_sheet" | "practice" | "solutions" | "model_paper";
 
 export interface FrontMatter {
   type: ResourceType;
@@ -52,11 +52,16 @@ export interface FrontMatter {
   reviewedBy: string;
   /** "handwritten" (D-089) or "printed"; empty takes the content folder's default. */
   style: "" | "printed" | "handwritten";
+  /** Model papers (D-118): the exam line ("SEE 2080 (2024)"), time, full marks and where the questions come from. */
+  exam: string;
+  time: string;
+  fullMarks: string;
+  source: string;
 }
 
 export class SourceError extends Error {}
 
-const TYPES: ResourceType[] = ["notes", "formula_sheet", "practice", "solutions"];
+const TYPES: ResourceType[] = ["notes", "formula_sheet", "practice", "solutions", "model_paper"];
 
 function parseStyle(value: string): FrontMatter["style"] {
   if (value === "" || value === "printed" || value === "handwritten") return value;
@@ -95,6 +100,10 @@ export function parseFrontMatter(source: string): { meta: FrontMatter; body: str
       version: fields.get("version") ?? "1",
       reviewedBy: fields.get("reviewedBy") ?? "",
       style: parseStyle(fields.get("style") ?? ""),
+      exam: fields.get("exam") ?? "",
+      time: fields.get("time") ?? "",
+      fullMarks: fields.get("fullMarks") ?? "",
+      source: fields.get("source") ?? "",
     },
     body: m[2] ?? "",
   };
@@ -189,7 +198,7 @@ export interface Rendered {
 /** Turns a source body into HTML. Throws SourceError/VennError with the line to fix. */
 export function renderBody(
   body: string,
-  doc: { number?: string; language?: FrontMatter["language"]; hand?: boolean } = {},
+  doc: { number?: string; language?: FrontMatter["language"]; hand?: boolean; paper?: boolean } = {},
 ): Rendered {
   const labels = LABELS[doc.language === "ne" ? "ne" : "en"];
   const digits = doc.language === "ne" ? toNepaliDigits : (n: number | string) => String(n);
@@ -300,8 +309,10 @@ export function renderBody(
 
   // ```venn and ```drawing blocks become numbered figures; other fences stay code.
   let figureNo = 0;
+  // A model paper's figures are unnumbered, as on the printed paper (D-118).
   const numberCaption = (html: string) =>
     html.replace("<figcaption>", () => {
+      if (doc.paper) return "<figcaption>";
       figureNo += 1;
       return `<figcaption><span class="fig-no">${labels.figure} ${numbered(figureNo)}</span>`;
     });
@@ -367,9 +378,11 @@ export function renderBody(
         if (error instanceof SolidError) throw new SourceError(`solid near line ${line}: ${error.message}`);
         throw error;
       }
-      const caption = info.slice("solid".length).trim();
+      let caption = info.slice("solid".length).trim();
+      const size = /^(small|right)(?:\s|$)/.exec(caption)?.[1];
+      if (size) caption = caption.slice(size.length).trim();
       return numberCaption(
-        `<figure class="figure figure--solid">${svg}${caption ? `<figcaption>${md.renderInline(caption)}</figcaption>` : ""}</figure>`,
+        `<figure class="figure figure--solid${size ? ` figure--${size}` : ""}">${svg}${caption ? `<figcaption>${md.renderInline(caption)}</figcaption>` : ""}</figure>`,
       );
     }
     if (token && (info === "drawing" || info.startsWith("drawing "))) {
@@ -431,6 +444,13 @@ export function renderBody(
   for (let pass = 0; pass < 5 && html.includes("@@M"); pass++)
     html = html.replace(/@@M(\d+)@@/g, (_, i: string) => math[Number(i)] ?? "");
   html = pairListings(html);
+  // On a model paper, marks written at the end of a line, "[2]" or "[10 × 1 = 10]", sit at the right
+  // margin as on the printed paper (D-118).
+  if (doc.paper)
+    html = html.replace(
+      /\s\[(\d+(?:\s*[×x]\s*\d+\s*=\s*\d+)?)\](?=\s*(?:<\/p>|<\/li>|<br>|<\/h3>|<ul>|<ol>|\n))/g,
+      (_, m: string) => ` <span class="mk">[${m}]</span>`,
+    );
   return { html, headings };
 }
 

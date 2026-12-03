@@ -32,6 +32,7 @@ export const TYPE_LABEL: Record<ResourceType, { en: string; ne: string }> = {
   formula_sheet: { en: "Formula & key points", ne: "मुख्य बुँदा" },
   practice: { en: "Practice sheet", ne: "अभ्यास पाना" },
   solutions: { en: "Solutions", ne: "समाधान" },
+  model_paper: { en: "Model question", ne: "नमुना प्रश्नपत्र" },
 };
 
 const esc = (s: string) =>
@@ -58,12 +59,32 @@ export function chapterLabel(meta: Pick<FrontMatter, "chapter" | "number" | "lan
   return meta.chapter || `Chapter ${meta.number}`;
 }
 
+/** The head of a model paper: a thin Neponix band, then the exam paper's own centred heading (D-118). */
+function paperHead(meta: FrontMatter): string {
+  const ne = meta.language === "ne";
+  const both = meta.language === "both";
+  const timeLabel = ne ? "समय" : both ? "समय (Time)" : "Time";
+  const marksLabel = ne ? "पूर्णाङ्क" : both ? "पूर्णाङ्क (Full Marks)" : "Full Marks";
+  return `<header class="paper-head">
+  <div class="masthead__bar">
+    <span class="brand">${MARK}Neponix</span>
+    <span>${esc(meta.class)} · ${esc(meta.chapter)}</span>
+  </div>
+  <div class="paper-head__exam">${esc(meta.exam)}</div>
+  <h1 class="paper-head__title">${esc(meta.title)}</h1>
+  ${meta.subtitle ? `<div class="paper-head__sub">${esc(meta.subtitle)}</div>` : ""}
+  <div class="paper-head__row"><span>${timeLabel}: ${esc(meta.time)}</span><span>${marksLabel}: ${esc(meta.fullMarks)}</span></div>
+</header>`;
+}
+
 export function documentHtml(meta: FrontMatter, body: Rendered, options: PageOptions): string {
   const ne = meta.language === "ne";
-  const hand = meta.style === "handwritten";
+  const paper = meta.type === "model_paper";
+  // A model paper keeps the printed look of the exam paper (D-118).
+  const hand = meta.style === "handwritten" && !paper;
   const type = TYPE_LABEL[meta.type];
   const draft = meta.reviewedBy ? "" : ne ? "मस्यौदा" : "Draft";
-  const footerLeft = ["Neponix", options.site, draft, `${meta.code} · v${meta.version}`]
+  const footerLeft = ["Neponix", options.site, meta.source, draft, `${meta.code} · v${meta.version}`]
     .filter(Boolean)
     .join("   ·   ");
   // The closing line sits in the first page's footer, above the file code, so it never spills
@@ -113,7 +134,10 @@ ${hand ? `<link rel="stylesheet" href="${HAND}">` : ""}
 </style>
 </head>
 <body class="doc doc--${meta.type}${ne ? " doc--ne" : ""}${hand ? " doc--hand" : ""}">
-<header class="masthead">
+${
+  paper
+    ? paperHead(meta)
+    : `<header class="masthead">
   <div class="masthead__bar">
     <span class="brand">${MARK}Neponix</span>
     <span>${esc(meta.class)} · ${esc(meta.subject)}</span>
@@ -126,7 +150,8 @@ ${hand ? `<link rel="stylesheet" href="${HAND}">` : ""}
     </div>
   </div>
 
-</header>
+</header>`
+}
 ${contents}
 <main class="content">
 ${body.html}

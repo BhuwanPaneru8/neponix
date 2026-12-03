@@ -78,7 +78,8 @@ async function main() {
           renderBody(body, {
             number: meta.number,
             language: meta.language,
-            hand: meta.style === "handwritten",
+            hand: meta.style === "handwritten" && meta.type !== "model_paper",
+            paper: meta.type === "model_paper",
           }),
           config,
         );

@@ -165,3 +165,39 @@ describe("chemical equations in sources (D-096)", () => {
     expect(html).toContain('class="hand-circle">±(3 + 2i)</span>');
   });
 });
+
+describe("model papers (D-118)", () => {
+  const source = `---
+type: model_paper
+title: "अनिवार्य गणित (Compulsory Mathematics)"
+exam: "SEE 2080 (2024) · Model Question · Set 1"
+time: "3 hours"
+fullMarks: "75"
+class: SEE · Class 10
+subject: Compulsory Mathematics
+chapter: Model question, set 1
+language: both
+source: "Questions: NEB model question, SEE 2080"
+code: see-10-cmath-model-1-paper
+---
+1. A question.
+   - (a) First part. [1]
+   - (b) Second part. [2]
+`;
+
+  it("reads the exam, time, full marks and source", () => {
+    const { meta } = parseFrontMatter(source);
+    expect(meta.type).toBe("model_paper");
+    expect(meta.exam).toBe("SEE 2080 (2024) · Model Question · Set 1");
+    expect(meta.fullMarks).toBe("75");
+    expect(meta.source).toBe("Questions: NEB model question, SEE 2080");
+  });
+
+  it("sets marks at the end of a line at the right margin, only on a model paper", () => {
+    const { body } = parseFrontMatter(source);
+    const html = renderBody(body, { paper: true }).html;
+    expect(html).toContain('First part. <span class="mk">[1]</span>');
+    expect(html).toContain('<span class="mk">[2]</span>');
+    expect(renderBody(body).html).not.toContain('class="mk"');
+  });
+});

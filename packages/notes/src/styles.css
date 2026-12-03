@@ -1181,6 +1181,7 @@ main.content > :last-child:not(.columns) {
 /* Any checked figure can sit beside its text with "right" (D-100). */
 .figure--figure.figure--right,
 .figure--tree.figure--right,
+.figure--solid.figure--right,
 .figure--ogive.figure--right {
   float: right;
   width: 44%;
@@ -1188,4 +1189,118 @@ main.content > :last-child:not(.columns) {
 }
 .figure--right svg {
   max-width: 100%;
+}
+
+/* ── Model papers (D-118) ───────────────────────────────────────────────────────────────────
+ * The board's model question, set as the printed exam paper is: a centred heading, one column of
+ * bilingual questions in serif type, figures at the right, marks at the right margin. Only a thin
+ * Neponix band is added.
+ */
+.doc--model_paper {
+  font-family: "Source Serif 4", "Noto Serif Devanagari", serif;
+  font-size: 10.2pt;
+  line-height: 1.38;
+}
+.paper-head {
+  margin-bottom: 3mm;
+  text-align: center;
+}
+.paper-head .masthead__bar {
+  text-align: left;
+  margin-bottom: 3mm;
+}
+.paper-head__exam {
+  font-weight: 700;
+  font-size: 11pt;
+}
+.paper-head__title {
+  margin: 0.6mm 0 0;
+  font-family: "Source Serif 4", "Noto Serif Devanagari", serif;
+  font-size: 13pt;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.paper-head__sub {
+  font-size: 9.5pt;
+  font-style: italic;
+}
+.paper-head__row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.5mm;
+  padding: 1mm 0;
+  border-top: 0.8pt solid var(--ink);
+  border-bottom: 0.8pt solid var(--ink);
+  font-weight: 700;
+}
+.doc--model_paper main.content > p:first-child {
+  margin-bottom: 2mm;
+  font-style: italic;
+  text-align: center;
+}
+.doc--model_paper h3 {
+  margin: 2.5mm 0 1.5mm;
+  font-family: inherit;
+  font-size: 10.5pt;
+  text-align: center;
+  break-after: avoid;
+}
+.doc--model_paper ol {
+  margin: 0;
+  padding-left: 6mm;
+}
+.doc--model_paper ol > li {
+  margin-bottom: 2.2mm;
+  break-inside: auto;
+}
+.doc--model_paper ol > li::marker {
+  font-weight: 700;
+}
+.doc--model_paper ul {
+  margin: 0.8mm 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+.doc--model_paper ul > li {
+  margin-bottom: 0.9mm;
+  padding-left: 6mm;
+  text-indent: -6mm;
+  break-inside: avoid;
+}
+/* The paper is one long list of questions: it runs on across pages. */
+.doc--model_paper main.content > :last-child {
+  break-inside: auto;
+}
+.doc--model_paper .figure--right {
+  width: 36%;
+  margin-top: 0;
+}
+.doc--model_paper .figure--right svg {
+  max-height: 46mm;
+}
+.figure--solid svg {
+  overflow: visible;
+}
+.doc--model_paper p {
+  margin: 0 0 1mm;
+}
+.doc--model_paper .mk {
+  float: right;
+  margin-left: 2mm;
+  font-weight: 700;
+  text-indent: 0;
+}
+.doc--model_paper .en {
+  display: block;
+}
+.doc--model_paper figure {
+  break-inside: avoid;
+}
+.doc--model_paper table {
+  font-size: 9.5pt;
+}
+
+/* A label such as "(c)" stays with the working that follows it. */
+p:has(+ .math-display) {
+  break-after: avoid;
 }
