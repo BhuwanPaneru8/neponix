@@ -606,3 +606,15 @@ html {
 .doc--hand .code__lang {
   text-transform: none;
 }
+
+/* A document that spills a few lines onto one more page is built again a little tighter, and the
+   tighter copy is kept only if it has fewer pages (D-123). */
+html.fit .doc--hand {
+  line-height: 1.36;
+}
+html.fit .doc--hand h2 {
+  margin: 3.5mm 0 1.5mm;
+}
+html.fit .doc--hand p {
+  margin-bottom: 1mm;
+}

@@ -200,6 +200,14 @@ code: see-10-cmath-model-1-paper
     expect(html).toContain('<span class="mk">[2]</span>');
     expect(renderBody(body).html).not.toContain('class="mk"');
   });
+
+  it("sets decimal marks such as [2.5 + 2.5] at the right margin", () => {
+    const html = renderBody("1. Answer from the table. [2.5 + 2.5]\n2. Next. [2 + 1.5 + 1.5]\n", {
+      paper: true,
+    }).html;
+    expect(html).toContain('<span class="mk">[2.5 + 2.5]</span>');
+    expect(html).toContain('<span class="mk">[2 + 1.5 + 1.5]</span>');
+  });
 });
 
 describe("question numbers (D-118)", () => {
@@ -207,5 +215,16 @@ describe("question numbers (D-118)", () => {
     const html = renderBody("::: question 2 #11\nA\n:::\n\n::: question 3\nB\n:::\n").html;
     expect(html).toContain('<span class="question__no">11</span><span class="question__marks">[2]</span>');
     expect(html).toContain('<span class="question__no">12</span><span class="question__marks">[3]</span>');
+  });
+  it("stops when a mark splits a Devanagari letter from its vowel sign", () => {
+    expect(() => renderBody("**ठ**ुलो गाउँ")).toThrow(/vowel sign/);
+    expect(() => renderBody("**ठुलो** गाउँ")).not.toThrow();
+    expect(() => renderBody("घाम लाग्**दा** हिँड्यौँ")).toThrow(/vowel sign/);
+    expect(() => renderBody("| **ँ / ं** | चन्द्रबिन्दु |")).not.toThrow();
+  });
+  it("sets letter lines at the right or centre", () => {
+    const { html } = renderBody("@right निवेदक // **सुजिता थापा**\n\n@center सूचना");
+    expect(html).toContain('<span class="align-right">निवेदक<br><strong>सुजिता थापा</strong></span>');
+    expect(html).toContain('<span class="align-center">सूचना</span>');
   });
 });

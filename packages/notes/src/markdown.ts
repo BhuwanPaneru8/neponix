@@ -206,6 +206,19 @@ export function renderBody(
   const numbered = (n: number) => (doc.number ? `${digits(doc.number)}.${digits(n)}` : digits(n));
   const math: string[] = [];
   const stash = (html: string) => `@@M${math.push(html) - 1}@@`;
+  // A mark between a Devanagari letter and its vowel sign (**भ**ुलो) breaks the letter apart in
+  // print: the vowel sign shows on a dotted circle. Mark the whole word instead.
+  body.split("\n").forEach((lineText, i) => {
+    if (
+      /[\u0915-\u0939\u0958-\u095F](\*\*|\*|==|!!|\)\)|\]\])[\u0900-\u0903\u093A-\u094F\u0955-\u0957]/u.test(
+        lineText,
+      ) ||
+      /\u094D(\*\*|\*|==|!!|\)\)|\]\])[\u0915-\u0939]/u.test(lineText)
+    )
+      throw new SourceError(
+        `line ${i + 1}: a mark splits a letter from its vowel sign; bold or mark the whole word: ${lineText.trim().slice(0, 60)}`,
+      );
+  });
 
   // Chemical equations (D-096), checked for balance: `ce 2Mg + O2 -> 2MgO` in a sentence, or a
   // ```ce block with one equation per line, centred like display maths.
@@ -268,6 +281,16 @@ export function renderBody(
   // A circle may hold brackets one level deep: ((±(3 + 2i))).
   text = text.replace(/\(\(((?:[^()\n]|\([^()\n]*\))+)\)\)/g, (_, inner: string) =>
     pen("hand-circle", inner),
+  );
+  // Letters and notices (D-120): a line "@right मिति: २०८२/०५/१२" sits at the right margin and
+  // "@center सूचना" is centred; " // " inside it breaks the line (निवेदक // नाम // ठेगाना).
+  text = text.replace(/^@(right|center)[ \t]+(.+)$/gm, (_, side: string, inner: string) =>
+    stash(
+      `<span class="align-${side}">${inner
+        .split(/\s\/\/\s/)
+        .map((part) => md.renderInline(part.trim()))
+        .join("<br>")}</span>`,
+    ),
   );
   //   !!text!!  yellow highlighter
   text = text.replace(/!!([^!\n]+)!!/g, (_, inner: string) => pen("hand-highlight", inner));
@@ -447,11 +470,11 @@ export function renderBody(
   for (let pass = 0; pass < 5 && html.includes("@@M"); pass++)
     html = html.replace(/@@M(\d+)@@/g, (_, i: string) => math[Number(i)] ?? "");
   html = pairListings(html);
-  // On a model paper, marks written at the end of a line, "[2]" or "[10 × 1 = 10]", sit at the right
+  // On a model paper, marks written at the end of a line, "[2]", "[2.5 + 2.5]" or "[10 × 1 = 10]", sit at the right
   // margin as on the printed paper (D-118).
   if (doc.paper)
     html = html.replace(
-      /\s\[([0-9०-९]+(?:\s*[×x+]\s*[0-9०-९]+)*(?:\s*=\s*[0-9०-९]+)?)\](?=\s*(?:<\/p>|<\/li>|<br>|<\/h3>|<ul>|<ol>|\n))/g,
+      /\s\[([0-9०-९]+(?:\.[0-9०-९]+)?(?:\s*[×x+]\s*[0-9०-९]+(?:\.[0-9०-९]+)?)*(?:\s*=\s*[0-9०-९]+)?)\](?=\s*(?:<\/p>|<\/li>|<br>|<\/h3>|<ul>|<ol>|\n))/g,
       (_, m: string) => ` <span class="mk">[${m}]</span>`,
     );
   return { html, headings };

@@ -4,6 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 import { parseFrontMatter, renderBody, SourceError } from "./markdown.js";
+import { countPages } from "./pages.js";
 import { documentHtml } from "./template.js";
 
 /**
@@ -110,16 +111,23 @@ async function main() {
       });
       for (const note of squeezed)
         console.warn(`  ! ${rel}: a formula was shrunk to ${note}… (split it into lines)`);
-      await page.pdf({
-        path: pdfPath,
-        preferCSSPageSize: true,
-        printBackground: true,
-        outline: true,
-        tagged: true,
-      });
+      const pdfOptions = { preferCSSPageSize: true, printBackground: true, outline: true, tagged: true };
+      let pdf = await page.pdf(pdfOptions);
+      let pages = countPages(pdf);
+      // A document that runs a few lines onto one more page is tried once more with slightly
+      // tighter spacing; the tighter copy is kept only if it saves the page (D-123).
+      if (pages > 1) {
+        await page.evaluate(() => document.documentElement.classList.add("fit"));
+        const tight = await page.pdf(pdfOptions);
+        const tightPages = countPages(tight);
+        if (tightPages < pages) {
+          pdf = tight;
+          pages = tightPages;
+        }
+      }
+      await writeFile(pdfPath, pdf);
       if (!keepHtml) await import("node:fs/promises").then((fs) => fs.rm(htmlPath));
       const size = (await stat(pdfPath)).size;
-      const pages = (readFileSync(pdfPath, "latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
       console.log(`✓ ${relative(base, pdfPath)}  ${pages} pages, ${Math.round(size / 1024)} KB`);
     }
   } finally {

@@ -1132,12 +1132,15 @@ table,
   font-size: 1.5em;
   line-height: 0.7;
 }
-/* The closing line never sits alone on a page: the last block of the text keeps 10 mm of room
- * for it (given back by a negative margin), so when it doesn't fit, the two move on together. */
+/* The last block of the text stays in one piece. (It used to keep 10 mm of room for a closing
+ * line; since D-116 that line sits in the first page's footer, so the room is no longer kept.) */
 main.content > :last-child:not(.columns) {
-  padding-bottom: 10mm;
-  margin-bottom: -10mm;
   break-inside: avoid;
+  break-before: avoid;
+}
+/* …and it never stands alone on the last page: the block before it goes over with it. */
+main.content > :nth-last-child(2):not(.columns) {
+  break-after: avoid;
 }
 /* A long last answer on a solutions sheet may run over the page; only a short one moves whole. */
 .doc--solutions main.content > .question:last-child,
@@ -1284,11 +1287,18 @@ main.content > :last-child:not(.columns) {
 .doc--model_paper p {
   margin: 0 0 1mm;
 }
+/* Marks sit at the right edge of the line they end, in a margin the text never enters, so a
+   full last line cannot push them down onto the next question's line. */
+.doc--model_paper main.content {
+  position: relative;
+  padding-right: 19mm;
+}
 .doc--model_paper .mk {
-  float: right;
-  margin-left: 2mm;
+  position: absolute;
+  right: 0;
   font-weight: 700;
   text-indent: 0;
+  white-space: nowrap;
 }
 .doc--model_paper .en {
   display: block;
@@ -1303,4 +1313,24 @@ main.content > :last-child:not(.columns) {
 /* A label such as "(c)" stays with the working that follows it. */
 p:has(+ .math-display) {
   break-after: avoid;
+}
+
+/* Letters and notices (D-120): a date or sign-off at the right margin, a heading centred. */
+.align-right,
+.align-center {
+  display: block;
+}
+.align-right {
+  text-align: right;
+}
+.align-center {
+  text-align: center;
+}
+
+/* Tighter copy for a document that spills onto one more page (D-123; see the build). */
+html.fit body {
+  line-height: 1.37;
+}
+html.fit p {
+  margin-bottom: 1.1mm;
 }
