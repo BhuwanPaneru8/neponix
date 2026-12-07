@@ -1,0 +1,82 @@
+# Operations runbook: Neponix on Oracle Cloud
+
+Short and practical. The design is in [ADR-0002](../decisions/ADR-0002-hosting-oracle-free-tier.md) (D-064, D-119). The scripts and file-by-file details are in [`deploy/README.md`](../../deploy/README.md).
+
+## What runs where
+
+One Oracle Ampere A1 VM named `neponix`: Hyderabad, Ubuntu 24.04 arm64, 1 OCPU / 2–6 GB at launch (resizable up to 4 OCPU / 24 GB), 100 GB disk. Docker Compose runs three containers on it:
+
+| Container | Job | Reachable from |
+|---|---|---|
+| `web` (Caddy) | HTTPS certificates, the student app and Studio, `/v1` proxy | Internet, ports 80 and 443 |
+| `api` (Node 24, Fastify) | The API, page rendering for search engines, media on a volume | `web` only |
+| `postgres` (16) | The database | `api` only (private network, no port) |
+
+- **Addresses before a domain exists:** `https://<ip-with-dashes>.sslip.io` (student) and `https://studio.<ip-with-dashes>.sslip.io` (Studio).
+- **Secrets:** they live only in `~/neponix/deploy/.env.production` on the VM (mode 600), generated there at first deploy. They are never in git or on the Mac.
+- **Backups:** nightly at 02:30 Nepal time to `/var/backups/neponix` (14 days kept), then copied to the private `neponix-backups` bucket (14-day lifecycle).
+
+## Launch: how it happens
+
+1. **Founder, once:** stop the NoteSwift retry agent so it stops competing for the same Arm allowance (D-119). This only unloads it; nothing is deleted:
+   ```bash
+   launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.noteswift-hyd.oci-retry.plist
+   ```
+2. **Automatic:** the Mac's `com.neponix.oci-retry` agent tries to create the VM every 6 minutes. Each attempt tries 1 OCPU / 6 GB, then 1 OCPU / 2 GB (`deploy/oci-launch.sh`). When a VM exists, the agent runs `deploy/oci-provision-vm.sh`, which:
+   - clones `main` and bootstraps the VM;
+   - writes the secrets and deploys;
+   - waits for HTTPS;
+   - runs a backup and a restore test.
+
+   It then writes the addresses to `~/.oci/neponix-server.txt`, shows a notification, and turns itself off.
+   - Watch progress: `tail -f ~/.oci/neponix-launch.log ~/.oci/neponix-provision.log`.
+3. **Founder, after launch:** create the owner account in your own terminal. It prints a one-time password, so run it yourself and don't paste the output anywhere:
+   ```bash
+   ssh -i ~/.ssh/neponix_oracle ubuntu@<ip> "cd ~/neponix && docker compose -f deploy/compose.yml --env-file deploy/.env.production run --rm tools node dist/scripts/create-staff.js --email <your email> --name '<your name>' --role owner"
+   ```
+   Sign in to Studio and change the password.
+4. **Check that launch worked:**
+   - `curl -fsS https://<app>/v1/health/ready` returns OK;
+   - the student app and Studio load over HTTPS;
+   - `https://<app>/sitemap.xml` lists pages;
+   - `https://studio.<…>/robots.txt` says `Disallow: /`.
+5. **Recommended, once Oracle has room:** resize to 4 OCPU / 24 GB in the console (Instance → Edit shape). This reboots the VM for about a minute.
+
+## Moving to a real domain
+
+1. Buy the domain (for `.com.np`, apply through Mercantile's register.com.np).
+2. Create two DNS `A` records pointing at the VM's IP: the domain itself and `studio.<domain>`.
+3. On the VM, edit `deploy/.env.production` (`APP_DOMAIN`, `STUDIO_DOMAIN`), then run `SKIP_PULL=1 bash deploy/deploy.sh`. Caddy gets the new certificates by itself.
+4. Submit `https://<domain>/sitemap.xml` in Google Search Console (roadmap, SEO item).
+
+The web image is rebuilt because the site address is built into it (`VITE_SITE_URL`). Sign-in sessions from the old address end.
+
+## Everyday operations (on the VM, in `~/neponix`)
+
+| Task | Command |
+|---|---|
+| Deploy the latest `main` | `bash deploy/deploy.sh` |
+| API logs | `docker compose -f deploy/compose.yml --env-file deploy/.env.production logs -f --tail 200 api` |
+| Status | `docker compose -f deploy/compose.yml --env-file deploy/.env.production ps` |
+| Backup now | `bash deploy/backup.sh` |
+| Restore test (monthly; first Monday) | `bash deploy/restore-test.sh` |
+| Roll back code | `git checkout <previous-sha> && SKIP_PULL=1 bash deploy/deploy.sh` (migrations only add things, D-058) |
+
+## When things go wrong
+
+- **Site down, VM up:** check `docker compose … ps`, then the API logs. Running `bash deploy/deploy.sh` again with `SKIP_PULL=1` restarts everything and re-checks health.
+- **Certificate errors:** Caddy logs (`logs web`). Usually DNS doesn't point at the VM yet, or ports 80/443 are closed in the security list.
+- **Restoring real data (destroys the current database; only after a failure):**
+  1. Stop the API: `docker compose … stop api`.
+  2. Restore: `docker compose … exec -T postgres pg_restore -U neponix -d neponix --clean --if-exists --no-owner < /var/backups/neponix/db-<stamp>.dump`.
+  3. Start the API again with `bash deploy/deploy.sh` (`SKIP_PULL=1`).
+  4. Restore media if needed: `docker compose … exec -T api tar -C /data -xzf - < /var/backups/neponix/media-<stamp>.tar.gz`.
+
+  Offsite copies: `rclone copy neponix-offsite:neponix-backups/<file> /var/backups/neponix/`.
+- **VM lost or reclaimed:** create a new one (`deploy/oci-launch.sh`), provision it (`deploy/oci-provision-vm.sh <ip>`), then restore the latest offsite dump as above. Keep the tenancy on Pay As You Go so Oracle doesn't reclaim an "idle" VM.
+
+## Known gaps
+
+- No uptime alerts or error tracking yet (roadmap, ship-readiness).
+- One VM and one provider: backups also need a copy outside Oracle before wide promotion.
+- An OCI budget only sends alerts. The real cost cap is the `free-tier-guard` quota.

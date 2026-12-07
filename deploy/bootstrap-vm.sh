@@ -37,9 +37,12 @@ echo "==> SSH: keys only"
 sudo sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config
 sudo systemctl reload ssh
 
-echo "==> 2 GB swap (protects builds on a small VM)"
+# Swap protects image builds on a small VM: 4 GB when RAM is under 4 GB (1 OCPU / 2 GB launch, D-119).
+SWAP_GB=2
+[ "$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)" -lt 4 ] && SWAP_GB=4
+echo "==> ${SWAP_GB} GB swap"
 if [ ! -f /swapfile ]; then
-  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+  sudo fallocate -l "${SWAP_GB}G" /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 fi
 

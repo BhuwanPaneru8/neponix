@@ -1,5 +1,7 @@
 # Deploying Neponix on Oracle Cloud (ADR-0002)
 
+The day-to-day runbook (launch, domain, operations, restore) is [`docs/engineering/operations-runbook.md`](../docs/engineering/operations-runbook.md).
+
 One Ampere A1 VM runs everything with Docker Compose: Caddy (HTTPS and the two web apps), the API and PostgreSQL. This folder holds everything needed to run it.
 
 | File | What it does |

@@ -13,7 +13,8 @@ CONFIG_FILE="${OCI_CONFIG_FILE:-$HOME/.oci/config}"
 RCLONE_CONF="${RCLONE_CONF:-$HOME/.oci/neponix-rclone.conf}"
 BUCKET="${BACKUP_BUCKET:-neponix-backups}"
 USER_NAME="neponix-backup"
-BACKUP_USER_EMAIL="${BACKUP_USER_EMAIL:-panerubhuwan8+neponix-backup@gmail.com}"
+# Needed only the first time, when the backup user is created (Oracle requires an email).
+BACKUP_USER_EMAIL="${BACKUP_USER_EMAIL:-}"
 GROUP_NAME="neponix-backup-group"
 POLICY_NAME="neponix-backup-policy"
 OCI=(oci --profile "$PROFILE")
@@ -63,6 +64,7 @@ print(res[0].get("id", "") if res else "", res[0].get("ocid", "") if res else ""
 ')
 
 if [ -z "$USER_SCIM_ID" ]; then
+  [ -n "$BACKUP_USER_EMAIL" ] || { echo "Set BACKUP_USER_EMAIL to create the $USER_NAME user" >&2; exit 1; }
   CREATED_USER="$("${OCI[@]}" identity-domains user create --endpoint "$DOMAIN_URL" \
     --schemas '["urn:ietf:params:scim:schemas:core:2.0:User"]' \
     --user-name "$USER_NAME" \
