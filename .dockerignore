@@ -11,3 +11,5 @@ e2e/playwright-report
 coverage
 *.log
 .DS_Store
+content
+test-results

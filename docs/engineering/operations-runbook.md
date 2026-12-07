@@ -16,6 +16,25 @@ One Oracle Ampere A1 VM named `neponix`: Hyderabad, Ubuntu 24.04 arm64, 1 OCPU /
 - **Secrets:** they live only in `~/neponix/deploy/.env.production` on the VM (mode 600), generated there at first deploy. They are never in git or on the Mac.
 - **Backups:** nightly at 02:30 Nepal time to `/var/backups/neponix` (14 days kept), then copied to the private `neponix-backups` bucket (14-day lifecycle).
 
+## Now: the 1 GB micro (D-127)
+
+Until Hyderabad has Arm capacity, Neponix runs on a free `VM.Standard.E2.1.Micro` (amd64, 1/8 OCPU burstable, 1 GB RAM, 50 GB disk), on the server that was `farmhq-micro`. The same three containers run, with the memory caps and small Postgres settings in `deploy/compose.micro.yml`, which `deploy.sh` adds by itself on any server under 2 GB. `~/.oci/neponix-micro.txt` on the Mac marks this state.
+
+**It is a pilot server.** It serves tens of students at once well and hundreds slowly. Upgrade before SEE exam season, before any campaign, or when pages feel slow or `free -m` shows swap in steady use.
+
+- **Deploying (always from the Mac, never `deploy.sh` alone):** merge to `main`, push, then
+  ```bash
+  bash deploy/ship-images.sh ubuntu@<ip> <APP_DOMAIN>
+  ```
+  It builds both images for `linux/amd64` from a clean copy of `origin/main`, loads them on the server, checks out the same commit there and runs `deploy.sh` without building. The site address is built into the web image, so a domain change also goes through this script.
+- **FarmHQ** was backed up to `~/Backups/farmhq-2026-12-07` on the Mac before its server was reused: a `pg_dumpall`, `/opt/farmhq` and its Docker volumes, and its two app images.
+- **The launch database** (`~/Backups/neponix-launch/`) was built on the Mac: migrations, then `seed:curriculum`. The seed's staff identities stay as suspended authors with no password and no role.
+
+**Move to the Arm server** when the retry agent announces it (it no longer deploys by itself while the micro is live):
+1. Provision it: `bash deploy/oci-provision-vm.sh <arm-ip>` (it builds there; Arm has the memory).
+2. On the micro: `bash deploy/backup.sh`; copy the newest dump and the `media` volume to the Arm server; restore them there.
+3. Point the domain (or the new `sslip.io` address) at the Arm server, check it, then stop the micro's stack. Delete `~/.oci/neponix-micro.txt`.
+
 ## Launch: how it happens
 
 1. **Founder, once:** stop the NoteSwift retry agent so it stops competing for the same Arm allowance (D-119). This only unloads it; nothing is deleted:

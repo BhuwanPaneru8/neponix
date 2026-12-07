@@ -11,6 +11,8 @@ COPY apps/student/package.json apps/student/
 COPY apps/studio/package.json apps/studio/
 RUN npm ci
 COPY tsconfig.base.json ./
+# The student and Studio builds read the Content-Security-Policy from here (vite.config.ts).
+COPY deploy/csp.json deploy/csp.json
 COPY packages packages
 COPY apps/student apps/student
 COPY apps/studio apps/studio

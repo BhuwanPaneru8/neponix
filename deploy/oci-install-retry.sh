@@ -73,7 +73,13 @@ if [[ "$INSTANCE_ID" == ocid1.instance* ]]; then
     DASHED_IP="${PUBLIC_IP//./-}"
     APP_DOMAIN="${DASHED_IP}.sslip.io"
     STUDIO_DOMAIN="studio.${DASHED_IP}.sslip.io"
-    if bash "$REPO_DIR/deploy/oci-provision-vm.sh" "$PUBLIC_IP" "$APP_DOMAIN" "$STUDIO_DOMAIN" >> "$PROVISION_LOG" 2>&1; then
+    # While Neponix is live on the 1 GB micro (D-127), the Arm server is announced, not deployed:
+    # moving the live database to it is a deliberate step (operations runbook, "Move to the Arm server").
+    if [ -f "$OCI_DIR/neponix-micro.txt" ]; then
+      echo "$(date '+%Y-%m-%d %H:%M:%S') Arm server ready at $PUBLIC_IP; Neponix is on the micro, so it was not deployed" >> "$PROVISION_LOG"
+      osascript -e "display notification \"Arm server ready at $PUBLIC_IP: time to move Neponix off the micro\" with title \"Neponix upgrade ready\" sound name \"Glass\"" 2>/dev/null || true
+      launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+    elif bash "$REPO_DIR/deploy/oci-provision-vm.sh" "$PUBLIC_IP" "$APP_DOMAIN" "$STUDIO_DOMAIN" >> "$PROVISION_LOG" 2>&1; then
       (
         umask 077
         cat > "$SERVER_INFO" <<INFO

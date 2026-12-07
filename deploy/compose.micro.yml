@@ -1,0 +1,37 @@
+# Overrides for a 1 GB server such as Oracle's free VM.Standard.E2.1.Micro (D-127).
+# deploy.sh adds this file automatically when the VM has under 2 GB of RAM.
+# The images are built on the Mac (deploy/ship-images.sh), never on the VM.
+# Caps (not reservations): Postgres 256 MB, API 448 MB, Caddy 160 MB; Ubuntu + Docker ~250 MB; 2-4 GB swap.
+# Measured 2026-12-07 with the launch data: 2,550 page requests, 20 at a time, no errors, p95 126 ms (on a Mac).
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - wal_buffers=4MB
+      - -c
+      - max_wal_size=512MB
+      - -c
+      - max_connections=40 # API pool is 20, plus migrations, backups and psql
+    mem_limit: 256m
+
+  api:
+    environment:
+      NODE_OPTIONS: --max-old-space-size=320
+    mem_limit: 448m # peaked at 125 MB in the same test
+
+  web:
+    mem_limit: 160m # Caddy peaked at 93 MB serving every public page 20 at a time
+
+  tools:
+    environment:
+      NODE_OPTIONS: --max-old-space-size=320
+    mem_limit: 448m
