@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 DEST="${BACKUP_DIR:-/var/backups/neponix}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-DC=(docker compose -f deploy/compose.yml --env-file "${ENV_FILE:-deploy/.env.production}")
+DC=(bash deploy/dc.sh)
 
 "${DC[@]}" exec -T postgres pg_dump -U neponix -d neponix -Fc > "$DEST/db-$STAMP.dump"
 "${DC[@]}" exec -T api tar -C /data -czf - media > "$DEST/media-$STAMP.tar.gz"

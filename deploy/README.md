@@ -71,7 +71,7 @@ cp deploy/.env.production.example deploy/.env.production
 # fill in domains, email, and two random secrets (openssl rand ...), then:
 chmod 600 deploy/.env.production
 bash deploy/deploy.sh
-docker compose -f deploy/compose.yml --env-file deploy/.env.production run --rm tools \
+bash deploy/dc.sh run --rm tools \
   node dist/scripts/create-staff.js --email <you> --name "<name>" --role owner   # prints a one-time password
 bash deploy/backup.sh && bash deploy/restore-test.sh
 ```
@@ -99,8 +99,8 @@ Either way, only **committed** code is deployed.
 | Task | Command (on the VM, in the repo folder) |
 |---|---|
 | Deploy the latest `main` | `bash deploy/deploy.sh` |
-| Logs | `docker compose -f deploy/compose.yml --env-file deploy/.env.production logs -f api` |
-| Draw first-page previews for files uploaded before D-086 (once; safe to repeat) | `docker compose -f deploy/compose.yml --env-file deploy/.env.production exec api node dist/scripts/read-documents.js` |
+| Logs | `bash deploy/dc.sh logs -f api` |
+| Draw first-page previews for files uploaded before D-086 (once; safe to repeat) | `bash deploy/dc.sh exec api node dist/scripts/read-documents.js` |
 | Restore test (monthly) | `bash deploy/restore-test.sh` |
 | Roll back | `git checkout <previous-sha> && SKIP_PULL=1 bash deploy/deploy.sh`. Migrations only add things (D-058), so older code runs on the newer schema |
 

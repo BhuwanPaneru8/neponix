@@ -4,17 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ENV_FILE="${ENV_FILE:-deploy/.env.production}"
 [ -f "$ENV_FILE" ] || { echo "Missing $ENV_FILE (copy deploy/.env.production.example)"; exit 1; }
-COMPOSE_FILES=(-f deploy/compose.yml)
-# A server with under 2 GB of RAM (Oracle's free AMD micro, D-127) gets the small-memory settings
-# and runs images built on the Mac (deploy/ship-images.sh) instead of building them itself.
+# A server with under 2 GB of RAM (Oracle's free AMD micro, D-127) runs images built on the Mac
+# (deploy/ship-images.sh) instead of building them; deploy/dc.sh adds its small-memory settings.
 MEM_MB="$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 99999)"
 MICRO=0
 if [ "${MICRO_MODE:-auto}" = "1" ] || { [ "${MICRO_MODE:-auto}" = "auto" ] && [ "$MEM_MB" -lt 2048 ]; }; then
   MICRO=1
-  COMPOSE_FILES+=(-f deploy/compose.micro.yml)
 fi
 BUILD="${BUILD:-$([ "$MICRO" = 1 ] && echo 0 || echo 1)}"
-DC=(docker compose "${COMPOSE_FILES[@]}" --env-file "$ENV_FILE")
+export ENV_FILE
+DC=(bash deploy/dc.sh)
 
 if [ "${SKIP_PULL:-0}" != "1" ]; then git pull --ff-only; fi
 export APP_VERSION

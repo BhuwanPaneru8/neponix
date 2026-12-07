@@ -27,6 +27,7 @@ Until Hyderabad has Arm capacity, Neponix runs on a free `VM.Standard.E2.1.Micro
   bash deploy/ship-images.sh ubuntu@<ip> <APP_DOMAIN>
   ```
   It builds both images for `linux/amd64` from a clean copy of `origin/main`, loads them on the server, checks out the same commit there and runs `deploy.sh` without building. The site address is built into the web image, so a domain change also goes through this script.
+- **Every other compose command goes through `bash deploy/dc.sh …`** (status, logs, `run --rm tools …`). A plain `docker compose -f deploy/compose.yml …` leaves out the small-memory file, and any command that starts a container then recreates Postgres and the API without their memory caps (it happened once, 2026-12-07).
 - **FarmHQ** was backed up to `~/Backups/farmhq-2026-12-07` on the Mac before its server was reused: a `pg_dumpall`, `/opt/farmhq` and its Docker volumes, and its two app images.
 - **The launch database** (`~/Backups/neponix-launch/`) was built on the Mac: migrations, then `seed:curriculum`. The seed's staff identities stay as suspended authors with no password and no role.
 
@@ -51,7 +52,7 @@ Until Hyderabad has Arm capacity, Neponix runs on a free `VM.Standard.E2.1.Micro
    - Watch progress: `tail -f ~/.oci/neponix-launch.log ~/.oci/neponix-provision.log`.
 3. **Founder, after launch:** create the owner account in your own terminal. It prints a one-time password, so run it yourself and don't paste the output anywhere:
    ```bash
-   ssh -i ~/.ssh/neponix_oracle ubuntu@<ip> "cd ~/neponix && docker compose -f deploy/compose.yml --env-file deploy/.env.production run --rm tools node dist/scripts/create-staff.js --email <your email> --name '<your name>' --role owner"
+   ssh -i ~/.ssh/neponix_oracle ubuntu@<ip> "cd ~/neponix && bash deploy/dc.sh run --rm tools node dist/scripts/create-staff.js --email <your email> --name '<your name>' --role owner"
    ```
    Sign in to Studio and change the password.
 4. **Check that launch worked:**
@@ -75,21 +76,21 @@ The web image is rebuilt because the site address is built into it (`VITE_SITE_U
 | Task | Command |
 |---|---|
 | Deploy the latest `main` | `bash deploy/deploy.sh` |
-| API logs | `docker compose -f deploy/compose.yml --env-file deploy/.env.production logs -f --tail 200 api` |
-| Status | `docker compose -f deploy/compose.yml --env-file deploy/.env.production ps` |
+| API logs | `bash deploy/dc.sh logs -f --tail 200 api` |
+| Status | `bash deploy/dc.sh ps` |
 | Backup now | `bash deploy/backup.sh` |
 | Restore test (monthly; first Monday) | `bash deploy/restore-test.sh` |
 | Roll back code | `git checkout <previous-sha> && SKIP_PULL=1 bash deploy/deploy.sh` (migrations only add things, D-058) |
 
 ## When things go wrong
 
-- **Site down, VM up:** check `docker compose … ps`, then the API logs. Running `bash deploy/deploy.sh` again with `SKIP_PULL=1` restarts everything and re-checks health.
+- **Site down, VM up:** check `bash deploy/dc.sh ps`, then the API logs. Running `bash deploy/deploy.sh` again with `SKIP_PULL=1` restarts everything and re-checks health.
 - **Certificate errors:** Caddy logs (`logs web`). Usually DNS doesn't point at the VM yet, or ports 80/443 are closed in the security list.
 - **Restoring real data (destroys the current database; only after a failure):**
-  1. Stop the API: `docker compose … stop api`.
-  2. Restore: `docker compose … exec -T postgres pg_restore -U neponix -d neponix --clean --if-exists --no-owner < /var/backups/neponix/db-<stamp>.dump`.
+  1. Stop the API: `bash deploy/dc.sh stop api`.
+  2. Restore: `bash deploy/dc.sh exec -T postgres pg_restore -U neponix -d neponix --clean --if-exists --no-owner < /var/backups/neponix/db-<stamp>.dump`.
   3. Start the API again with `bash deploy/deploy.sh` (`SKIP_PULL=1`).
-  4. Restore media if needed: `docker compose … exec -T api tar -C /data -xzf - < /var/backups/neponix/media-<stamp>.tar.gz`.
+  4. Restore media if needed: `bash deploy/dc.sh exec -T api tar -C /data -xzf - < /var/backups/neponix/media-<stamp>.tar.gz`.
 
   Offsite copies: `rclone copy neponix-offsite:neponix-backups/<file> /var/backups/neponix/`.
 - **VM lost or reclaimed:** create a new one (`deploy/oci-launch.sh`), provision it (`deploy/oci-provision-vm.sh <ip>`), then restore the latest offsite dump as above. Keep the tenancy on Pay As You Go so Oracle doesn't reclaim an "idle" VM.

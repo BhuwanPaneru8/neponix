@@ -3,7 +3,7 @@
 # counts key tables, then drops it. Production data is never touched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-DC=(docker compose -f deploy/compose.yml --env-file "${ENV_FILE:-deploy/.env.production}")
+DC=(bash deploy/dc.sh)
 LATEST="$(ls -1t "${BACKUP_DIR:-/var/backups/neponix}"/db-*.dump | head -1)"
 echo "Restoring $LATEST into restore_test"
 "${DC[@]}" exec -T postgres psql -U neponix -d postgres -c "DROP DATABASE IF EXISTS restore_test" -c "CREATE DATABASE restore_test"

@@ -93,5 +93,5 @@ Neponix is LIVE (100% Always Free):
   Studio:    https://$STUDIO_DOMAIN
 
 Create your owner staff account (prints a one-time password in your terminal):
-  ssh -i "$SSH_KEY" ubuntu@$PUBLIC_IP "cd ~/neponix && docker compose -f deploy/compose.yml --env-file deploy/.env.production run --rm tools node dist/scripts/create-staff.js --email $ACME_EMAIL --name 'Founder' --role owner"
+  ssh -i "$SSH_KEY" ubuntu@$PUBLIC_IP "cd ~/neponix && bash deploy/dc.sh run --rm tools node dist/scripts/create-staff.js --email $ACME_EMAIL --name 'Founder' --role owner"
 SUMMARY
