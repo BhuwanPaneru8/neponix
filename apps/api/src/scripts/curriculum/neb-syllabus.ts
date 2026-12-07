@@ -1,6 +1,7 @@
 import type { AuthUser } from "../../lib/auth.js";
 import type { AcademicsService } from "../../modules/academics/service.js";
 import { ensureNode, type SeedStats } from "./helpers.js";
+import { NEB_CLASS_11_EXTRA_NODES, NEB_CLASS_12_EXTRA_NODES } from "./neb-extra-subjects.js";
 import type { SeeSyllabusResult, SyllabusNodeDef } from "./see-syllabus.js";
 
 const CLASS_11_NODES: SyllabusNodeDef[] = [
@@ -532,7 +533,7 @@ export const ensureNebClass11Syllabus = (academics: AcademicsService, admin: Aut
     "एनईबी कक्षा ११",
     "NEB Class 11",
     "CDC-2076",
-    CLASS_11_NODES,
+    [...CLASS_11_NODES, ...NEB_CLASS_11_EXTRA_NODES],
     stats,
   );
 
@@ -544,6 +545,6 @@ export const ensureNebClass12Syllabus = (academics: AcademicsService, admin: Aut
     "एनईबी कक्षा १२",
     "NEB Class 12",
     "CDC-2076",
-    CLASS_12_NODES,
+    [...CLASS_12_NODES, ...NEB_CLASS_12_EXTRA_NODES],
     stats,
   );

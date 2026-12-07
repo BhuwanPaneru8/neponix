@@ -954,6 +954,22 @@ export const SEE_SYLLABUS_NODES: SyllabusNodeDef[] = [
     titleNe: "एकाइ ३.३: QBASIC मा फाइल ह्यान्डलिङ",
     titleEn: "Unit 3.3: File Handling in QBASIC",
   },
+
+  // 10–11. Optional subjects that so far hold Neponix model papers only (D-118, D-128)
+  {
+    code: "health-physical-education",
+    parentCode: null,
+    kind: "subject",
+    titleNe: "स्वास्थ्य तथा शारीरिक शिक्षा",
+    titleEn: "Health and Physical Education",
+  },
+  {
+    code: "population-education",
+    parentCode: null,
+    kind: "subject",
+    titleNe: "जनसङ्ख्या शिक्षा",
+    titleEn: "Population Education",
+  },
 ];
 
 export async function ensureSeeSyllabus(
