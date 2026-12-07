@@ -132,15 +132,171 @@ const plain = (path: string, noindex = false): RenderedPage => ({
 
 const isNotFound = (e: unknown) => e instanceof AppError && e.status === 404;
 
-/** Pages the app knows that hold no syllabus content: the plain shell, indexed or not. */
-const STATIC_PAGES = new Set(["/exams", "/about", "/privacy", "/help"]);
+const NEPAL_FAQS: readonly { qNe: string; qEn: string; aNe: string; aEn: string }[] = [
+  {
+    qEn: "Is Neponix 100% free for students in Nepal?",
+    qNe: "के Neponix नेपालका विद्यार्थीहरूका लागि पूर्ण रूपमा निःशुल्क छ?",
+    aEn: "Yes. Every lesson, solved example, key-point note, practice question, downloadable PDF, and timed mock exam on Neponix is 100% free with no paywall.",
+    aNe: "हो। Neponix का सबै पाठ, हल गरिएका उदाहरण, मुख्य नोट्स, अभ्यास प्रश्न, PDF फाइल र टाइम्ड मोडल परीक्षा पूर्ण रूपमा निःशुल्क छन्।",
+  },
+  {
+    qEn: "Which classes and Nepal exams are covered on Neponix?",
+    qNe: "Neponix मा कुन-कुन कक्षा र परीक्षाको तयारी समेटिएको छ?",
+    aEn: "Neponix covers Grades 1–5 Primary, BLE Grade 8, SEE Grade 10, NEB Class 11 & 12 (Science, Management, Computer, Languages), Loksewa GK/IQ & NRB/RBB Banking, IOE/CEE/CMAT/CTEVT entrance, Bachelor IT/Management, Nepal Driving License Likhit, and coding/English skills.",
+    aNe: "Neponix मा कक्षा १–५, BLE कक्षा ८, SEE कक्षा १०, NEB कक्षा ११ र १२, लोकसेवा GK/IQ र बैंकिङ, IOE/CEE/CMAT/CTEVT प्रवेश परीक्षा, स्नातक (CSIT/BBS/BBA), ड्राइभिङ लाइसेन्स लिखित परीक्षा, अंग्रेजी र कोडिङ सीप समेटिएका छन्।",
+  },
+  {
+    qEn: "Does Neponix support both Nepali and English languages?",
+    qNe: "के Neponix मा नेपाली र अंग्रेजी दुवै भाषामा पढ्न सकिन्छ?",
+    aEn: "Yes. All structured lessons, notes, worked examples, and practice questions are bilingual in Nepali (Devanagari) and English, and you can switch languages anytime.",
+    aNe: "सकिन्छ। सबै पाठ, नोट्स, उदाहरण र अभ्यास प्रश्न नेपाली र अंग्रेजी दुवै भाषामा उपलब्ध छन् र जुनसुकै बेला भाषा बदल्न सकिन्छ।",
+  },
+  {
+    qEn: "Does Neponix work on slow mobile data or offline?",
+    qNe: "के यो कम गतिको मोबाइल इन्टरनेट वा अफलाइनमा पनि चल्छ?",
+    aEn: "Yes. Neponix is lightweight and mobile-first, caches visited lessons in the browser as a PWA, and saves practice progress on your device before syncing.",
+    aNe: "चल्छ। Neponix हल्का र मोबाइल-मैत्री छ; पढेका पाठहरू PWA मार्फत अफलाइनमा पनि खुल्छन् र अभ्यासको प्रगति डिभाइसमै सुरक्षित रहन्छ।",
+  },
+  {
+    qEn: "How do timed mock exams and instant grading work?",
+    qNe: "टाइम्ड मोडल परीक्षा र तुरुन्तै नतिजा जाँच्ने प्रणाली कसरी काम गर्छ?",
+    aEn: "Every mock paper runs with an exam timer, marks answers immediately on submission, shows Nepali and English step-by-step explanations, and records past attempts for revision.",
+    aNe: "हरेक मोडल परीक्षामा टाइमर चल्छ, बुझाउने बित्तिकै अङ्क र नेपाली/अंग्रेजी व्याख्या देखिन्छ, र दोहोर्याएर अभ्यास गर्न सकिन्छ।",
+  },
+];
+
+function aboutPage(siteUrl: string): RenderedPage {
+  const crumbs = breadcrumbs([{ name: "About · बारेमा", href: "/about" }], siteUrl);
+  const title = "About Neponix · Neponix बारे";
+  const description = clip(
+    "Neponix is Nepal's free bilingual learning platform covering Grades 1–12, BLE, SEE, NEB, Loksewa, IOE/CEE/CMAT, Bachelor, Coding & Practical Skills.",
+  );
+  const subtitle =
+    "नेपालको निःशुल्क डिजिटल सिकाइ केन्द्र — कक्षा १–१२, SEE, NEB, लोकसेवा, प्रवेश परीक्षा र व्यावहारिक सीप नेपाली र अंग्रेजीमा।";
+  const highlights = linkList([
+    { href: "/subjects", text: "Browse All Programs & Subjects · सबै विषय र कक्षाहरू हेर्नुहोस्" },
+    { href: "/exams", text: "Timed Practice Mock Exams · टाइम्ड मोडल परीक्षाहरू" },
+    { href: "/classes/see-grade-10", text: "SEE Grade 10 Hub · कक्षा १० SEE तयारी" },
+    { href: "/classes/nepal-entrance-loksewa", text: "Loksewa, IOE/CEE & Driving Likhit · लोकसेवा र प्रवेश" },
+  ]);
+  return {
+    status: 200,
+    title,
+    description,
+    path: "/about",
+    noindex: false,
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "AboutPage",
+        name: title,
+        description,
+        url: `${siteUrl}/about`,
+        inLanguage: ["ne", "en"],
+        mainEntity: {
+          "@type": "EducationalOrganization",
+          name: "Neponix",
+          url: siteUrl,
+          areaServed: { "@type": "Country", name: "Nepal" },
+        },
+      },
+    ],
+    body: article(
+      crumbs.html,
+      title,
+      subtitle,
+      `<p>${escapeHtml(description)}</p>${section("Explore Neponix · प्रमुख खण्डहरू", highlights)}`,
+    ),
+  };
+}
+
+function helpPage(siteUrl: string): RenderedPage {
+  const crumbs = breadcrumbs([{ name: "Help & FAQ · सहयोग", href: "/help" }], siteUrl);
+  const title = "Help & FAQ · सहयोग र प्रश्नोत्तर";
+  const description = clip(
+    "Frequently asked questions about Neponix in Nepal: free access, Grades 1–12, SEE, NEB, Loksewa, IOE/CEE, Driving License Likhit, bilingual toggle & offline PWA.",
+  );
+  const faqHtml = `<dl>${NEPAL_FAQS.map(
+    (f) =>
+      `<dt><strong>${escapeHtml(f.qEn)}</strong> (${escapeHtml(f.qNe)})</dt><dd>${escapeHtml(f.aEn)} ${escapeHtml(f.aNe)}</dd>`,
+  ).join("")}</dl>`;
+  return {
+    status: 200,
+    title,
+    description,
+    path: "/help",
+    noindex: false,
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        name: title,
+        url: `${siteUrl}/help`,
+        inLanguage: ["ne", "en"],
+        mainEntity: NEPAL_FAQS.map((f) => ({
+          "@type": "Question",
+          name: `${f.qEn} (${f.qNe})`,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: `${f.aEn} ${f.aNe}`,
+          },
+        })),
+      },
+    ],
+    body: article(
+      crumbs.html,
+      title,
+      "नेपालका विद्यार्थी र परीक्षार्थीका सामान्य प्रश्न र उत्तर। Common questions for students and exam candidates across Nepal.",
+      section("Frequently Asked Questions · सोधिने प्रश्नहरू", faqHtml),
+    ),
+  };
+}
+
+function privacyPage(siteUrl: string): RenderedPage {
+  const crumbs = breadcrumbs([{ name: "Privacy · गोपनीयता", href: "/privacy" }], siteUrl);
+  const title = "Privacy · गोपनीयता";
+  const description = clip(
+    "Neponix privacy promise: device-first learning progress, optional account sync, zero ads and zero sale of student or teacher data.",
+  );
+  const points = linkList([
+    { href: "/subjects", text: "Start learning without mandatory sign-up · खाता नबनाई पढ्न सुरु गर्नुहोस्" },
+    { href: "/help", text: "Read Help & FAQ · सहयोग र प्रश्नोत्तर हेर्नुहोस्" },
+  ]);
+  return {
+    status: 200,
+    title,
+    description,
+    path: "/privacy",
+    noindex: false,
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: title,
+        description,
+        url: `${siteUrl}/privacy`,
+        inLanguage: ["ne", "en"],
+        publisher: { "@type": "EducationalOrganization", name: "Neponix", url: siteUrl },
+      },
+    ],
+    body: article(
+      crumbs.html,
+      title,
+      "तपाईंको सिकाइ प्रगति पहिले डिभाइसमै सुरक्षित रहन्छ; विज्ञापन र डेटा बिक्री शून्य छ।",
+      `<p>${escapeHtml(description)}</p>${section("Quick Links · उपयोगी लिङ्कहरू", points)}`,
+    ),
+  };
+}
 
 /** Walks an outline to the program that owns a curriculum. */
 async function programOf(learn: Learn, curriculumId: string): Promise<CatalogProgram | undefined> {
   return (await learn.catalog()).programs.find((p) => p.curriculumId === curriculumId);
 }
 
-async function classesPage(learn: Learn, path: string): Promise<RenderedPage> {
+async function classesPage(learn: Learn, path: string, siteUrl: string): Promise<RenderedPage> {
   const { programs } = await learn.catalog();
   const sections: string[] = [];
   for (const program of programs) {
@@ -151,18 +307,81 @@ async function classesPage(learn: Learn, path: string): Promise<RenderedPage> {
       )}</section>`,
     );
   }
+  const subtitle =
+    "Free bilingual lessons, notes, solved examples & practice for Grades 1–12, BLE, SEE, NEB, Loksewa, IOE/CEE, Bachelor & practical skills in Nepal. कक्षा १–१२, SEE, NEB, लोकसेवा र जीवनोपयोगी सीप — नि:शुल्क।";
+  const ld: Record<string, unknown>[] = [
+    {
+      "@context": "https://schema.org",
+      "@type": "EducationalOrganization",
+      name: "Neponix",
+      url: siteUrl,
+      logo: `${siteUrl}/icons/icon-512.png`,
+      description:
+        "Bilingual (Nepali & English) topic-by-topic learning platform covering Grades 1–12, BLE, SEE, NEB, Loksewa, IOE/CEE, Programming & Life Skills across Nepal.",
+      areaServed: { "@type": "Country", name: "Nepal" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "Neponix",
+      url: siteUrl,
+      inLanguage: ["ne", "en"],
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${siteUrl}/subjects?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+  ];
   return {
     status: 200,
     title: path === "/subjects" ? "Subjects · विषयहरू" : null,
-    description: null,
+    description: clip(
+      "Free topic-by-topic lessons, solved examples & practice in Nepali and English for Grades 1–12, BLE, SEE, NEB, Loksewa, IOE/CEE, Programming & Life Skills on Neponix.",
+    ),
     path,
     noindex: false,
-    jsonLd: [],
+    jsonLd: ld,
+    body: article("", path === "/subjects" ? "Subjects · विषयहरू" : "Neponix", subtitle, sections.join("")),
+  };
+}
+
+async function examsPage(learn: Learn, siteUrl: string): Promise<RenderedPage> {
+  const { programs } = await learn.catalog();
+  const crumbs = breadcrumbs([{ name: "Exams & Practice Mocks", href: "/exams" }], siteUrl);
+  const programLinks = linkList(
+    programs.map((p) => ({ href: classHref(p), text: `${p.nameEn} (${p.nameNe})` })),
+  );
+  const subtitle =
+    "Timed auto-graded mock tests & exam prep across Nepal: SEE, NEB Class 11–12, BLE Class 8, Loksewa GK/IQ, Banking (NRB/RBB), IOE, CEE, CMAT, CTEVT, English & Coding.";
+  const description = clip(
+    "Free timed practice mock exams in Nepali & English for SEE, NEB Class 11–12, BLE Class 8, Loksewa, NRB/RBB Banking, IOE, CEE, CMAT, CTEVT & Primary school on Neponix.",
+  );
+  const ld = [
+    crumbs.ld,
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "Neponix Exams & Timed Practice Mocks",
+      description,
+      url: `${siteUrl}/exams`,
+      inLanguage: ["ne", "en"],
+      isAccessibleForFree: true,
+      provider: { "@type": "EducationalOrganization", name: "Neponix", url: siteUrl },
+    },
+  ];
+  return {
+    status: 200,
+    title: "Exams & Timed Practice Mocks · परीक्षा र नमुना अभ्यास",
+    description,
+    path: "/exams",
+    noindex: false,
+    jsonLd: ld,
     body: article(
-      "",
-      path === "/subjects" ? "Subjects · विषयहरू" : "Neponix",
-      "SEE and Class 11–12 lessons, notes, solved examples, model papers and practice, free. नि:शुल्क।",
-      sections.join(""),
+      crumbs.html,
+      "Exams & Timed Practice Mocks · परीक्षा र नमुना अभ्यास",
+      subtitle,
+      section("Programs & Exam Tracks · परीक्षा तथा कार्यक्रमहरू", programLinks),
     ),
   };
 }
@@ -186,6 +405,18 @@ async function classPage(learn: Learn, code: string, siteUrl: string): Promise<R
     )
     .join("");
   const subjects = outline.subjects.map(en).join(", ");
+  const itemListLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name,
+    numberOfItems: outline.subjects.length,
+    itemListElement: outline.subjects.map((s, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: both(s),
+      url: `${siteUrl}${subjectHref(s)}`,
+    })),
+  };
   return {
     status: 200,
     title: `${name}: notes, model papers and practice`,
@@ -194,7 +425,7 @@ async function classPage(learn: Learn, code: string, siteUrl: string): Promise<R
     ),
     path: classHref(program),
     noindex: false,
-    jsonLd: [crumbs.ld],
+    jsonLd: [crumbs.ld, itemListLd],
     body: article(crumbs.html, name, `${program.nameNe} · ${program.versionLabel}`, content),
   };
 }
@@ -214,15 +445,32 @@ async function subjectPage(learn: Learn, id: string, siteUrl: string): Promise<R
   );
   const files = page.items.filter((i) => i.kind === "document");
   const chapters = page.children.map((c) => ({ href: chapterHref(c), text: both(c) }));
+  const description = clip(
+    `${en(subject)} for ${name}: ${page.children.map(en).join(", ")}. Notes, solved examples, model papers and practice, free on Neponix.`,
+  );
+  const courseLd = {
+    "@context": "https://schema.org",
+    "@type": "Course",
+    name: both(subject),
+    description,
+    educationalLevel: name,
+    inLanguage: ["ne", "en"],
+    isAccessibleForFree: true,
+    url: `${siteUrl}${subjectHref(subject)}`,
+    provider: { "@type": "EducationalOrganization", name: "Neponix", url: siteUrl },
+    hasPart: page.children.map((c) => ({
+      "@type": "LearningResource",
+      name: both(c),
+      url: `${siteUrl}${chapterHref(c)}`,
+    })),
+  };
   return {
     status: 200,
     title: `${both(subject)}: chapters, notes and model papers · ${name}`,
-    description: clip(
-      `${en(subject)} for ${name}: ${page.children.map(en).join(", ")}. Notes, solved examples, model papers and practice, free on Neponix.`,
-    ),
+    description,
     path: subjectHref(subject),
     noindex: false,
-    jsonLd: [crumbs.ld],
+    jsonLd: [crumbs.ld, courseLd],
     body: article(
       crumbs.html,
       both(subject),
@@ -251,16 +499,29 @@ async function chapterPage(learn: Learn, id: string, siteUrl: string): Promise<R
   const examples = res.examples.map((e) => localizedHtml(e.item.body)).join("");
   const firstNote = res.notes[0] ? firstText(res.notes[0].item.body) : "";
   const subjectName = subject ? en(subject) : "";
+  const description = clip(
+    firstNote ||
+      `${en(res.chapter)} (${subjectName}, ${name}): key points, solved examples, ${res.practice.total} practice questions and files, free on Neponix.`,
+  );
+  const chapterLd = {
+    "@context": "https://schema.org",
+    "@type": "LearningResource",
+    name: both(res.chapter),
+    learningResourceType: "Chapter",
+    educationalLevel: name,
+    inLanguage: ["ne", "en"],
+    isAccessibleForFree: true,
+    url: `${siteUrl}${chapterHref(res.chapter)}`,
+    ...(subjectName ? { about: subjectName } : {}),
+    provider: { "@type": "EducationalOrganization", name: "Neponix", url: siteUrl },
+  };
   return {
     status: 200,
     title: `${both(res.chapter)}: notes, solved examples and practice · ${subjectName} ${name}`.trim(),
-    description: clip(
-      firstNote ||
-        `${en(res.chapter)} (${subjectName}, ${name}): key points, solved examples, ${res.practice.total} practice questions and files, free on Neponix.`,
-    ),
+    description,
     path: chapterHref(res.chapter),
     noindex: false,
-    jsonLd: [crumbs.ld],
+    jsonLd: [crumbs.ld, chapterLd],
     body: article(
       crumbs.html,
       both(res.chapter),
@@ -306,7 +567,7 @@ async function topicPage(learn: Learn, id: string, siteUrl: string): Promise<Ren
       isAccessibleForFree: true,
       url: `${siteUrl}${topicHref(page.node)}`,
       ...(subjectName ? { about: subjectName } : {}),
-      provider: { "@type": "Organization", name: "Neponix", url: siteUrl },
+      provider: { "@type": "EducationalOrganization", name: "Neponix", url: siteUrl },
     });
   }
   return {
@@ -402,7 +663,7 @@ async function filePage(learn: Learn, id: string, siteUrl: string): Promise<Rend
           encodingFormat: "application/pdf",
           contentSize: `${file.bytes} bytes`,
         },
-        provider: { "@type": "Organization", name: "Neponix", url: siteUrl },
+        provider: { "@type": "EducationalOrganization", name: "Neponix", url: siteUrl },
       },
     ],
     body: article(
@@ -423,9 +684,12 @@ export async function renderPage(learn: Learn, rawPath: string, siteUrl: string)
   const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : rawPath;
   if (PRIVATE_PATHS.some((p) => path === p.replace(/\/$/, "") || path.startsWith(p)))
     return plain(path, true);
-  if (STATIC_PAGES.has(path)) return plain(path);
+  if (path === "/about") return aboutPage(base);
+  if (path === "/help") return helpPage(base);
+  if (path === "/privacy") return privacyPage(base);
   try {
-    if (path === "/" || path === "/subjects") return await classesPage(learn, path);
+    if (path === "/" || path === "/subjects") return await classesPage(learn, path, base);
+    if (path === "/exams") return await examsPage(learn, base);
     const [, section, rawId, extra] = path.split("/");
     if (extra !== undefined || !rawId) return NOT_FOUND;
     let id: string;
@@ -462,10 +726,12 @@ export function injectPage(template: string, page: RenderedPage, siteUrl: string
     const full = `${page.title} · Neponix`;
     html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(full)}</title>`);
     replaceMeta("property", "og:title", full);
+    replaceMeta("name", "twitter:title", full);
   }
   if (page.description) {
     replaceMeta("name", "description", page.description);
     replaceMeta("property", "og:description", page.description);
+    replaceMeta("name", "twitter:description", page.description);
   }
   if (page.path) {
     const url = `${base}${page.path}`;
@@ -479,7 +745,9 @@ export function injectPage(template: string, page: RenderedPage, siteUrl: string
     html = html.replace(/\s*<link rel="canonical" href="[^"]*"\s*\/?>/, "");
   }
   if (page.image) {
-    replaceMeta("property", "og:image", `${base}${page.image.path}`);
+    const imageUrl = `${base}${page.image.path}`;
+    replaceMeta("property", "og:image", imageUrl);
+    replaceMeta("name", "twitter:image", imageUrl);
     replaceMeta("property", "og:image:width", String(page.image.width));
     replaceMeta("property", "og:image:height", String(page.image.height));
     replaceMeta("property", "og:image:alt", page.image.alt);

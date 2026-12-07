@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clip, localizedHtml } from "../src/modules/seo/html.js";
-import { injectPage, type RenderedPage } from "../src/modules/seo/pages.js";
+import { injectPage, type RenderedPage, renderPage } from "../src/modules/seo/pages.js";
 
 const SHELL = `<html><head>
     <meta name="description" content="Site" />
@@ -35,8 +35,12 @@ describe("rendered pages (D-084)", () => {
       "https://neponix.example/",
     );
     expect(html).toContain("<title>Sets &amp; subsets · Neponix</title>");
+    expect(html).toContain('<meta name="twitter:title" content="Sets &amp; subsets · Neponix" />');
     expect(html).toContain('<meta name="description" content="Union &quot;and&quot; intersection" />');
     expect(html).toContain('<meta property="og:description" content="Union &quot;and&quot; intersection" />');
+    expect(html).toContain(
+      '<meta name="twitter:description" content="Union &quot;and&quot; intersection" />',
+    );
     expect(html).toContain('<link rel="canonical" href="https://neponix.example/chapters/abc" />');
     expect(html).toContain('<meta property="og:url" content="https://neponix.example/chapters/abc" />');
     expect(html).toContain('<div id="root"><main>Read me</main></div>');
@@ -86,5 +90,162 @@ describe("rendered pages (D-084)", () => {
     const long = clip("word ".repeat(60), 40);
     expect(long.length).toBeLessThanOrEqual(40);
     expect(long.endsWith("word…")).toBe(true);
+  });
+
+  it("emits EducationalOrganization/WebSite, ItemList, Course, and LearningResource JSON-LD across route tiers", async () => {
+    const progId = "11111111-1111-4111-8111-111111111111";
+    const curId = "22222222-2222-4222-8222-222222222222";
+    const subId = "33333333-3333-4333-8333-333333333333";
+    const chId = "44444444-4444-4444-8444-444444444444";
+    const topicId = "55555555-5555-4555-8555-555555555555";
+    const counts = { lessons: 1, notes: 1, examples: 1, practice: 1, resources: 0 };
+    const subjectNode = {
+      id: subId,
+      curriculumId: curId,
+      parentId: null,
+      kind: "subject" as const,
+      code: "compulsory-mathematics",
+      titleNe: "अनिवार्य गणित",
+      titleEn: "Compulsory Mathematics",
+      position: 0,
+      status: "published" as const,
+    };
+    const chapterNode = {
+      id: chId,
+      curriculumId: curId,
+      parentId: subId,
+      kind: "chapter" as const,
+      code: "sets",
+      titleNe: "समूह",
+      titleEn: "Sets",
+      position: 0,
+      status: "published" as const,
+    };
+    const programObj = {
+      id: progId,
+      code: "see-grade-10",
+      nameNe: "कक्षा १० (SEE)",
+      nameEn: "SEE Grade 10",
+      curriculumId: curId,
+      versionLabel: "CDC 2081",
+    };
+    const mockLearn = {
+      catalog: async () => ({
+        programs: [programObj],
+      }),
+      outline: async () => ({
+        program: programObj,
+        subjects: [
+          {
+            ...subjectNode,
+            counts,
+            children: [
+              {
+                ...chapterNode,
+                counts,
+                children: [
+                  {
+                    id: topicId,
+                    curriculumId: curId,
+                    parentId: chId,
+                    kind: "topic" as const,
+                    code: "venn",
+                    titleNe: "भेन चित्र",
+                    titleEn: "Venn Diagrams",
+                    position: 0,
+                    status: "published" as const,
+                    counts,
+                    children: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      nodePage: async () => ({
+        node: { ...subjectNode, counts },
+        path: [],
+        children: [{ ...chapterNode, counts }],
+        items: [],
+      }),
+      chapterResources: async () => ({
+        chapter: { ...chapterNode, counts },
+        path: [
+          {
+            id: subId,
+            kind: "subject" as const,
+            code: subjectNode.code,
+            titleNe: subjectNode.titleNe,
+            titleEn: subjectNode.titleEn,
+          },
+        ],
+        topics: [
+          {
+            id: topicId,
+            curriculumId: curId,
+            kind: "topic" as const,
+            code: "venn",
+            titleNe: "भेन चित्र",
+            titleEn: "Venn Diagrams",
+            counts,
+          },
+        ],
+        notes: [],
+        examples: [],
+        files: [],
+        practice: { total: 1, pastPaper: 0 },
+      }),
+      filePage: async () => {
+        throw new Error("not used");
+      },
+    };
+
+    const home = await renderPage(mockLearn, "/", "https://neponix.example");
+    expect(home.description).toContain("Grades 1–12");
+    expect(home.jsonLd.some((d) => d["@type"] === "EducationalOrganization")).toBe(true);
+    const website = home.jsonLd.find((d) => d["@type"] === "WebSite");
+    expect(website?.potentialAction).toMatchObject({ "@type": "SearchAction" });
+
+    const cls = await renderPage(mockLearn, "/classes/see-grade-10", "https://neponix.example");
+    expect(cls.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "ItemList"]);
+
+    const subj = await renderPage(mockLearn, `/subjects/${subId}`, "https://neponix.example");
+    expect(subj.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "Course"]);
+    expect(subj.jsonLd[1]?.isAccessibleForFree).toBe(true);
+
+    const chap = await renderPage(mockLearn, `/chapters/${chId}`, "https://neponix.example");
+    expect(chap.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "LearningResource"]);
+    expect(chap.jsonLd[1]?.learningResourceType).toBe("Chapter");
+
+    const exams = await renderPage(mockLearn, "/exams", "https://neponix.example");
+    expect(exams.status).toBe(200);
+    expect(exams.noindex).toBe(false);
+    expect(exams.title).toContain("Exams");
+    expect(exams.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "CollectionPage"]);
+
+    const about = await renderPage(mockLearn, "/about", "https://neponix.example");
+    expect(about.status).toBe(200);
+    expect(about.noindex).toBe(false);
+    expect(about.title).toContain("About");
+    expect(about.description).toContain("Neponix");
+    expect(about.body).toContain("/subjects");
+    expect(about.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "AboutPage"]);
+
+    const help = await renderPage(mockLearn, "/help", "https://neponix.example");
+    expect(help.status).toBe(200);
+    expect(help.noindex).toBe(false);
+    expect(help.title).toContain("FAQ");
+    expect(help.body).toContain("<dl>");
+    expect(help.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "FAQPage"]);
+    expect(Array.isArray(help.jsonLd[1]?.mainEntity)).toBe(true);
+    expect((help.jsonLd[1]?.mainEntity as unknown[] | undefined)?.length).toBeGreaterThanOrEqual(5);
+
+    const privacy = await renderPage(mockLearn, "/privacy", "https://neponix.example");
+    expect(privacy.status).toBe(200);
+    expect(privacy.noindex).toBe(false);
+    expect(privacy.title).toContain("Privacy");
+    expect(privacy.description).toContain("privacy");
+    expect(privacy.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "WebPage"]);
   });
 });
