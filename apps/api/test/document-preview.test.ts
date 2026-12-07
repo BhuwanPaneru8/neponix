@@ -78,4 +78,15 @@ describe("reading a PDF's first page and text (D-086)", () => {
     // Unmapped non-Preeti noise with lots of symbols stays empty rather than polluting search.
     expect(extractSearchableText("2m2m] 4m4m{ 2m2m} 4m4m\\ 2m2m; 4m4m| 2m2m] 4m4m{")).toBe("");
   });
+
+  it("drops NUL and other control characters, which Postgres cannot store in JSON (D-128)", () => {
+    // pdf.js returns "\u0000" for some glyphs in Neponix's own Nepali kits; the asset insert then
+    // failed with 22P05 "\u0000 cannot be converted to text" and the PDF could not be uploaded.
+    const raw = "सामान्य लेखा \u0000 GAAP\u0000s and\u0007 the\u001f journal\tline\nnext";
+    const text = extractSearchableText(raw);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: checking that control characters are gone
+    expect(text).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/);
+    expect(text).toBe("सामान्य लेखा  GAAPs and the journal\tline\nnext");
+    expect(JSON.parse(JSON.stringify({ text }))).toEqual({ text });
+  });
 });

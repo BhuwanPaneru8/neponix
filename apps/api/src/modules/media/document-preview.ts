@@ -32,7 +32,11 @@ export function looksScrambled(text: string): boolean {
  * passes through; scrambled Preeti text is converted to Unicode Devanagari if it produces valid
  * Devanagari, or dropped to "" if it still looks like unreadable font noise.
  */
-export function extractSearchableText(raw: string): string {
+export function extractSearchableText(extracted: string): string {
+  // pdf.js can return NUL and other control characters for some glyphs. Postgres rejects "\u0000"
+  // in JSON (22P05), which made the whole upload fail (D-128). Tabs and line breaks stay.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
+  const raw = extracted.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
   if (!looksScrambled(raw)) return raw;
   const converted = preetiToUnicode(raw);
   const nonSpace = converted.replace(/\s+/g, "");
