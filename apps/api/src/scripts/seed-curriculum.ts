@@ -10,24 +10,126 @@ import { seedNebClass11 } from "./curriculum/neb-class11.js";
 import { seedNebClass12 } from "./curriculum/neb-class12.js";
 import { seedNeb11Wave5Topics, seedNeb12Wave5Topics } from "./curriculum/neb-deep-wave5.js";
 import { ensureNebClass11Syllabus, ensureNebClass12Syllabus } from "./curriculum/neb-syllabus.js";
+import { seedNeb11Wave6Topics, seedNeb12Wave6Topics } from "./curriculum/neb-wave6-complete.js";
 import { seedNeb11CoreTopics } from "./curriculum/neb11-core-topics.js";
 import { seedNeb11RemainingTopics } from "./curriculum/neb11-remaining-topics.js";
 import { seedNeb12CoreTopics } from "./curriculum/neb12-core-topics.js";
 import { seedNeb12RemainingTopics } from "./curriculum/neb12-remaining-topics.js";
+import {
+  seedNebWave11ExtraMocks,
+  seedNebWave12LanguageMocks,
+  seedOpenMocks,
+  seedWave10ExtraMocks,
+  seedWave13ExtraMocks,
+  seedWave14ExtraMocks,
+  seedWave15ExtraMocks,
+  seedWave16ExtraMocks,
+  seedWave17ExtraMocks,
+  seedWave18ExtraMocks,
+  seedWave19ExtraMocks,
+  seedWave20ExtraMocks,
+  seedWave21ExtraMocks,
+  seedWave22ExtraMocks,
+  seedWave23ExtraMocks,
+} from "./curriculum/open-mocks.js";
 import { seedOpenLearningTracks } from "./curriculum/open-tracks-topics.js";
+import { seedPrimaryBasicTrack } from "./curriculum/primary-basic-topics.js";
+import { seedSeeAccountComplete } from "./curriculum/see-account-complete.js";
 import { seedSeeAccountEcon } from "./curriculum/see-account-econ.js";
 import { seedSeeCompAccTopics } from "./curriculum/see-comp-acc-topics.js";
 import { seedSeeComputer } from "./curriculum/see-computer.js";
+import { seedSeeEnglishComplete } from "./curriculum/see-english-complete.js";
 import { seedSeeLanguagesSocial } from "./curriculum/see-languages-social.js";
 import { seedSeeMaths } from "./curriculum/see-maths.js";
 import { seedSeeMathsTopics } from "./curriculum/see-maths-topics.js";
 import { seedNeb11Mocks, seedNebMocks, seedSeeMocks } from "./curriculum/see-mocks.js";
+import { seedSeeNepaliComplete } from "./curriculum/see-nepali-complete.js";
 import { seedSeeOptMaths } from "./curriculum/see-opt-maths.js";
 import { seedSeeOptMathTopics } from "./curriculum/see-optmath-topics.js";
 import { seedSeeRemainingTopics } from "./curriculum/see-remaining-topics.js";
 import { seedSeeScience } from "./curriculum/see-science.js";
 import { seedSeeScienceTopics } from "./curriculum/see-science-topics.js";
 import { ensureSeeSyllabus } from "./curriculum/see-syllabus.js";
+import { seedNeb11Wave10Topics, seedNeb12Wave10Topics } from "./curriculum/wave10-milestone.js";
+import {
+  seedNeb11Wave11Topics,
+  seedNeb12Wave11Topics,
+  seedOpenWave11Topics,
+} from "./curriculum/wave11-nepal-depth.js";
+import {
+  seedNeb11Wave12Topics,
+  seedNeb12Wave12Topics,
+  seedPrimaryWave12Topics,
+} from "./curriculum/wave12-core-depth.js";
+import {
+  seedBachelorWave13Topics,
+  seedNeb11Wave13Topics,
+  seedNeb12Wave13Topics,
+  seedProgWave13Topics,
+  seedSeeWave13Topics,
+} from "./curriculum/wave13-depth-and-mocks.js";
+import {
+  seedNeb11Wave14Topics,
+  seedNeb12Wave14Topics,
+  seedOpenWave14Topics,
+  seedPrimaryWave14Topics,
+} from "./curriculum/wave14-complete-coverage.js";
+import {
+  seedNeb11Wave15Topics,
+  seedNeb12Wave15Topics,
+  seedOpenWave15Topics,
+} from "./curriculum/wave15-stem-and-writing.js";
+import {
+  seedBachelorWave16Topics,
+  seedFoundationsWave16Topics,
+  seedOpenIqWave16Topics,
+  seedSeeWave16Topics,
+} from "./curriculum/wave16-see-iq-csit.js";
+import {
+  seedBachelorWave17Topics,
+  seedNeb11Wave17Topics,
+  seedNeb12Wave17Topics,
+  seedPrimaryWave17Topics,
+  seedProgWave17Topics,
+} from "./curriculum/wave17-milestone-500.js";
+import {
+  seedBachelorWave18Topics,
+  seedEnglishWave18Topics,
+  seedNeb11Wave18Topics,
+  seedNeb12Wave18Topics,
+} from "./curriculum/wave18-management-languages.js";
+import {
+  seedNeb11Wave19Topics,
+  seedNeb12Wave19Topics,
+  seedPrimaryWave19Topics,
+  seedProgWave19Topics,
+  seedSeeWave19Topics,
+} from "./curriculum/wave19-languages-web-mocks.js";
+import {
+  seedEnglishWave20Topics,
+  seedEntranceWave20Topics,
+  seedNeb11Wave20Topics,
+  seedNeb12Wave20Topics,
+  seedProgWave20Topics,
+  seedSeeWave20Topics,
+} from "./curriculum/wave20-milestone-550.js";
+import {
+  seedNeb11Wave21Topics,
+  seedNeb12Wave21Topics,
+  seedSeeWave21Topics,
+} from "./curriculum/wave21-stem-depth-50mocks.js";
+import {
+  seedBachelorWave22Topics,
+  seedNeb12Wave22Topics,
+  seedSeeWave22Topics,
+} from "./curriculum/wave22-board-depth-55mocks.js";
+import {
+  seedBachelorWave23Topics,
+  seedEntranceWave23Topics,
+  seedFoundationsWave23Topics,
+  seedNeb12Wave23Topics,
+  seedSeeWave23Topics,
+} from "./curriculum/wave23-launch-600.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
@@ -109,6 +211,96 @@ try {
     stats,
     existingTitles,
   );
+  await seedSeeAccountComplete(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeEnglishComplete(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeNepaliComplete(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeWave13Topics(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeWave16Topics(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeWave19Topics(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeWave20Topics(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeWave21Topics(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeWave22Topics(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeWave23Topics(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
   await seedSeeMocks(
     academics,
     assessment,
@@ -145,6 +337,114 @@ try {
     existingTitles,
   );
   await seedNeb11Wave5Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave6Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave10Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave11Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave12Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave13Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave14Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave15Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave17Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave18Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave19Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave20Topics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11Wave21Topics(
     academics,
     content,
     people,
@@ -195,6 +495,132 @@ try {
     stats,
     existingTitles,
   );
+  await seedNeb12Wave6Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave10Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave11Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave12Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave13Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave14Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave15Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave17Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave18Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave19Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave20Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave21Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave22Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12Wave23Topics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
   await seedNebMocks(
     academics,
     assessment,
@@ -209,9 +635,255 @@ try {
     existingTitles,
   );
 
-  // 4. Universal Open Learning Tracks (Grades 6–9/BLE, English, Programming, Entrance/Loksewa & Life Skills + Bachelor/Career)
-  await seedOpenLearningTracks(academics, content, people, stats, existingTitles);
-  await seedBachelorCareerTrack(academics, content, people, stats, existingTitles);
+  // 4. Universal Open Learning & Basic School Tracks (Grades 1–5, Grades 6–9/BLE, English, Programming, Entrance/Loksewa & Life Skills + Bachelor/Career)
+  const primaryTrack = await seedPrimaryBasicTrack(academics, content, people, stats, existingTitles);
+  await seedPrimaryWave12Topics(
+    academics,
+    content,
+    people,
+    primaryTrack.curriculumId,
+    primaryTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedPrimaryWave14Topics(
+    academics,
+    content,
+    people,
+    primaryTrack.curriculumId,
+    primaryTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedPrimaryWave17Topics(
+    academics,
+    content,
+    people,
+    primaryTrack.curriculumId,
+    primaryTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedPrimaryWave19Topics(
+    academics,
+    content,
+    people,
+    primaryTrack.curriculumId,
+    primaryTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  const openSyllabi = await seedOpenLearningTracks(academics, content, people, stats, existingTitles);
+  await seedOpenWave11Topics(academics, content, people, openSyllabi, stats, existingTitles);
+  await seedProgWave13Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.programming.curriculumId,
+    openSyllabi.programming.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedOpenWave14Topics(academics, content, people, openSyllabi, stats, existingTitles);
+  await seedOpenWave15Topics(academics, content, people, openSyllabi, stats, existingTitles);
+  await seedFoundationsWave16Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.foundations.curriculumId,
+    openSyllabi.foundations.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedOpenIqWave16Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.entrance.curriculumId,
+    openSyllabi.entrance.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedEntranceWave20Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.entrance.curriculumId,
+    openSyllabi.entrance.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedFoundationsWave23Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.foundations.curriculumId,
+    openSyllabi.foundations.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedEntranceWave23Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.entrance.curriculumId,
+    openSyllabi.entrance.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedProgWave17Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.programming.curriculumId,
+    openSyllabi.programming.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedProgWave19Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.programming.curriculumId,
+    openSyllabi.programming.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedProgWave20Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.programming.curriculumId,
+    openSyllabi.programming.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedEnglishWave18Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.english.curriculumId,
+    openSyllabi.english.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedEnglishWave20Topics(
+    academics,
+    content,
+    people,
+    openSyllabi.english.curriculumId,
+    openSyllabi.english.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedOpenMocks(academics, assessment, people, openSyllabi, stats, existingTitles);
+  const bachelorTrack = await seedBachelorCareerTrack(academics, content, people, stats, existingTitles);
+  await seedBachelorWave13Topics(
+    academics,
+    content,
+    people,
+    bachelorTrack.curriculumId,
+    bachelorTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedBachelorWave16Topics(
+    academics,
+    content,
+    people,
+    bachelorTrack.curriculumId,
+    bachelorTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedBachelorWave17Topics(
+    academics,
+    content,
+    people,
+    bachelorTrack.curriculumId,
+    bachelorTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedBachelorWave18Topics(
+    academics,
+    content,
+    people,
+    bachelorTrack.curriculumId,
+    bachelorTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedBachelorWave22Topics(
+    academics,
+    content,
+    people,
+    bachelorTrack.curriculumId,
+    bachelorTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedBachelorWave23Topics(
+    academics,
+    content,
+    people,
+    bachelorTrack.curriculumId,
+    bachelorTrack.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedWave10ExtraMocks(
+    academics,
+    assessment,
+    people,
+    primaryTrack,
+    bachelorTrack,
+    seeSyllabus,
+    stats,
+    existingTitles,
+  );
+  await seedNebWave11ExtraMocks(academics, assessment, people, class11, class12, stats, existingTitles);
+  await seedNebWave12LanguageMocks(academics, assessment, people, class11, class12, stats, existingTitles);
+  await seedWave13ExtraMocks(academics, assessment, people, seeSyllabus, class11, stats, existingTitles);
+  await seedWave14ExtraMocks(academics, assessment, people, class11, openSyllabi, stats, existingTitles);
+  await seedWave15ExtraMocks(academics, assessment, people, class11, class12, stats, existingTitles);
+  await seedWave16ExtraMocks(academics, assessment, people, seeSyllabus, openSyllabi, stats, existingTitles);
+  await seedWave17ExtraMocks(academics, assessment, people, primaryTrack, openSyllabi, stats, existingTitles);
+  await seedWave18ExtraMocks(academics, assessment, people, class11, class12, stats, existingTitles);
+  await seedWave19ExtraMocks(
+    academics,
+    assessment,
+    people,
+    seeSyllabus,
+    bachelorTrack,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
+  await seedWave20ExtraMocks(
+    academics,
+    assessment,
+    people,
+    class11,
+    class12,
+    primaryTrack,
+    bachelorTrack,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
+  await seedWave21ExtraMocks(academics, assessment, people, class11, openSyllabi, stats, existingTitles);
+  await seedWave22ExtraMocks(academics, assessment, people, seeSyllabus, class12, stats, existingTitles);
+  await seedWave23ExtraMocks(
+    academics,
+    assessment,
+    people,
+    seeSyllabus,
+    class12,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
 
   console.log(
     `Nepal Learning Hub (SEE 10, NEB 11/12 & Open Learning Tracks) ready — nodes (+${stats.nodesCreated} created, ${stats.nodesExisting} existing), items (+${stats.itemsCreated} published, ${stats.itemsSkipped} existing), mocks (+${stats.mocksCreated} published, ${stats.mocksSkipped} existing)`,

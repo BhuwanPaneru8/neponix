@@ -15,7 +15,8 @@ import {
   whyWrong,
 } from "./helpers.js";
 import { ensureProgramTree } from "./neb-syllabus.js";
-import type { SyllabusNodeDef } from "./see-syllabus.js";
+import type { SeeSyllabusResult, SyllabusNodeDef } from "./see-syllabus.js";
+import { BACHELOR_CAREER_WAVE10_TOPICS } from "./wave10-milestone.js";
 
 const BACHELOR_CAREER_NODES: SyllabusNodeDef[] = [
   {
@@ -1116,7 +1117,7 @@ export async function seedBachelorCareerTrack(
   people: StaffPool,
   stats: SeedStats,
   existingTitles: Map<string, string>,
-): Promise<void> {
+): Promise<SeeSyllabusResult> {
   const track = await ensureProgramTree(
     academics,
     people.admin,
@@ -1133,8 +1134,9 @@ export async function seedBachelorCareerTrack(
     people,
     track.curriculumId,
     track.nodes,
-    BACHELOR_CAREER_TOPICS,
+    [...BACHELOR_CAREER_TOPICS, ...BACHELOR_CAREER_WAVE10_TOPICS],
     stats,
     existingTitles,
   );
+  return track;
 }
