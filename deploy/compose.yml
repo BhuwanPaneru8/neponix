@@ -62,6 +62,8 @@ services:
     environment:
       APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
       STUDIO_DOMAIN: ${STUDIO_DOMAIN:?set STUDIO_DOMAIN}
+      # Comma-separated names that redirect to APP_DOMAIN (D-129).
+      APP_ALIASES: ${APP_ALIASES:-www.${APP_DOMAIN}}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
     ports:
       - "80:80"

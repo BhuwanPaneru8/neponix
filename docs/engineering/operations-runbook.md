@@ -64,12 +64,13 @@ Until Hyderabad has Arm capacity, Neponix runs on a free `VM.Standard.E2.1.Micro
 
 ## Moving to a real domain
 
-1. Buy the domain (for `.com.np`, apply through Mercantile's register.com.np).
-2. Create two DNS `A` records pointing at the VM's IP: the domain itself and `studio.<domain>`.
-3. On the VM, edit `deploy/.env.production` (`APP_DOMAIN`, `STUDIO_DOMAIN`), then run `SKIP_PULL=1 bash deploy/deploy.sh`. Caddy gets the new certificates by itself.
-4. Submit `https://<domain>/sitemap.xml` in Google Search Console (roadmap, SEO item).
+Done for `neponix.com` on 2026-12-07 (D-129). For another domain later:
+1. At the registrar, point DNS `A` records at the server's IP: the domain itself, `www` and `studio`. On Cloudflare, keep them "DNS only" (grey cloud) until the certificates exist.
+2. On the server, edit `deploy/.env.production`: `APP_DOMAIN`, `STUDIO_DOMAIN`, and `APP_ALIASES` (comma-separated names that redirect to the site, for example `www.<domain>, <old address>`; it defaults to `www.<APP_DOMAIN>`).
+3. From the Mac: `bash deploy/ship-images.sh ubuntu@<ip> <APP_DOMAIN>`. The site address is built into the web image (`VITE_SITE_URL`), so the images are rebuilt. Caddy gets the certificates by itself.
+4. Submit `https://<domain>/sitemap.xml` in Google Search Console.
 
-The web image is rebuilt because the site address is built into it (`VITE_SITE_URL`). Sign-in sessions from the old address end.
+Sign-in sessions from the old address end, because cookies belong to a host.
 
 ## Everyday operations (on the VM, in `~/neponix`)
 

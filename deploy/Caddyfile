@@ -75,6 +75,13 @@
 	}
 }
 
+# Other names for the student site, such as www and an earlier address, send visitors and search
+# engines to the real one with a permanent redirect (D-129). APP_ALIASES defaults to www.<APP_DOMAIN>.
+{$APP_ALIASES} {
+	import headers
+	redir https://{$APP_DOMAIN}{uri} permanent
+}
+
 # Internal only (Docker does not publish it): the API reads the built app's index.html here to render
 # pages (D-084), so the HTML always matches the scripts this image serves.
 http://:8081 {
