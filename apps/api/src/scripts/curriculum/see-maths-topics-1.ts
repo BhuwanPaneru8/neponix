@@ -1,5 +1,18 @@
 import type { DigitalTopicSpec } from "./helpers.js";
-import { callout, list, m, opt, p, step, table, whyWrong } from "./helpers.js";
+import {
+  callout,
+  diagram,
+  explorer,
+  formulaCard,
+  list,
+  m,
+  opt,
+  p,
+  quickCheck,
+  step,
+  table,
+  whyWrong,
+} from "./helpers.js";
 
 export const SEE_MATHS_TOPICS_PART1: DigitalTopicSpec[] = [
   // ── Ch 2: Compound Interest ────────────────────────────────────────────────
@@ -28,10 +41,45 @@ export const SEE_MATHS_TOPICS_PART1: DigitalTopicSpec[] = [
         "चक्रवृद्धि मिश्रधन तालिका",
       ),
       callout("tip", "ब्याज ($CI$) सोधिए मिश्रधनबाट सावाँ घटाउन नबिर्सिनुहोस्: $CI = CA - P$।"),
+      formulaCard(
+        "चक्रवृद्धि ब्याजको मुख्य सूत्र",
+        "CI = P\\left[\\left(1 + \\frac{R}{100k}\\right)^{kT} - 1\\right]",
+        [
+          { symbol: "P", meaning: "सावाँ (Principal)" },
+          { symbol: "R", meaning: "वार्षिक ब्याजदर (%)" },
+          { symbol: "k", meaning: "वर्षमा ब्याज जोडिने पटक (१, २ वा ४)" },
+        ],
+        "वार्षिक, अर्धवार्षिक वा त्रैमासिक ब्याज तुलना गर्दा।",
+      ),
+      explorer(
+        "compoundInterest",
+        "साधारण र चक्रवृद्धि ब्याज तुलना प्रयोगशाला",
+        "सावाँ (P), दर (R) र समय (T) बदलेर साधारण, वार्षिक र अर्धवार्षिक ब्याजको अन्तर तुरुन्तै हेर्नुहोस्।",
+      ),
+      quickCheck(
+        "समान सावाँ, दर र समय ($T \\ge 1$ वर्ष) का लागि कुन ब्याज सबैभन्दा बढी हुन्छ ?",
+        [
+          { id: "a", text: "साधारण ब्याज" },
+          { id: "b", text: "वार्षिक चक्रवृद्धि ब्याज" },
+          { id: "c", text: "अर्धवार्षिक चक्रवृद्धि ब्याज" },
+        ],
+        "c",
+        "ब्याज जति छिटो सावाँमा जोडिन्छ, ब्याजमाथि ब्याज त्यति नै छिटो बढ्छ।",
+      ),
     ],
     lessonEn: [
       p(
         "In **Compound Interest (CI)**, earned interest is added back to the principal at the end of each compounding period so future interest grows on interest too.",
+      ),
+      formulaCard(
+        "General Compound Interest Formula",
+        "CI = P\\left[\\left(1 + \\frac{R}{100k}\\right)^{kT} - 1\\right]",
+        [
+          { symbol: "P", meaning: "Principal amount (Rs.)" },
+          { symbol: "R", meaning: "Annual interest rate (%)" },
+          { symbol: "k", meaning: "Compounding periods per year (1, 2, or 4)" },
+        ],
+        "Comparing annual, half-yearly, and quarterly compounding in SEE problems.",
       ),
       table(
         ["Compounding Frequency", "Rate per Period", "Periods", "Compound Amount ($CA$) Formula"],
@@ -41,6 +89,21 @@ export const SEE_MATHS_TOPICS_PART1: DigitalTopicSpec[] = [
           ["Quarterly ($k=4$)", "$\\frac{R}{4}\\%$", "$4T$", "$P\\left(1 + \\frac{R}{400}\\right)^{4T}$"],
         ],
         "Compound Amount Formulas by Frequency",
+      ),
+      explorer(
+        "compoundInterest",
+        "Compound vs. Simple Interest Lab",
+        "Slide P, R, and T to see how half-yearly compounding pulls ahead over time.",
+      ),
+      quickCheck(
+        "For the same principal, rate, and time ($T \\ge 1$ year), which yields the highest interest?",
+        [
+          { id: "a", text: "Simple Interest" },
+          { id: "b", text: "Annual Compound Interest" },
+          { id: "c", text: "Half-Yearly Compound Interest" },
+        ],
+        "c",
+        "More frequent compounding adds earned interest sooner so subsequent interest grows faster.",
       ),
       callout(
         "tip",
@@ -559,6 +622,15 @@ export const SEE_MATHS_TOPICS_PART1: DigitalTopicSpec[] = [
     titleEn: "Cone, Cylinder, Sphere & Hemisphere Formulas",
     prefix: "SEE Math Ch5: Cone, Cylinder, Sphere & Hemisphere",
     lessonNe: [
+      formulaCard(
+        "सोली, बेलना र गोलाका प्रमुख सूत्रहरू",
+        "V_{\\text{cyl}} = \\pi r^2 h, \\quad V_{\\text{cone}} = \\frac{1}{3}\\pi r^2 h, \\quad V_{\\text{sphere}} = \\frac{4}{3}\\pi r^3",
+        [
+          { symbol: "l = √(h² + r²)", meaning: "सोलीको तिर्यक उचाइ (Slant height)" },
+          { symbol: "TSA (अर्धगोला)", meaning: "3πr² (समतल वृत्ताकार भाग πr² सहित)" },
+        ],
+        "समान अर्धव्यास र उचाइ हुँदा बेलनाको आयतन सोलीको ठीक ३ गुणा हुन्छ।",
+      ),
       table(
         ["ठोस वस्तु", "वक्र सतह ($CSA$)", "पूरा सतह ($TSA$)", "आयतन ($V$)"],
         [
@@ -569,8 +641,28 @@ export const SEE_MATHS_TOPICS_PART1: DigitalTopicSpec[] = [
         ],
         "वृत्ताकार ठोस वस्तुका सूत्र तालिका",
       ),
+      quickCheck(
+        "एउटै अर्धव्यास $r$ भएको ठोस अर्धगोलाको **पूरा सतह क्षेत्रफल ($TSA$)** कति हुन्छ ?",
+        [
+          { id: "a", text: "$2\\pi r^2$" },
+          { id: "b", text: "$3\\pi r^2$" },
+          { id: "c", text: "$4\\pi r^2$" },
+          { id: "d", text: "$\\frac{2}{3}\\pi r^3$" },
+        ],
+        "b",
+        "ठोस अर्धगोलाको वक्र सतह $2\\pi r^2$ र माथिल्लो वृत्ताकार आधार $\\pi r^2$ जोड्दा कुल $3\\pi r^2$ हुन्छ।",
+      ),
     ],
     lessonEn: [
+      formulaCard(
+        "Curved Solids Area & Volume Identities",
+        "V_{\\text{cyl}} = \\pi r^2 h, \\quad V_{\\text{cone}} = \\frac{1}{3}\\pi r^2 h, \\quad V_{\\text{sphere}} = \\frac{4}{3}\\pi r^3",
+        [
+          { symbol: "l = √(h² + r²)", meaning: "Slant height of a right circular cone" },
+          { symbol: "TSA (Hemisphere)", meaning: "3πr² (2πr² curved + πr² flat circular base)" },
+        ],
+        "Notice a cylinder holds 3× the volume of a cone with matching radius and height.",
+      ),
       table(
         ["Solid", "Curved Surface Area ($CSA$)", "Total Surface Area ($TSA$)", "Volume ($V$)"],
         [
@@ -580,6 +672,17 @@ export const SEE_MATHS_TOPICS_PART1: DigitalTopicSpec[] = [
           ["Hemisphere", "$2\\pi r^2$", "$3\\pi r^2$", "$\\frac{2}{3}\\pi r^3$"],
         ],
         "Curved Solids Formula Sheet",
+      ),
+      quickCheck(
+        "What is the **Total Surface Area ($TSA$)** of a solid hemisphere of radius $r$?",
+        [
+          { id: "a", text: "$2\\pi r^2$" },
+          { id: "b", text: "$3\\pi r^2$" },
+          { id: "c", text: "$4\\pi r^2$" },
+          { id: "d", text: "$\\frac{2}{3}\\pi r^3$" },
+        ],
+        "b",
+        "Add the curved dome ($2\\pi r^2$) and flat circular face ($\\pi r^2$) to get $3\\pi r^2$.",
       ),
     ],
     noteNe: [p("व्यास $d$ दिइएमा सधैँ पहिले अर्धव्यास $r = d/2$ निकाल्नुहोस् र $\\pi = \\frac{22}{7}$ प्रयोग गर्नुहोस्।")],
@@ -722,13 +825,83 @@ export const SEE_MATHS_TOPICS_PART1: DigitalTopicSpec[] = [
       p(
         "प्रत्येक पछिल्लो पद अघिल्लो पदमा समान अन्तर $d = t_2 - t_1$ जोडेर आउने अनुक्रम {{अङ्कगणितीय अनुक्रम|Arithmetic Sequence}} हो।",
       ),
-      m("t_n = a + (n - 1)d, \\qquad S_n = \\frac{n}{2}[2a + (n - 1)d] = \\frac{n}{2}(a + l)"),
+      formulaCard(
+        "अङ्कगणितीय अनुक्रम (AP) का सूत्रहरू",
+        "t_n = a + (n - 1)d, \\qquad S_n = \\frac{n}{2}[2a + (n - 1)d] = \\frac{n}{2}(a + l)",
+        [
+          { symbol: "a", meaning: "पहिलो पद (First term)" },
+          { symbol: "d", meaning: "समान अन्तर t₂ - t₁ (Common difference)" },
+          { symbol: "n", meaning: "पद सङ्ख्या" },
+        ],
+        "अन्तिम पद l थाहा भएमा छोटा सूत्र S_n = n/2 (a + l) प्रयोग गर्नुहोस्।",
+      ),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "value",
+          bars: [
+            { label: "t₁ (a=5)", value: 5, tone: "neutral" },
+            { label: "t₂ (+4)", value: 9, tone: "primary" },
+            { label: "t₃ (+4)", value: 13, tone: "primary" },
+            { label: "t₄ (+4)", value: 17, tone: "success" },
+            { label: "t₅ (+4)", value: 21, tone: "success" },
+          ],
+        },
+        "समान अन्तर d = +4 सँग रेखीय वृद्धि (5, 9, 13, 17, 21)",
+        "हरेक पद अघिल्लो पदभन्दा ठीक +4 को बराबर स्तम्भले बढ्दै जान्छ।",
+      ),
+      quickCheck(
+        "अनुक्रम $3, 8, 13, 18, \\dots$ मा $t_1 = a$ र $d$ को मान कति हो ?",
+        [
+          { id: "a", text: "$a = 3, d = 5$" },
+          { id: "b", text: "$a = 5, d = 3$" },
+          { id: "c", text: "$a = 3, d = 8$" },
+          { id: "d", text: "$a = 8, d = 5$" },
+        ],
+        "a",
+        "पहिलो पद $a = 3$ र समान अन्तर $d = 8 - 3 = 5$।",
+      ),
     ],
     lessonEn: [
       p(
         "An **Arithmetic Sequence (AP)** adds a constant common difference $d = t_{n+1} - t_n$ at every step.",
       ),
-      m("t_n = a + (n - 1)d, \\qquad S_n = \\frac{n}{2}[2a + (n - 1)d] = \\frac{n}{2}(a + l)"),
+      formulaCard(
+        "Arithmetic Progression (AP) General Term & Sum",
+        "t_n = a + (n - 1)d, \\qquad S_n = \\frac{n}{2}[2a + (n - 1)d] = \\frac{n}{2}(a + l)",
+        [
+          { symbol: "a", meaning: "First term of the sequence" },
+          { symbol: "d", meaning: "Constant common difference (t₂ - t₁)" },
+          { symbol: "l", meaning: "Last term t_n" },
+        ],
+        "Use S_n = (n/2)(a + l) whenever both first and last terms are known.",
+      ),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "value",
+          bars: [
+            { label: "t₁ (5)", value: 5, tone: "neutral" },
+            { label: "t₂ (+4)", value: 9, tone: "primary" },
+            { label: "t₃ (+4)", value: 13, tone: "primary" },
+            { label: "t₄ (+4)", value: 17, tone: "success" },
+            { label: "t₅ (+4)", value: 21, tone: "success" },
+          ],
+        },
+        "Constant Step Growth (d = +4) in 5, 9, 13, 17, 21",
+        "Equal increments at every step create a straight-line progression.",
+      ),
+      quickCheck(
+        "In the AP $3, 8, 13, 18, \\dots$, what are $a$ and $d$?",
+        [
+          { id: "a", text: "$a = 3, d = 5$" },
+          { id: "b", text: "$a = 5, d = 3$" },
+          { id: "c", text: "$a = 3, d = 8$" },
+          { id: "d", text: "$a = 8, d = 5$" },
+        ],
+        "a",
+        "First term $a = 3$ and common difference $d = 8 - 3 = 5$.",
+      ),
     ],
     noteNe: [
       p(
@@ -832,17 +1005,64 @@ export const SEE_MATHS_TOPICS_PART1: DigitalTopicSpec[] = [
         "$\\Delta = 0 \\implies$ बराबर वास्तविक मूल",
         "$\\Delta < 0 \\implies$ काल्पनिक मूल (कुनै वास्तविक मूल हुँदैन)",
       ]),
+      formulaCard(
+        "श्रीधराचार्य वर्ग समीकरण सूत्र",
+        "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+        [
+          { symbol: "\\Delta = b^2 - 4ac", meaning: "विभेदक (Discriminant)" },
+          { symbol: "-b/(2a)", meaning: "प्याराबोलाको शीर्ष (Vertex) को x-निर्देशाङ्क" },
+        ],
+        "गुणनखण्ड गर्न कठिन वर्ग समीकरण हल गर्न।",
+      ),
+      explorer(
+        "quadratic",
+        "प्याराबोला र विभेदक (Δ) प्रयोगशाला",
+        "a, b र c बदलेर ग्राफले x-अक्षलाई कति ठाउँमा काट्छ र मूल कसरी बदलिन्छन् हेर्नुहोस्।",
+      ),
+      quickCheck(
+        "यदि ग्राफ (Parabola) ले x-अक्षलाई ठ्याक्कै एउटै बिन्दुमा मात्र छोएमा $\\Delta$ को मान कति हुन्छ ?",
+        [
+          { id: "a", text: "$\\Delta > 0$" },
+          { id: "b", text: "$\\Delta = 0$" },
+          { id: "c", text: "$\\Delta < 0$" },
+        ],
+        "b",
+        "$\\Delta = 0$ हुँदा दुई बराबर वास्तविक मूल हुन्छन्, त्यसैले शीर्षबिन्दुले x-अक्षलाई एक ठाउँमा मात्र छुन्छ।",
+      ),
     ],
     lessonEn: [
       p(
         "For $ax^2 + bx + c = 0$ ($a \\neq 0$), roots come from the quadratic formula while the discriminant $\\Delta = b^2 - 4ac$ determines root nature:",
       ),
-      m("x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"),
+      formulaCard(
+        "Quadratic Formula & Discriminant",
+        "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+        [
+          { symbol: "\\Delta = b^2 - 4ac", meaning: "Discriminant determining root count" },
+          { symbol: "-b/(2a)", meaning: "x-coordinate of the parabola vertex" },
+        ],
+        "Finding exact roots when middle-term splitting is not obvious.",
+      ),
       list([
         "$\\Delta > 0$: two distinct real roots",
         "$\\Delta = 0$: real and equal roots",
         "$\\Delta < 0$: no real roots",
       ]),
+      explorer(
+        "quadratic",
+        "Quadratic Parabola & Discriminant Lab",
+        "Adjust a, b, and c to watch the vertex shift and roots appear or vanish.",
+      ),
+      quickCheck(
+        "When the parabola touches the x-axis at exactly one point, what is the discriminant $\\Delta$?",
+        [
+          { id: "a", text: "$\\Delta > 0$" },
+          { id: "b", text: "$\\Delta = 0$" },
+          { id: "c", text: "$\\Delta < 0$" },
+        ],
+        "b",
+        "A tangent parabola has two equal real roots, which happens when $\\Delta = b^2 - 4ac = 0$.",
+      ),
     ],
     noteNe: [p("गुणनखण्ड विधिमा मध्य पद $bx$ लाई $p+q = b$ र $pq = ac$ हुने गरी छुट्याउनुहोस्।")],
     noteEn: [

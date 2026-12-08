@@ -1,4 +1,17 @@
-import { callout, type DigitalTopicSpec, list, m, opt, p, step, table, whyWrong } from "./helpers.js";
+import {
+  callout,
+  type DigitalTopicSpec,
+  diagram,
+  formulaCard,
+  list,
+  m,
+  opt,
+  p,
+  quickCheck,
+  step,
+  table,
+  whyWrong,
+} from "./helpers.js";
 
 /**
  * Nepal Entrance, Loksewa GK/IQ & Everyday Financial Literacy — 14 high-utility bilingual modules.
@@ -111,15 +124,64 @@ export const OPEN_ENTRANCE_TOPICS: DigitalTopicSpec[] = [
     prefix: "Loksewa GK 2: Constitution of Nepal 2072",
     lessonNe: [
       p("**नेपालको संविधान (२०७२ असोज ३)** मा **३५ भाग, ३०८ धारा र ९ अनुसूची** छन्। मुख्य संवैधानिक तथ्यहरू:"),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "संघ (Federal — अनुसूची ५)", detail: "प्रतिनिधिसभा २७५ + राष्ट्रियसभा ५९", tone: "primary" },
+            { label: "७ प्रदेश (Provinces — अनुसूची ६)", detail: "प्रदेश सभा र प्रदेश सरकार", tone: "warning" },
+            {
+              label: "७५३ स्थानीय तह (अनुसूची ८)",
+              detail: "६ महानगर, ११ उपमहानगर, २७६ न.पा., ४६० गा.पा.",
+              tone: "success",
+            },
+          ],
+        },
+        "नेपालको तीन–तहको संघीय शासन संरचना (संविधान २०७२)",
+        "तीनवटै तहको साझा अधिकार अनुसूची ९ (Concurrent List) मा समेटिएको छ।",
+      ),
       list([
         "**मौलिक हक (भाग ३, धारा १६–४६):** **३१ ओटा** मौलिक हक (समानता धारा १८, स्वतन्त्रता १७, सूचना २७, शिक्षा ३१, स्वास्थ्य ३५, उपभोक्ता ४४, संवैधानिक उपचार ४६)।",
         "**राज्य पुनर्संरचना:** **३ तह** — **संघ (Federal: धारा ५७ अनुसूची ५)**, **७ प्रदेश (अनुसूची ६)**, **७५३ स्थानीय तह** (**अनुसूची ८**: ६ महानगर, ११ उपमहानगर, २७६ नगरपालिका, ४६० गाउँपालिका)।",
         "**सङ्घीय संसद्:** द्विसदनात्मक — **प्रतिनिधि सभा (२७५ सदस्य: १६५ प्रत्यक्ष + ११० समानुपातिक)** र **राष्ट्रिय सभा (५९ सदस्य, ६ वर्षे पदावधि)**।",
       ]),
+      quickCheck(
+        "नेपालको संविधान २०७२ को कुन **भाग र धारा** भित्र **३१ वटा मौलिक हक** समेटिएका छन् ?",
+        [
+          { id: "a", text: "भाग २, धारा १०–१५" },
+          { id: "b", text: "भाग ३, धारा १६–४६" },
+          { id: "c", text: "भाग ४, धारा ४९–५५" },
+          { id: "d", text: "भाग ५, धारा ५६–६०" },
+        ],
+        "b",
+        "संविधानको **भाग ३ (धारा १६ देखि ४६ सम्म)** जम्मा ३१ मौलिक हक र भाग ४ मा राज्यका नीति–निर्देशक सिद्धान्त छन्।",
+      ),
     ],
     lessonEn: [
       p(
         "Promulgated on **Ashwin 3, 2072 BS (20 Sept 2015)**, the Constitution of Nepal contains **35 Parts, 308 Articles, and 9 Schedules**:",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Federation (Schedule 5)", detail: "275 House + 59 National Assembly", tone: "primary" },
+            {
+              label: "7 Provinces (Schedule 6)",
+              detail: "Provincial Assemblies & Cabinets",
+              tone: "warning",
+            },
+            {
+              label: "753 Local Levels (Schedule 8)",
+              detail: "6 Metro, 11 Sub-metro, 276 Urban, 460 Rural",
+              tone: "success",
+            },
+          ],
+        },
+        "Nepal's Three-Tier Federal Governance Structure",
+        "Schedule 9 defines shared Concurrent Powers across all three tiers.",
       ),
       table(
         ["Constitutional Pillar", "Key Article / Fact"],
@@ -142,6 +204,17 @@ export const OPEN_ENTRANCE_TOPICS: DigitalTopicSpec[] = [
           ],
         ],
         "Constitution of Nepal 2072 Summary",
+      ),
+      quickCheck(
+        "Under the Constitution of Nepal 2072, how many **Local Levels** operate nationwide?",
+        [
+          { id: "a", text: "77" },
+          { id: "b", text: "753" },
+          { id: "c", text: "275" },
+          { id: "d", text: "460" },
+        ],
+        "b",
+        "6 Metropolitan + 11 Sub-metropolitan + 276 Urban + 460 Rural = **753 local units** across 77 districts.",
       ),
     ],
     noteNe: [
@@ -341,22 +414,62 @@ export const OPEN_ENTRANCE_TOPICS: DigitalTopicSpec[] = [
     titleEn: "Quantitative Shortcuts: Time & Work, Relative Speed & Ages",
     prefix: "IQ & Aptitude 2: Time, Work & Relative Speed",
     lessonNe: [
-      m(
-        "\\text{औसत वेग} = \\frac{2xy}{x+y} \\;(\\text{समान दूरी}), \\qquad \\text{कि.मि./घण्टा} \\times \\frac{5}{18} = \\text{मि./से.}",
+      formulaCard(
+        "लोकसेवा IQ तथा बैंकिङ समय–वेग सर्टकट सूत्रहरू",
+        "v_{\\text{avg}} = \\frac{2xy}{x+y}, \\qquad M_1 D_1 H_1 = M_2 D_2 H_2, \\qquad 1\\text{ km/h} = \\frac{5}{18}\\text{ m/s}",
+        [
+          { symbol: "2xy/(x+y)", meaning: "समान दूरीमा दुई वेगको औसत वेग (हरात्मक मध्यक)" },
+          { symbol: "LCM विधि", meaning: "कुल काम = LCM(दिनहरू) मानी प्रतिदिन क्षमता निकाल्ने" },
+        ],
+        "विपरीत दिशामा सापेक्षिक वेग जोडिन्छ (v₁ + v₂) र एउटै दिशामा घट्छ |v₁ - v₂|।",
       ),
       list([
         "**कार्य LCM विधि:** A ले $10$ र B ले $15$ दिनमा काम सिध्याए कुल काम $\\text{LCM}(10,15) = 30$ एकाइ मानौँ $\\implies$ A को क्षमता $3$, B को $2$, दुवैको $5/\\text{दिन} \\implies \\frac{30}{5} = 6\\text{ दिन}$।",
         "**सापेक्षिक वेग:** विपरीत दिशा $\\implies (v_1 + v_2)$; एउटै दिशा $\\implies |v_1 - v_2|$।",
         "**व्युत्क्रमानुपाती ($M_1 D_1 H_1 = M_2 D_2 H_2$):** कामदार घटबढ हिसाब १ लाइनमा निस्कन्छ।",
       ]),
+      quickCheck(
+        "यदि एउटै दूरी जाँदा $30\\text{ km/h}$ र फर्कँदा $60\\text{ km/h}$ गति छ भने सम्पूर्ण यात्राको **औसत वेग** कति हुन्छ ?",
+        [
+          { id: "a", text: "$45\\text{ km/h}$" },
+          { id: "b", text: "$40\\text{ km/h}$" },
+          { id: "c", text: "$50\\text{ km/h}$" },
+          { id: "d", text: "$36\\text{ km/h}$" },
+        ],
+        "b",
+        "समान दूरीमा औसत वेग $= \\frac{2 \\times 30 \\times 60}{30 + 60} = \\frac{3600}{90} = 40\\text{ km/h}$ (साधारण औसत ४५ होइन!)।",
+      ),
     ],
     lessonEn: [
       p("Solve classic Loksewa & Banking aptitude questions in two lines without messy fractions:"),
+      formulaCard(
+        "Aptitude Shortcuts: Work LCM & Average Speed",
+        "v_{\\text{avg}} = \\frac{2ab}{a+b}, \\qquad M_1 D_1 = M_2 D_2, \\qquad \\text{m/s} = \\text{km/h} \\times \\frac{5}{18}",
+        [
+          { symbol: "2ab/(a+b)", meaning: "Harmonic mean average speed for equal-distance trips" },
+          {
+            symbol: "Relative speed",
+            meaning: "Add (v₁ + v₂) if opposite; subtract |v₁ - v₂| if same direction",
+          },
+        ],
+        "Assume Total Work = LCM(days) to turn fractions into crisp whole-number daily rates.",
+      ),
       list([
         "**LCM Efficiency Method (Time & Work):** Take Total Work $= \\text{LCM}(\\text{days})$. Efficiency $= \\frac{\\text{Work}}{\\text{Days}}$; Combined days $= \\frac{\\text{Total Work}}{\\text{Sum of efficiencies}}$.",
         "**Train & Speed Conversions:** Multiply $\\text{km/h} \\times \\frac{5}{18}$ for $\\text{m/s}$; passing a bridge of length $L_b$ takes distance $L_{\\text{train}} + L_b$.",
         "**Round-trip Average Speed (equal halves):** Use harmonic mean $\\frac{2ab}{a+b}$, NEVER $\\frac{a+b}{2}$!",
       ]),
+      quickCheck(
+        "A car travels uphill at $30\\text{ km/h}$ and returns the same distance downhill at $60\\text{ km/h}$. What is its overall **average speed**?",
+        [
+          { id: "a", text: "$45\\text{ km/h}$" },
+          { id: "b", text: "$40\\text{ km/h}$" },
+          { id: "c", text: "$50\\text{ km/h}$" },
+          { id: "d", text: "$36\\text{ km/h}$" },
+        ],
+        "b",
+        "Harmonic mean $\\frac{2(30)(60)}{30 + 60} = \\frac{3600}{90} = 40\\text{ km/h}$.",
+      ),
     ],
     noteNe: [
       callout(
@@ -484,23 +597,60 @@ export const OPEN_ENTRANCE_TOPICS: DigitalTopicSpec[] = [
     prefix: "IOE Entrance 1: Projectile & Calculus Shortcuts",
     lessonNe: [
       p("पुल्चोक/IOE इन्जिनियरिङ प्रवेश परीक्षा (MCQ) मा समय बचाउने उच्च–प्रतिफल सूत्रहरू:"),
-      m(
-        "R = \\frac{u^2 \\sin 2\\theta}{g}, \\quad H = \\frac{u^2 \\sin^2\\theta}{2g}, \\quad T = \\frac{2u\\sin\\theta}{g} \\implies R_{\\max} = 4H \\text{ at } \\theta=45^\\circ",
+      formulaCard(
+        "IOE प्रवेश परीक्षा सर्टकट र त्रुटि नियम",
+        "R_{\\max} = \\frac{u^2}{g} = 4H_{\\max} \\;(\\theta=45^\\circ), \\qquad \\lim_{x\\to 0}\\frac{\\sin ax}{bx} = \\frac{a}{b}, \\qquad \\int e^x[f+f']dx = e^x f",
+        [
+          { symbol: "%Δz त्रुटि", meaning: "z = aᵖbᑫ/cʳ मा अधिकतम प्रतिशत त्रुटि = p(%Δa)+q(%Δb)+r(%Δc)" },
+          { symbol: "L'Hôpital", meaning: "0/0 वा ∞/∞ रूप आएमा अंश र हर अलग डेरिभेटिभ लिनुहोस्" },
+        ],
+        "प्रक्षेपण पथको सर्वोच्च बिन्दुमा वेग u cosθ रहन्छ, शून्य होइन!",
       ),
       list([
         "**पूरक कोण (Complementary Angles):** $\\theta$ र $90^\\circ - \\theta$ दुवैमा तेर्सो दूरी $R$ बराबर हुन्छ।",
         "**सीमा (Limits) L'Hospital नियम:** $\\frac{0}{0}$ वा $\\frac{\\infty}{\\infty}$ आएमा अंश र हरको अलग–अलग डेरिभेटिभ लिनुहोस् ($\\lim_{x\\to 0}\\frac{\\sin ax}{bx} = \\frac{a}{b}$, $\\lim_{x\\to 0}(1+kx)^{1/x} = e^k$)।",
       ]),
+      quickCheck(
+        "यदि एक गोलाको अर्धव्यास मापनमा **$2\\%$** त्रुटि ($\\Delta r / r = 2\\%$) छ भने आयतन $V = \\frac{4}{3}\\pi r^3$ मा अधिकतम प्रतिशत त्रुटि कति हुन्छ ?",
+        [
+          { id: "a", text: "$2\\%$" },
+          { id: "b", text: "$4\\%$" },
+          { id: "c", text: "$6\\%$" },
+          { id: "d", text: "$8\\%$" },
+        ],
+        "c",
+        "आयतन $r^3$ सँग समानुपातिक भएकाले अधिकतम प्रतिशत त्रुटि $= 3 \\times 2\\% = 6\\%$ हुन्छ।",
+      ),
     ],
     lessonEn: [
       p(
         "Shave 45 seconds per MCQ on IOE / KU / +2 Physics & Maths entrances with exact analytical invariants:",
+      ),
+      formulaCard(
+        "IOE High-Yield Invariants & Integrals",
+        "R_{\\max} = 4H_{\\max} \\;(\\theta=45^\\circ), \\qquad \\int e^x[f(x)+f'(x)]\\,dx = e^x f(x) + C",
+        [
+          { symbol: "% Error (aᵖ/cʳ)", meaning: "Max error % = p(%Δa) + r(%Δc) — always ADD exponents!" },
+          { symbol: "(1 + kx)^(1/x)", meaning: "Limit as x → 0 equals eᵏ" },
+        ],
+        "Note that % error always adds even for denominator variables!",
       ),
       list([
         "**Projectile Symmetry:** Equal horizontal range $R$ at $\\theta$ and $(90^\\circ - \\theta)$; at $45^\\circ$, **$R_{\\max} = \\frac{u^2}{g} = 4H_{\\max}$**; speed at peak height = **$u\\cos\\theta$** (NOT zero!).",
         "**Percentage Error ($\\% \\frac{\\Delta z}{z}$):** For $z = \\frac{a^2 b^{1/2}}{c^3}$, $\\% \\text{max error} = 2(\\%\\Delta a) + \\frac{1}{2}(\\%\\Delta b) + 3(\\%\\Delta c)$.",
         "**Calculus MCQs:** Use L'Hospital's rule once on $\\frac{0}{0}$; remember $\\int e^x[f(x) + f'(x)]dx = e^x f(x) + C$!",
       ]),
+      quickCheck(
+        "If radius $r$ of a sphere is measured with **$2\\%$** uncertainty, what is the maximum percentage error in its volume $V = \\frac{4}{3}\\pi r^3$?",
+        [
+          { id: "a", text: "$2\\%$" },
+          { id: "b", text: "$4\\%$" },
+          { id: "c", text: "$6\\%$" },
+          { id: "d", text: "$8\\%$" },
+        ],
+        "c",
+        "Relative error multiplies exponent $3 \\times 2\\% = 6\\%$.",
+      ),
     ],
     noteNe: [
       p(

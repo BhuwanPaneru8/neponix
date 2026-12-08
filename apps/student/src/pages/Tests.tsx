@@ -1,7 +1,8 @@
 import type { OutlineNode } from "@elearning/contracts";
+import { computeOverallAnalytics, computeTopicMastery, dueTopics } from "@elearning/contracts/mastery";
 import { InlinesView } from "@elearning/renderer";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { TodayCard } from "../components/TodayCard.js";
 import { Breadcrumbs, ErrorState, Skeleton } from "../components/ui.js";
@@ -9,7 +10,7 @@ import { api } from "../lib/api.js";
 import { pick } from "../lib/content.js";
 import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
-import { mistakesOf, usePractice } from "../lib/practice.js";
+import { allResponses, mistakesOf, usePractice } from "../lib/practice.js";
 import { mainClassesFirst, programInfo, shortName } from "../lib/programs.js";
 import { usePageMeta } from "../lib/title.js";
 import { useTodayPlan } from "../lib/today.js";
@@ -51,6 +52,28 @@ export function Tests() {
   const exams = withPractice(entries.find((e) => e.program.code === EXAMS)?.outline?.subjects);
   const current = classes.find((c) => c.program.code === params.get("class")) ?? classes[0];
   const mistakes = mistakesOf(sessions);
+  const responses = allResponses(sessions);
+  const analytics = computeOverallAnalytics(responses);
+  const due = dueTopics(computeTopicMastery(responses));
+  const totalBankQuestions = entries.reduce(
+    (sum, e) => sum + (e.outline?.subjects.reduce((s, sub) => s + sub.counts.practice, 0) ?? 0),
+    0,
+  );
+
+  // Build smart recommended target nodes: due/weak topics first, then current class subjects.
+  const smartNodes = [
+    ...new Set([
+      ...due.slice(0, 6).map((m) => m.nodeId),
+      ...(current?.subjects.slice(0, 4).map((s) => s.id) ?? []),
+    ]),
+  ].slice(0, 8);
+  const smartTestTo =
+    smartNodes.length > 0
+      ? `/practice/custom?nodes=${smartNodes.join(",")}&count=20`
+      : mistakes.length > 0
+        ? "/practice/mistakes"
+        : "/tests/create";
+
   const showToday =
     Boolean(today.plan) &&
     !today.done &&
@@ -67,6 +90,50 @@ export function Tests() {
       </div>
 
       <div className="container page-body stack-lg">
+        {totalBankQuestions > 0 || analytics.totalAttempts > 0 ? (
+          <section className="bank-stats" aria-label={t("testsBankQuestions")}>
+            <div className="bank-stat">
+              <span className="bank-stat__value">{totalBankQuestions.toLocaleString("en")}</span>
+              <span className="bank-stat__label">{t("testsBankQuestions")}</span>
+            </div>
+            <div className="bank-stat">
+              <span className="bank-stat__value">{analytics.uniqueItems.toLocaleString("en")}</span>
+              <span className="bank-stat__label">{t("testsPracticedCount")}</span>
+            </div>
+            <div className="bank-stat">
+              <span className="bank-stat__value">
+                {analytics.overallAccuracy !== null ? `${Math.round(analytics.overallAccuracy * 100)}%` : "—"}
+              </span>
+              <span className="bank-stat__label">{t("testsOverallAccuracy")}</span>
+            </div>
+            <Link to="/practice/mistakes" className="bank-stat bank-stat--link">
+              <span className="bank-stat__value">{mistakes.length.toLocaleString("en")}</span>
+              <span className="bank-stat__label">{t("testsActiveMistakes")}</span>
+            </Link>
+          </section>
+        ) : null}
+
+        {totalBankQuestions > 0 ? (
+          <section className="smart-banner" aria-labelledby="smart-test-title">
+            <div className="smart-banner__body">
+              <span className="smart-banner__kicker">
+                <Sparkles size={15} aria-hidden /> {t("testsSmartKicker")}
+              </span>
+              <h2 id="smart-test-title" className="smart-banner__title">
+                {t("testsSmartTitle")}
+              </h2>
+              <p className="smart-banner__text">
+                {analytics.unfixedMistakes.length > 0
+                  ? t("testsSmartTextMistakes", { n: analytics.unfixedMistakes.length })
+                  : t("testsSmartTextFresh")}
+              </p>
+            </div>
+            <Link to={smartTestTo} className="button button--primary">
+              {t("testsSmartCta")} <ArrowRight size={18} aria-hidden />
+            </Link>
+          </section>
+        ) : null}
+
         {showToday || mistakes.length > 0 ? (
           <div className="mine-grid">
             {showToday && today.plan ? <TodayCard plan={today.plan} /> : null}

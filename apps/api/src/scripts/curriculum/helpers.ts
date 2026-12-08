@@ -1,6 +1,9 @@
 import {
   type Block,
   type CreateItem,
+  type DiagramSpec,
+  type ExplorerKind,
+  type Inline,
   type NodeKind,
   paragraphsToBlocks,
   parseInlineText,
@@ -22,6 +25,7 @@ export interface SeedStats {
   nodesCreated: number;
   nodesExisting: number;
   itemsCreated: number;
+  itemsUpdated: number;
   itemsSkipped: number;
   mocksCreated: number;
   mocksSkipped: number;
@@ -32,6 +36,7 @@ export function createSeedStats(): SeedStats {
     nodesCreated: 0,
     nodesExisting: 0,
     itemsCreated: 0,
+    itemsUpdated: 0,
     itemsSkipped: 0,
     mocksCreated: 0,
     mocksSkipped: 0,
@@ -72,6 +77,48 @@ export const step = (n: number, text: string): Block => ({
   type: "workedStep",
   n,
   blocks: paragraphsToBlocks(text),
+});
+
+export const formulaCard = (
+  title: string,
+  latex: string,
+  variables?: Array<{ symbol: string; meaning: string }>,
+  whenToUse?: string,
+): Block => ({
+  type: "formulaCard",
+  title,
+  latex,
+  ...(variables ? { variables } : {}),
+  ...(whenToUse ? { whenToUse } : {}),
+});
+
+export const diagram = (spec: DiagramSpec, title?: string, caption?: string): Block => ({
+  type: "diagram",
+  ...(title ? { title } : {}),
+  ...(caption ? { caption: parseInlineText(caption) } : {}),
+  spec,
+});
+
+export const quickCheck = (
+  prompt: string,
+  options: Array<{ id: string; text: string }>,
+  correct: string,
+  explanation: string,
+  hint?: string,
+): Block => ({
+  type: "quickCheck",
+  prompt: parseInlineText(prompt),
+  options: options.map((o) => ({ id: o.id.toLowerCase(), text: parseInlineText(o.text) })),
+  correct: correct.toLowerCase(),
+  explanation: parseInlineText(explanation),
+  ...(hint ? { hint: parseInlineText(hint) } : {}),
+});
+
+export const explorer = (kind: ExplorerKind, title: string, description?: string): Block => ({
+  type: "explorer",
+  kind,
+  title,
+  ...(description ? { description } : {}),
 });
 
 export const opt = (id: string, ne: string, en: string) => ({
@@ -119,6 +166,28 @@ export async function getDevStaff(db: Database): Promise<StaffPool> {
   return { author, reviewer, admin };
 }
 
+/**
+ * Strips credentials/roles and suspends synthetic seed staff accounts when seeding in production,
+ * leaving authored items intact while keeping seed identities non-loginable (operations runbook).
+ */
+export async function cleanupSeedStaffInProduction(db: Database): Promise<void> {
+  const seedEmails = ["author@studio.test", "reviewer@studio.test", "admin@studio.test"];
+  await db.sql`
+    delete from staff_roles
+    where user_id in (select id from users where email = any(${seedEmails}))
+  `;
+  await db.sql`
+    delete from accounts
+    where user_id in (select id from users where email = any(${seedEmails}))
+  `;
+  await db.sql`
+    update users
+    set suspended_at = coalesce(suspended_at, now()),
+        suspended_reason = coalesce(suspended_reason, 'Seed identity disabled in production')
+    where email = any(${seedEmails})
+  `;
+}
+
 export async function ensureNode(
   academics: AcademicsService,
   admin: AuthUser,
@@ -160,9 +229,22 @@ export async function loadExistingItemTitles(db: Database): Promise<Map<string, 
   return map;
 }
 
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 /**
  * Publishes an academic item through real author -> reviewer -> admin workflow and places it
  * under a syllabus node. Idempotent by exact `meta.title` match; returns the itemId.
+ * When `UPDATE_LESSONS=1`, existing published `lesson` items whose body changed receive a new
+ * approved & published version (existing `document` PDFs are never modified).
  */
 export async function publishItemIfMissing(
   content: ContentService,
@@ -176,17 +258,45 @@ export async function publishItemIfMissing(
   const title = item.meta.title?.trim() ?? "";
   if (!title) throw new Error("Curriculum items require a unique non-empty meta.title");
 
-  if (existingTitles?.has(title)) {
-    stats.itemsSkipped += 1;
-    return existingTitles.get(title) as string;
-  }
-  if (!existingTitles) {
+  let existingId = existingTitles?.get(title);
+  if (!existingId && !existingTitles) {
     const existingList = await content.listItems({ q: title.slice(0, 100), limit: 50 });
-    const match = existingList.items.find((i) => i.latest.title === title);
-    if (match) {
-      stats.itemsSkipped += 1;
-      return match.id;
+    existingId = existingList.items.find((i) => i.latest.title === title)?.id;
+  }
+
+  if (existingId) {
+    if (process.env.UPDATE_LESSONS === "1" && item.kind === "lesson") {
+      const detail = await content.getItem(existingId);
+      const publishedId = detail.item.publishedVersionId;
+      const latestState = detail.item.latest.state;
+      if (publishedId && (latestState === "published" || latestState === "archived")) {
+        const current = await content.getVersion(publishedId);
+        if (stableStringify(current.body) !== stableStringify(item.body)) {
+          const problems = submitProblems(item.kind, item.questionType, item.body, item.answer, item.meta);
+          if (problems.length > 0) {
+            throw new Error(`Item "${title}" failed submit validation: ${problems.join("; ")}`);
+          }
+          const v = await content.newVersion(people.author, existingId);
+          await content.updateVersion(people.author, v.id, { body: item.body, meta: item.meta });
+          await content.submit(people.author, v.id);
+          await content.review(people.reviewer, v.id, {
+            decision: "approve",
+            checklist: {
+              accurate: true,
+              aligned: true,
+              clear: true,
+              solutionVerified: true,
+              bilingual: true,
+            },
+          });
+          await content.publish(people.admin, v.id);
+          stats.itemsUpdated += 1;
+          return existingId;
+        }
+      }
     }
+    stats.itemsSkipped += 1;
+    return existingId;
   }
 
   // Seed files sometimes write the correct option as "A"; ids are lowercase (D-133).
@@ -234,6 +344,184 @@ export interface DigitalTopicSpec {
   };
 }
 
+function extractInlines(blocks: readonly Block[]): Inline[] {
+  for (const b of blocks) {
+    if (b.type === "paragraph" && b.inlines.some((n) => n.v.trim().length > 0)) return b.inlines;
+    if (b.type === "list") {
+      const first = b.items.find((item) => item.some((n) => n.v.trim().length > 0));
+      if (first) return first;
+    }
+    if (b.type === "math" && b.latex.trim().length > 0) return [{ t: "math", v: b.latex }];
+    if (b.type === "callout" || b.type === "workedStep") {
+      const inner = extractInlines(b.blocks);
+      if (inner.length > 0) return inner;
+    }
+  }
+  return [];
+}
+
+function stableCodeHash(code: string): number {
+  let hash = 0;
+  for (let i = 0; i < code.length; i += 1) {
+    hash = (hash * 31 + code.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+function formatNumericOption(n: number, unit?: string): string {
+  const numStr = Number.isInteger(n) ? String(n) : String(Number(n.toFixed(4)));
+  return unit ? `${numStr} ${unit}` : numStr;
+}
+
+function buildNumericDistractors(val: number, unit?: string): [string, string, string] {
+  const isInt = Number.isInteger(val);
+  const candidates: number[] = isInt
+    ? [
+        val * 2,
+        val + 2,
+        val - 2,
+        val + 1,
+        val - 1,
+        Math.round(val / 2),
+        val + 10,
+        val - 10,
+        val + 5,
+        -val,
+        1,
+        2,
+        3,
+        4,
+      ]
+    : [val * 2, val + 0.5, val - 0.5, val / 2, val + 1, val - 1, val + 0.1, -val, 1.5, 2.5, 3.5];
+  const seen = new Set<string>([formatNumericOption(val, unit)]);
+  const out: string[] = [];
+  for (const cand of candidates) {
+    if (!Number.isFinite(cand)) continue;
+    if (val >= 0 && cand < 0) continue;
+    const formatted = formatNumericOption(cand, unit);
+    if (!seen.has(formatted)) {
+      seen.add(formatted);
+      out.push(formatted);
+      if (out.length === 3) break;
+    }
+  }
+  let fallback = Math.ceil(Math.abs(val)) + 11;
+  while (out.length < 3) {
+    const formatted = formatNumericOption(fallback, unit);
+    if (!seen.has(formatted)) {
+      seen.add(formatted);
+      out.push(formatted);
+    }
+    fallback += 1;
+  }
+  return [out[0] ?? "1", out[1] ?? "2", out[2] ?? "3"];
+}
+
+function enrichLocaleLesson(spec: DigitalTopicSpec, locale: "ne" | "en"): Block[] {
+  const sourceBlocks = locale === "ne" ? spec.lessonNe : spec.lessonEn;
+  const blocks = [...sourceBlocks];
+
+  // Promote the first raw math block to a structured formulaCard when none exists yet.
+  if (!blocks.some((b) => b.type === "formulaCard")) {
+    const mathIdx = blocks.findIndex((b) => b.type === "math" && b.latex.trim().length > 0);
+    if (mathIdx !== -1) {
+      const mathBlock = blocks[mathIdx];
+      if (mathBlock && mathBlock.type === "math") {
+        const noteInlines = extractInlines(locale === "ne" ? spec.noteNe : spec.noteEn);
+        const notePlain = noteInlines
+          .map((n) => n.v)
+          .join("")
+          .trim()
+          .slice(0, 380);
+        const rawTitle = (locale === "ne" ? spec.titleNe : spec.titleEn).trim().slice(0, 195);
+        blocks[mathIdx] = {
+          type: "formulaCard",
+          title: rawTitle || "Formula",
+          latex: mathBlock.latex,
+          ...(notePlain.length > 0 ? { whenToUse: notePlain } : {}),
+        };
+      }
+    }
+  }
+
+  // Embed an interactive quickCheck at the end of the lesson when none exists yet.
+  if (!blocks.some((b) => b.type === "quickCheck")) {
+    const rawPrompt = extractInlines(locale === "ne" ? spec.practice.ne : spec.practice.en);
+    const prompt =
+      rawPrompt.length > 0
+        ? rawPrompt
+        : parseInlineText((locale === "ne" ? spec.titleNe : spec.titleEn).trim() || "Quick Check");
+
+    const expSource = spec.practice.answer.explanation?.[locale] ?? [];
+    const rawExp = extractInlines(expSource);
+    const explanation =
+      rawExp.length > 0
+        ? rawExp
+        : parseInlineText(
+            locale === "ne"
+              ? "माथिको अवधारणा र अभ्यास खण्ड पुन: जाँच गर्नुहोस्।"
+              : "Review the formula and worked example above.",
+          );
+
+    if (
+      spec.practice.questionType === "mcq" &&
+      spec.practice.answer.type === "mcq" &&
+      spec.practice.options &&
+      spec.practice.options.length >= 2 &&
+      spec.practice.options.length <= 6
+    ) {
+      const mappedOptions = spec.practice.options.map((o) => {
+        const text = o[locale];
+        return {
+          id: o.id.toLowerCase(),
+          text: text.some((n) => n.v.trim().length > 0) ? text : [{ t: "text" as const, v: o.id }],
+        };
+      });
+      const correctId = spec.practice.answer.correct.toLowerCase();
+      if (mappedOptions.some((o) => o.id === correctId)) {
+        blocks.push({
+          type: "quickCheck",
+          prompt,
+          options: mappedOptions,
+          correct: correctId,
+          explanation,
+        });
+      }
+    } else if (spec.practice.questionType === "numeric" && spec.practice.answer.type === "numeric") {
+      const unit = spec.practice.answer.unit;
+      const correctText = formatNumericOption(spec.practice.answer.value, unit);
+      const distractors = buildNumericDistractors(spec.practice.answer.value, unit);
+      const letters = ["a", "b", "c", "d"] as const;
+      const correctIdx = stableCodeHash(spec.code) % 4;
+      let dIdx = 0;
+      const options = letters.map((id, idx) => {
+        const label = idx === correctIdx ? correctText : (distractors[dIdx++] ?? "0");
+        return { id, text: parseInlineText(label) };
+      });
+      blocks.push({
+        type: "quickCheck",
+        prompt,
+        options,
+        correct: letters[correctIdx] ?? "a",
+        explanation,
+      });
+    }
+  }
+
+  return blocks;
+}
+
+/**
+ * Automatically promotes key math blocks to `formulaCard` and appends an interactive `quickCheck`
+ * inside digital lesson notes when the lesson does not already include them.
+ */
+export function enrichDigitalTopicLesson(spec: DigitalTopicSpec): { ne: Block[]; en: Block[] } {
+  return {
+    ne: enrichLocaleLesson(spec, "ne"),
+    en: enrichLocaleLesson(spec, "en"),
+  };
+}
+
 /**
  * Ensures each `topic` node under its chapter and publishes a complete bilingual 4-item kit:
  * Lesson + Key Points Note + Worked Example + Interactive Practice question.
@@ -264,6 +552,8 @@ export async function publishDigitalTopics(
     );
     nodes.set(t.code, topicId);
 
+    const enrichedLesson = enrichDigitalTopicLesson(t);
+
     await publishItemIfMissing(
       content,
       people,
@@ -274,7 +564,7 @@ export async function publishDigitalTopics(
         questionType: null,
         answer: null,
         meta: { title: `${t.prefix} — Lesson` },
-        body: { ne: t.lessonNe, en: t.lessonEn },
+        body: enrichedLesson,
       },
       stats,
       existingTitles,

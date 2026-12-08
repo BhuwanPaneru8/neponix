@@ -48,6 +48,10 @@ const TYPE_LABELS: Record<Block["type"], { label: string; icon: LucideIcon }> = 
   callout: { label: "Callout", icon: MessageSquareQuote },
   image: { label: "Image", icon: ImageIcon },
   video: { label: "Video", icon: ImageIcon },
+  formulaCard: { label: "Formula card", icon: Sigma },
+  diagram: { label: "Diagram", icon: Table },
+  quickCheck: { label: "Quick check", icon: MessageSquareQuote },
+  explorer: { label: "Interactive lab", icon: Sigma },
 };
 
 function emptyBlock(type: EditableType): Block {
@@ -380,6 +384,26 @@ function BlockInput({ block, onChange }: { block: Block; onChange: (b: Block) =>
       return <TableBlockInput block={block} onChange={onChange} />;
     case "video":
       return <p className="subtle">Video block (editing arrives with the video host, ADR-0002).</p>;
+    case "formulaCard":
+      return (
+        <p className="subtle">
+          Formula card: <strong>{block.title}</strong> ({block.latex})
+        </p>
+      );
+    case "diagram":
+      return (
+        <p className="subtle">
+          Diagram ({block.spec.kind}){block.title ? `: ${block.title}` : ""}
+        </p>
+      );
+    case "quickCheck":
+      return <p className="subtle">Quick check ({block.options.length} options)</p>;
+    case "explorer":
+      return (
+        <p className="subtle">
+          Interactive lab ({block.kind}): <strong>{block.title}</strong>
+        </p>
+      );
   }
 }
 

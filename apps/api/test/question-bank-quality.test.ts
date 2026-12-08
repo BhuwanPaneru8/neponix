@@ -1,0 +1,121 @@
+import { difficultyBandOf, hasContent, submitProblems } from "@elearning/contracts";
+import { describe, expect, it } from "vitest";
+import { CLASS_11_NODES, CLASS_12_NODES } from "../src/scripts/curriculum/neb-syllabus.js";
+import { ENTRANCE_NODES } from "../src/scripts/curriculum/open-tracks-syllabus.js";
+import { type BankQuestionSpec, toCreateItem } from "../src/scripts/curriculum/question-bank-helper.js";
+import { SEE_SYLLABUS_NODES } from "../src/scripts/curriculum/see-syllabus.js";
+import { WAVE24_SEE_QUESTIONS } from "../src/scripts/curriculum/wave24-see-question-bank.js";
+import { WAVE25_ENTRANCE_QUESTIONS } from "../src/scripts/curriculum/wave25-entrance-question-bank.js";
+import {
+  WAVE26_NEB11_QUESTIONS,
+  WAVE26_NEB12_QUESTIONS,
+} from "../src/scripts/curriculum/wave26-neb-question-bank.js";
+import { WAVE27_SEE_ELECTIVES_QUESTIONS } from "../src/scripts/curriculum/wave27-see-electives-question-bank.js";
+import { WAVE28_ENTRANCE_DEEP_QUESTIONS } from "../src/scripts/curriculum/wave28-entrance-deep-bank.js";
+import {
+  WAVE29_NEB11_DEEP_QUESTIONS,
+  WAVE29_NEB12_DEEP_QUESTIONS,
+} from "../src/scripts/curriculum/wave29-neb-deep-bank.js";
+import { WAVE30_SEE_CORE_DEEP_QUESTIONS } from "../src/scripts/curriculum/wave30-see-core-deep-bank.js";
+import { WAVE31_ENTRANCE_MASTERY_QUESTIONS } from "../src/scripts/curriculum/wave31-entrance-mastery-bank.js";
+import {
+  WAVE32_ENTRANCE_CAPSTONE_QUESTIONS,
+  WAVE32_NEB11_CAPSTONE_QUESTIONS,
+  WAVE32_NEB12_CAPSTONE_QUESTIONS,
+  WAVE32_SEE_CAPSTONE_QUESTIONS,
+} from "../src/scripts/curriculum/wave32-master-capstone-bank.js";
+
+function validateBank(
+  name: string,
+  specs: readonly BankQuestionSpec[],
+  expectedCount: number,
+  minPerBand: number,
+  minPerLetter: number,
+  validCodes: ReadonlySet<string>,
+  seenTitles: Set<string>,
+) {
+  expect(specs.length).toBe(expectedCount);
+
+  const bands = { easy: 0, medium: 0, hard: 0 };
+  const correctIds = { a: 0, b: 0, c: 0, d: 0 };
+
+  for (const spec of specs) {
+    expect(validCodes.has(spec.nodeCode), `${name}: missing nodeCode ${spec.nodeCode}`).toBe(true);
+    expect(seenTitles.has(spec.title), `${name}: duplicate title "${spec.title}"`).toBe(false);
+    seenTitles.add(spec.title);
+
+    const item = toCreateItem(spec);
+    const problems = submitProblems(item.kind, item.questionType, item.body, item.answer, item.meta);
+    expect(problems, `${spec.title}: ${problems.join(", ")}`).toEqual([]);
+
+    expect(hasContent({ ne: item.body.ne })).toBe(true);
+    expect(hasContent({ en: item.body.en })).toBe(true);
+    expect(item.answer?.type).toBe("mcq");
+    if (item.answer?.type === "mcq") {
+      expect(hasContent({ ne: item.answer.explanation?.ne })).toBe(true);
+      expect(hasContent({ en: item.answer.explanation?.en })).toBe(true);
+      expect(Object.keys(item.answer.whyWrong ?? {}).length).toBeGreaterThanOrEqual(2);
+    }
+
+    bands[difficultyBandOf(spec.difficulty)]++;
+    correctIds[spec.correct]++;
+  }
+
+  expect(bands.easy, `${name} easy count`).toBeGreaterThanOrEqual(minPerBand);
+  expect(bands.medium, `${name} medium count`).toBeGreaterThanOrEqual(minPerBand);
+  expect(bands.hard, `${name} hard count`).toBeGreaterThanOrEqual(minPerBand);
+
+  for (const letter of ["a", "b", "c", "d"] as const) {
+    expect(correctIds[letter], `${name} correct option '${letter}'`).toBeGreaterThanOrEqual(minPerLetter);
+  }
+}
+
+describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, D-143, D-144)", () => {
+  it("validates Wave 24 SEE through Wave 32 Capstone question banks (432 MCQs)", () => {
+    const seeCodes = new Set(SEE_SYLLABUS_NODES.map((n) => n.code));
+    const entranceCodes = new Set(ENTRANCE_NODES.map((n) => n.code));
+    const neb11Codes = new Set(CLASS_11_NODES.map((n) => n.code));
+    const neb12Codes = new Set(CLASS_12_NODES.map((n) => n.code));
+    const seenTitles = new Set<string>();
+
+    validateBank("Wave 24 SEE", WAVE24_SEE_QUESTIONS, 48, 12, 8, seeCodes, seenTitles);
+    validateBank("Wave 25 Entrance", WAVE25_ENTRANCE_QUESTIONS, 48, 12, 8, entranceCodes, seenTitles);
+    validateBank("Wave 26 NEB 11", WAVE26_NEB11_QUESTIONS, 24, 6, 4, neb11Codes, seenTitles);
+    validateBank("Wave 26 NEB 12", WAVE26_NEB12_QUESTIONS, 24, 6, 4, neb12Codes, seenTitles);
+    validateBank("Wave 27 SEE Electives", WAVE27_SEE_ELECTIVES_QUESTIONS, 48, 12, 8, seeCodes, seenTitles);
+    validateBank(
+      "Wave 28 Entrance Deep",
+      WAVE28_ENTRANCE_DEEP_QUESTIONS,
+      48,
+      12,
+      8,
+      entranceCodes,
+      seenTitles,
+    );
+    validateBank("Wave 29 NEB 11 Deep", WAVE29_NEB11_DEEP_QUESTIONS, 24, 6, 4, neb11Codes, seenTitles);
+    validateBank("Wave 29 NEB 12 Deep", WAVE29_NEB12_DEEP_QUESTIONS, 24, 6, 4, neb12Codes, seenTitles);
+    validateBank("Wave 30 SEE Core Deep", WAVE30_SEE_CORE_DEEP_QUESTIONS, 48, 12, 8, seeCodes, seenTitles);
+    validateBank(
+      "Wave 31 Entrance Mastery",
+      WAVE31_ENTRANCE_MASTERY_QUESTIONS,
+      48,
+      12,
+      8,
+      entranceCodes,
+      seenTitles,
+    );
+    validateBank("Wave 32 SEE Capstone", WAVE32_SEE_CAPSTONE_QUESTIONS, 16, 4, 4, seeCodes, seenTitles);
+    validateBank("Wave 32 NEB 11 Capstone", WAVE32_NEB11_CAPSTONE_QUESTIONS, 8, 2, 2, neb11Codes, seenTitles);
+    validateBank("Wave 32 NEB 12 Capstone", WAVE32_NEB12_CAPSTONE_QUESTIONS, 8, 2, 2, neb12Codes, seenTitles);
+    validateBank(
+      "Wave 32 Entrance Capstone",
+      WAVE32_ENTRANCE_CAPSTONE_QUESTIONS,
+      16,
+      4,
+      4,
+      entranceCodes,
+      seenTitles,
+    );
+    expect(seenTitles.size).toBe(432);
+  });
+});

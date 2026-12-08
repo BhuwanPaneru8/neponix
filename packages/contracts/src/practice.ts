@@ -6,6 +6,7 @@ import {
   QuestionAnswer as QuestionAnswerSchema,
   QuestionType,
 } from "./content.js";
+import { type DifficultyBand, difficultyBandOf } from "./mastery.js";
 
 /**
  * Practice (P-01–P-05). Questions are served without their answer keys. Each answer is checked on
@@ -46,21 +47,178 @@ export const RevisionQuery = z.object({
     .pipe(z.array(z.uuid()).min(1).max(10)),
 });
 
-/** Most questions a student-built test can hold (D-133). */
-export const CUSTOM_TEST_MAX = 50;
+/** Most questions a student-built test can hold (D-133, expanded D-135). */
+export const CUSTOM_TEST_MAX = 100;
+
+export const DifficultyBandSchema = z.enum(["all", "easy", "medium", "hard"]);
+export const PracticeStatusFilter = z.enum(["all", "unseen", "practiced", "mistakes"]);
+export type PracticeStatusFilter = z.infer<typeof PracticeStatusFilter>;
+
+export const CustomTestItemHistory = z.object({
+  itemId: z.uuid(),
+  attempts: z.number().int().min(1).max(1000),
+  wrongCount: z.number().int().min(0).max(1000),
+  lastCorrect: z.boolean(),
+  lastAnsweredAt: z.iso.datetime().optional(),
+});
+export type CustomTestItemHistory = z.infer<typeof CustomTestItemHistory>;
 
 /**
- * "Create your own test" (D-133): chapters or whole subjects to draw from (one class at a time) and
- * how many questions. Questions are mixed across the chosen places, never more than exist.
+ * "Create your own test" (D-133): chapters or whole subjects to draw from and how many questions.
  */
 export const CustomTestQuery = z.object({
   nodes: z
     .string()
     .transform((s) => Array.from(new Set(s.split(",").filter(Boolean))))
-    .pipe(z.array(z.uuid()).min(1).max(40)),
+    .pipe(z.array(z.uuid()).min(1).max(60)),
   count: z.coerce.number().int().min(5).max(CUSTOM_TEST_MAX).default(20),
 });
 export type CustomTestQuery = z.infer<typeof CustomTestQuery>;
+
+/** Smart custom test request with difficulty, practice-status filters, and mistake history (D-135). */
+export const CustomTestRequest = z.object({
+  nodes: z.array(z.uuid()).min(1).max(60),
+  count: z.number().int().min(5).max(CUSTOM_TEST_MAX).default(20),
+  difficulty: DifficultyBandSchema.default("all"),
+  status: PracticeStatusFilter.default("all"),
+  history: z.array(CustomTestItemHistory).max(2000).default([]),
+});
+export type CustomTestRequest = z.infer<typeof CustomTestRequest>;
+
+export const CustomTestPreviewRequest = z.object({
+  nodes: z.array(z.uuid()).min(1).max(60),
+  history: z.array(CustomTestItemHistory).max(2000).default([]),
+});
+export type CustomTestPreviewRequest = z.infer<typeof CustomTestPreviewRequest>;
+
+export const CustomTestPoolSummary = z.object({
+  total: z.number().int().min(0),
+  byDifficulty: z.object({
+    easy: z.number().int().min(0),
+    medium: z.number().int().min(0),
+    hard: z.number().int().min(0),
+  }),
+  byStatus: z.object({
+    unseen: z.number().int().min(0),
+    practiced: z.number().int().min(0),
+    mistakes: z.number().int().min(0),
+  }),
+});
+export type CustomTestPoolSummary = z.infer<typeof CustomTestPoolSummary>;
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+
+/**
+ * Summarizes how many unique questions in a pool match each difficulty band and practice status.
+ */
+export function summarizeQuestionPool(
+  questions: readonly PracticeQuestion[],
+  history: readonly CustomTestItemHistory[],
+): CustomTestPoolSummary {
+  const byItem = new Map(history.map((h) => [h.itemId, h]));
+  const seen = new Set<string>();
+  const summary: CustomTestPoolSummary = {
+    total: 0,
+    byDifficulty: { easy: 0, medium: 0, hard: 0 },
+    byStatus: { unseen: 0, practiced: 0, mistakes: 0 },
+  };
+  for (const q of questions) {
+    if (seen.has(q.itemId)) continue;
+    seen.add(q.itemId);
+    summary.total++;
+    summary.byDifficulty[difficultyBandOf(q.meta.difficulty)]++;
+    const h = byItem.get(q.itemId);
+    if (!h) {
+      summary.byStatus.unseen++;
+    } else {
+      summary.byStatus.practiced++;
+      if (!h.lastCorrect || h.wrongCount > 0) summary.byStatus.mistakes++;
+    }
+  }
+  return summary;
+}
+
+/**
+ * Selects questions for a student's custom test using difficulty/status filters, mistake priority,
+ * spaced-recency adjustments, and round-robin balance across selected chapters/subjects.
+ */
+export function selectSmartQuestions(
+  questions: readonly PracticeQuestion[],
+  placeOf: ReadonlyMap<string, string>,
+  opts: {
+    count: number;
+    difficulty: DifficultyBand;
+    status: PracticeStatusFilter;
+    history: readonly CustomTestItemHistory[];
+    now?: Date;
+    random?: () => number;
+  },
+): PracticeQuestion[] {
+  const byItem = new Map(opts.history.map((h) => [h.itemId, h]));
+  const nowMs = (opts.now ?? new Date()).getTime();
+  const rng = opts.random ?? Math.random;
+
+  const seen = new Set<string>();
+  const buckets = new Map<string, Array<{ q: PracticeQuestion; score: number }>>();
+
+  for (const q of questions) {
+    if (seen.has(q.itemId)) continue;
+    seen.add(q.itemId);
+
+    if (opts.difficulty !== "all" && difficultyBandOf(q.meta.difficulty) !== opts.difficulty) {
+      continue;
+    }
+
+    const h = byItem.get(q.itemId);
+    if (opts.status === "unseen" && h) continue;
+    if (opts.status === "practiced" && !h) continue;
+    if (opts.status === "mistakes" && (!h || (h.lastCorrect && h.wrongCount === 0))) continue;
+
+    let score = 0;
+    if (h && !h.lastCorrect) {
+      score = 100 + Math.min(h.wrongCount, 5) * 15;
+    } else if (!h) {
+      score = 65;
+    } else if (h.wrongCount > 0) {
+      score = 30;
+    } else {
+      score = 10;
+    }
+
+    if (h?.lastAnsweredAt) {
+      const answeredMs = Date.parse(h.lastAnsweredAt);
+      if (Number.isFinite(answeredMs)) {
+        const ageMs = nowMs - answeredMs;
+        if (ageMs > 7 * DAY_MS) score += 15;
+        else if (ageMs > 3 * DAY_MS) score += 8;
+        else if (ageMs < 2 * HOUR_MS && opts.status !== "mistakes") score -= 20;
+      }
+    }
+
+    score += rng() * 8;
+
+    const place = placeOf.get(q.nodeId) ?? q.nodeId;
+    const bucket = buckets.get(place) ?? [];
+    bucket.push({ q, score });
+    buckets.set(place, bucket);
+  }
+
+  const lists: PracticeQuestion[][] = [];
+  for (const entries of buckets.values()) {
+    entries.sort((a, b) => b.score - a.score);
+    lists.push(entries.map((e) => e.q));
+  }
+
+  const picked: PracticeQuestion[] = [];
+  for (let round = 0; picked.length < opts.count && lists.some((l) => l.length > round); round++) {
+    for (const list of lists) {
+      const q = list[round];
+      if (q && picked.length < opts.count) picked.push(q);
+    }
+  }
+  return picked;
+}
 
 /** What the student answered. Written items are self-marked, so they only ask to reveal. */
 export const StudentAnswer = z.discriminatedUnion("type", [

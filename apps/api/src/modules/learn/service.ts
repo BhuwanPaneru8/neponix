@@ -6,6 +6,9 @@ import {
   type CheckAnswer,
   type CreateContentReport,
   CUSTOM_TEST_MAX,
+  type CustomTestPoolSummary,
+  type CustomTestPreviewRequest,
+  type CustomTestRequest,
   chapterResources,
   type DocumentType,
   extractPackMediaUrls,
@@ -26,6 +29,8 @@ import {
   PRACTICE_SET_MAX,
   type PracticeQuestion,
   type PracticeSet,
+  selectSmartQuestions,
+  summarizeQuestionPool,
 } from "@elearning/contracts";
 import { notFound } from "../../lib/errors.js";
 import type { AcademicsService } from "../academics/service.js";
@@ -241,6 +246,42 @@ export function createLearnService(
     };
   }
 
+  async function resolveNodeSubtrees(nodeIds: readonly string[]): Promise<Map<string, string>> {
+    const curriculumCache = new Map<string, Node[] | null>();
+    const childrenByCurriculum = new Map<string, Map<string, Node[]>>();
+    const knownByCurriculum = new Map<string, Set<string>>();
+    const placeOf = new Map<string, string>();
+
+    for (const root of nodeIds) {
+      const curriculumId = await academics.curriculumOfNode(root);
+      if (!curriculumId) continue;
+      if (!curriculumCache.has(curriculumId)) {
+        try {
+          const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+          curriculumCache.set(curriculumId, nodes);
+          const children = new Map<string, Node[]>();
+          for (const n of nodes) {
+            if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
+          }
+          childrenByCurriculum.set(curriculumId, children);
+          knownByCurriculum.set(curriculumId, new Set(nodes.map((n) => n.id)));
+        } catch {
+          curriculumCache.set(curriculumId, null);
+        }
+      }
+      const known = knownByCurriculum.get(curriculumId);
+      const children = childrenByCurriculum.get(curriculumId);
+      if (!known?.has(root) || !children) continue;
+      const stack = [root];
+      while (stack.length > 0) {
+        const id = stack.pop() as string;
+        if (!placeOf.has(id)) placeOf.set(id, root);
+        stack.push(...(children.get(id) ?? []).map((c) => c.id));
+      }
+    }
+    return placeOf;
+  }
+
   return {
     catalog: async (): Promise<Catalog> => ({ programs: await academics.catalog() }),
 
@@ -439,55 +480,54 @@ export function createLearnService(
     },
 
     /**
-     * "Create your own test" (D-133): questions from the chosen chapters or subjects and everything
-     * under them, mixed so each place gets its share, shuffled within each place, at most `count`.
+     * "Create your own test" (D-133): legacy GET endpoint delegating to the smart engine.
      */
     customTest: async (nodeIds: readonly string[], count: number): Promise<PracticeSet> => {
       const limit = Math.min(count, CUSTOM_TEST_MAX);
-      const curriculumId = nodeIds[0] ? await academics.curriculumOfNode(nodeIds[0]) : null;
-      if (!curriculumId) throw notFound("Topic");
-      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
-      const children = new Map<string, Node[]>();
-      for (const n of nodes)
-        if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
-      const known = new Set(nodes.map((n) => n.id));
-      // Every node under each chosen place, labelled with the place it belongs to.
-      const placeOf = new Map<string, string>();
-      for (const root of nodeIds) {
-        if (!known.has(root)) continue;
-        const stack = [root];
-        while (stack.length > 0) {
-          const id = stack.pop() as string;
-          if (!placeOf.has(id)) placeOf.set(id, root);
-          stack.push(...(children.get(id) ?? []).map((c) => c.id));
-        }
-      }
+      const placeOf = await resolveNodeSubtrees(nodeIds);
       if (placeOf.size === 0) throw notFound("Topic");
       const questions = await content.practiceOnNodes([...placeOf.keys()]);
-      const buckets = new Map<string, PracticeQuestion[]>();
-      const seen = new Set<string>();
-      for (const q of questions) {
-        if (seen.has(q.itemId)) continue;
-        seen.add(q.itemId);
-        const place = placeOf.get(q.nodeId) as string;
-        buckets.set(place, [...(buckets.get(place) ?? []), q]);
+      return {
+        questions: selectSmartQuestions(questions, placeOf, {
+          count: limit,
+          difficulty: "all",
+          status: "all",
+          history: [],
+        }),
+      };
+    },
+
+    /**
+     * Smart custom test engine (D-135): supports multi-subject/chapter pools, difficulty and status
+     * filters, mistake-first priority, and round-robin unit balance.
+     */
+    customTestSmart: async (input: CustomTestRequest): Promise<PracticeSet> => {
+      const limit = Math.min(input.count, CUSTOM_TEST_MAX);
+      const placeOf = await resolveNodeSubtrees(input.nodes);
+      if (placeOf.size === 0) throw notFound("Topic");
+      const questions = await content.practiceOnNodes([...placeOf.keys()]);
+      return {
+        questions: selectSmartQuestions(questions, placeOf, {
+          count: limit,
+          difficulty: input.difficulty,
+          status: input.status,
+          history: input.history,
+        }),
+      };
+    },
+
+    /** Live pool counts by difficulty and practice status for the custom test builder (D-135). */
+    customTestPreview: async (input: CustomTestPreviewRequest): Promise<CustomTestPoolSummary> => {
+      const placeOf = await resolveNodeSubtrees(input.nodes);
+      if (placeOf.size === 0) {
+        return {
+          total: 0,
+          byDifficulty: { easy: 0, medium: 0, hard: 0 },
+          byStatus: { unseen: 0, practiced: 0, mistakes: 0 },
+        };
       }
-      for (const list of buckets.values()) {
-        for (let i = list.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [list[i], list[j]] = [list[j] as PracticeQuestion, list[i] as PracticeQuestion];
-        }
-      }
-      // Round-robin across the chosen places, so a large chapter does not crowd out a small one.
-      const lists = [...buckets.values()];
-      const picked: PracticeQuestion[] = [];
-      for (let round = 0; picked.length < limit && lists.some((l) => l.length > round); round++) {
-        for (const list of lists) {
-          const q = list[round];
-          if (q && picked.length < limit) picked.push(q);
-        }
-      }
-      return { questions: picked };
+      const questions = await content.practiceOnNodes([...placeOf.keys()]);
+      return summarizeQuestionPool(questions, input.history);
     },
 
     /** Every published file reachable by students, for the sitemap: its id and node (D-083). */

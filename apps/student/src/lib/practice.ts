@@ -1,4 +1,4 @@
-import type { Inline, QuestionType } from "@elearning/contracts";
+import type { CustomTestItemHistory, Inline, QuestionType } from "@elearning/contracts";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -19,6 +19,7 @@ export interface PracticeResponse {
   /** The question's first paragraph, for the mistakes list (maths stays as maths). */
   preview: { ne?: Inline[] | undefined; en?: Inline[] | undefined };
   nodeId: string | null;
+  difficulty?: number;
 }
 
 export interface PracticeSession {
@@ -152,6 +153,41 @@ export function mistakesOf(sessions: PracticeSession[]): PracticeResponse[] {
 /** Flat list of all stored practice responses across local sessions. */
 export function allResponses(sessions: PracticeSession[]): PracticeResponse[] {
   return sessions.flatMap((s) => s.responses);
+}
+
+/**
+ * Aggregates per-item attempt/mistake stats across sessions for the smart custom test selector.
+ * Capped to the 2000 most recent items to match the API contract.
+ */
+export function buildItemHistory(sessions: readonly PracticeSession[]): CustomTestItemHistory[] {
+  const byItem = new Map<
+    string,
+    { itemId: string; attempts: number; wrongCount: number; lastCorrect: boolean; lastAnsweredAt: string }
+  >();
+  for (const s of sessions) {
+    for (const r of s.responses) {
+      if (r.maxScore <= 0) continue;
+      const correct = r.score >= r.maxScore;
+      const cur = byItem.get(r.itemId);
+      if (!cur) {
+        byItem.set(r.itemId, {
+          itemId: r.itemId,
+          attempts: 1,
+          wrongCount: correct ? 0 : 1,
+          lastCorrect: correct,
+          lastAnsweredAt: r.answeredAt,
+        });
+      } else {
+        cur.attempts++;
+        if (!correct) cur.wrongCount++;
+        if (r.answeredAt >= cur.lastAnsweredAt) {
+          cur.lastAnsweredAt = r.answeredAt;
+          cur.lastCorrect = correct;
+        }
+      }
+    }
+  }
+  return [...byItem.values()].sort((a, b) => b.lastAnsweredAt.localeCompare(a.lastAnsweredAt)).slice(0, 2000);
 }
 
 /** Scores kept apart by who marked them (product rule: self-marked is always labelled). */

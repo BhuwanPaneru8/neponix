@@ -1,24 +1,16 @@
-import type { Block, Inline, Locale } from "@elearning/contracts";
+import type { Block, Locale } from "@elearning/contracts";
 import { imageSrc, imageSrcSet } from "@elearning/contracts/media-urls";
-import { Fragment, type ReactNode, useState } from "react";
+import { useState } from "react";
+import { DiagramView } from "./diagrams.js";
+import { InlinesView } from "./inlines.js";
+import { ExplorerView, FormulaCardView, QuickCheckView } from "./interactive.js";
 import { MathView } from "./math.js";
+
+export { InlinesView };
 
 export interface RenderOptions {
   /** Origin of the API serving media, when it differs from the page (e.g. the Android app). */
   mediaBaseUrl?: string;
-}
-
-function renderInline(inline: Inline, key: number): ReactNode {
-  if (inline.t === "math") return <MathView key={key} latex={inline.v} />;
-  let node: ReactNode = inline.v;
-  for (const mark of inline.marks ?? []) {
-    node = mark === "bold" ? <strong>{node}</strong> : mark === "italic" ? <em>{node}</em> : <u>{node}</u>;
-  }
-  return <Fragment key={key}>{node}</Fragment>;
-}
-
-export function InlinesView({ inlines }: { inlines: readonly Inline[] }) {
-  return <>{inlines.map(renderInline)}</>;
 }
 
 /** Step numbers follow the content language: ३ in Nepali content, 3 in English. */
@@ -166,6 +158,20 @@ function BlockView({ block, locale, options }: { block: Block; locale: Locale; o
           </div>
         </div>
       );
+    case "formulaCard":
+      return <FormulaCardView block={block} locale={locale} />;
+    case "diagram":
+      return (
+        <DiagramView
+          block={block}
+          locale={locale}
+          caption={block.caption ? <InlinesView inlines={block.caption} /> : undefined}
+        />
+      );
+    case "quickCheck":
+      return <QuickCheckView block={block} locale={locale} />;
+    case "explorer":
+      return <ExplorerView block={block} locale={locale} />;
   }
 }
 

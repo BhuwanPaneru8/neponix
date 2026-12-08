@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasContent } from "./blocks.js";
+import { Blocks, hasContent } from "./blocks.js";
 import { isSelfMarked, QuestionType, submitProblems } from "./content.js";
 
 describe("QuestionType", () => {
@@ -104,5 +104,52 @@ describe("short answers", () => {
     expect(
       submitProblems("question", "short_exact", { en: p("Capital of Nepal?") }, empty, { marks: 1 }),
     ).toEqual(["Add at least one accepted answer"]);
+  });
+});
+
+describe("visual and interactive blocks (D-136)", () => {
+  it("validates formulaCard, diagram, quickCheck, and explorer schemas and counts them as content", () => {
+    const blocks = [
+      {
+        type: "formulaCard" as const,
+        title: "Newton's Law of Gravitation",
+        latex: "F = \\frac{G m_1 m_2}{d^2}",
+        variables: [{ symbol: "G", meaning: "Universal gravitational constant" }],
+        whenToUse: "Calculating attraction between two masses",
+      },
+      {
+        type: "diagram" as const,
+        title: "Venn Diagram",
+        spec: {
+          kind: "venn2" as const,
+          aLabel: "Maths (A)",
+          bLabel: "Science (B)",
+          onlyA: "25",
+          both: "15",
+          onlyB: "20",
+          outside: "5",
+        },
+      },
+      {
+        type: "quickCheck" as const,
+        prompt: [{ t: "text" as const, v: "If distance doubles, force becomes:" }],
+        options: [
+          { id: "a", text: [{ t: "text" as const, v: "One-fourth" }] },
+          { id: "b", text: [{ t: "text" as const, v: "Double" }] },
+        ],
+        correct: "a",
+        explanation: [{ t: "text" as const, v: "Force is inversely proportional to d squared." }],
+      },
+      {
+        type: "explorer" as const,
+        kind: "ohmsLaw" as const,
+        title: "Ohm's Law Lab",
+        description: "Adjust voltage and resistance to observe current.",
+      },
+    ];
+    expect(Blocks.safeParse(blocks).success).toBe(true);
+    for (const block of blocks) {
+      expect(hasContent({ en: [block] })).toBe(true);
+    }
   });
 });

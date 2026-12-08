@@ -1,4 +1,15 @@
-import { callout, type DigitalTopicSpec, list, opt, p, step, table, whyWrong } from "./helpers.js";
+import {
+  callout,
+  type DigitalTopicSpec,
+  diagram,
+  list,
+  opt,
+  p,
+  quickCheck,
+  step,
+  table,
+  whyWrong,
+} from "./helpers.js";
 
 /**
  * SEE Grade 10 Science & Technology — Units 1–6 (Scientific Learning & Biology).
@@ -740,19 +751,69 @@ export const SEE_SCIENCE_TOPICS_BIO: DigitalTopicSpec[] = [
     prefix: "SEE Science Unit 4: Mendel & Heredity",
     lessonNe: [
       p("केराउको बोट (*Pisum sativum*) मा प्रयोग गरी ग्रेगर मेन्डलले ३ नियम प्रतिपादन गरे:"),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "parts",
+          bars: [
+            { label: "गोलो-पहेँलो (9)", value: 9, tone: "primary" },
+            { label: "गोलो-हरियो (3)", value: 3, tone: "success" },
+            { label: "चाउरी-पहेँलो (3)", value: 3, tone: "warning" },
+            { label: "चाउरी-हरियो (1)", value: 1, tone: "neutral" },
+          ],
+        },
+        "मेन्डलको द्विसङ्कर क्रस $F_2$ फेनोटाइप अनुपात (9 : 3 : 3 : 1)",
+        "स्वतन्त्र विन्यास (Independent Assortment) का कारण चारैवटा लक्षण सन्तुलनमा देखा पर्छन्।",
+      ),
       list([
         "**प्रबलताको नियम (Law of Dominance):** शुद्ध अग्लो ($TT$) र शुद्ध होचो ($tt$) बिच क्रस गर्दा $F_1$ पुस्तामा सबै वर्णसङ्कर अग्लो ($Tt$) मात्र देखिन्छ।",
         "**पृथक्कीकरणको नियम (Law of Segregation):** $F_1$ ($Tt$) बिच स्वपरागसेचन गर्दा $F_2$ पुस्तामा **फेनोटाइप अनुपात $3:1$** र **जेनोटाइप अनुपात $1:2:1$** ($TT : Tt : tt$) आउँछ।",
         "**स्वतन्त्र विन्यासको नियम (Independent Assortment):** द्विसङ्कर क्रस (Dihybrid cross) मा $F_2$ फेनोटाइप अनुपात **$9:3:3:1$** हुन्छ।",
       ]),
+      quickCheck(
+        "यदि दुई विषमयुग्मजी अग्लो केराउका बोट ($Tt \\times Tt$) बीच क्रस गरिएमा होचो बोट ($tt$) आउने सम्भावना कति प्रतिशत हुन्छ ?",
+        [
+          { id: "a", text: "$75\\%$" },
+          { id: "b", text: "$50\\%$" },
+          { id: "c", text: "$25\\%$" },
+          { id: "d", text: "$0\\%$" },
+        ],
+        "c",
+        "$Tt \\times Tt \\implies TT, Tt, Tt, tt$ मध्ये ४ मा १ ($25\\%$) शुद्ध होचो ($tt$) र ७५% अग्लो हुन्छ।",
+      ),
     ],
     lessonEn: [
       p("Mendel derived inheritance laws by crossing true-breeding pea plants (*Pisum sativum*):"),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "ratio",
+          bars: [
+            { label: "Round Yellow (9)", value: 9, tone: "primary" },
+            { label: "Round Green (3)", value: 3, tone: "success" },
+            { label: "Wrinkled Yellow (3)", value: 3, tone: "warning" },
+            { label: "Wrinkled Green (1)", value: 1, tone: "neutral" },
+          ],
+        },
+        "Mendel's Dihybrid Cross F2 Phenotypic Ratio (9:3:3:1)",
+        "Out of 16 offspring, independent assortment yields four distinct phenotype combinations.",
+      ),
       list([
         "**Monohybrid Cross ($TT \\times tt$):** $F_1$ is $100\\%$ heterozygous Tall ($Tt$). Selfing $F_1$ yields $F_2$ **phenotypic ratio $3:1$** (Tall:Dwarf) and **genotypic ratio $1:2:1$** ($TT:Tt:tt$).",
         "**Dihybrid Cross ($RRYY \\times rryy$):** $F_2$ phenotypic ratio is **$9:3:3:1$**, proving alleles of different genes assort independently.",
         "**Human Sex Determination:** Mothers contribute only **X** ($22+X$); fathers contribute either **X** or **Y** ($22+X$ or $22+Y$). Thus **XX $\\to$ Daughter**, **XY $\\to$ Son** ($50\\%$ probability each).",
       ]),
+      quickCheck(
+        "Crossing two heterozygous tall pea plants ($Tt \\times Tt$) produces what percentage of **dwarf ($tt$)** offspring?",
+        [
+          { id: "a", text: "$75\\%$" },
+          { id: "b", text: "$50\\%$" },
+          { id: "c", text: "$25\\%$" },
+          { id: "d", text: "$0\\%$" },
+        ],
+        "c",
+        "$F_2$ genotypes are $1\\,TT : 2\\,Tt : 1\\,tt$, so $1/4 = 25\\%$ are dwarf.",
+      ),
     ],
     noteNe: [
       callout(
@@ -828,6 +889,20 @@ export const SEE_SCIENCE_TOPICS_BIO: DigitalTopicSpec[] = [
     prefix: "SEE Science Unit 5: Blood & Circulation",
     lessonNe: [
       p("रगत $55\\%$ **प्लाज्मा** र $45\\%$ **रक्तकोषहरू** मिलेर बनेको तरल संयोजी तन्तु हो:"),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "दायाँ निलय (RV)", detail: "अशुद्ध रगत पल्मोनरी धमनीबाट", tone: "neutral" },
+            { label: "फोक्सो (Lungs)", detail: "CO₂ बाहिर, O₂ युक्त शुद्ध रगत", tone: "success" },
+            { label: "बायाँ अलिन्द/निलय", detail: "पल्मोनरी शिरा → महाधमनी (Aorta)", tone: "primary" },
+            { label: "शरीरका तन्तुहरू", detail: "कोषमा O₂ वितरण, महाशिरा फिर्ता", tone: "warning" },
+          ],
+        },
+        "मानव मुटुको दोहोरो रक्तसञ्चार प्रवाह (Double Circulation)",
+        "एउटै चक्रमा रगत मुटुभित्र दुई पटक प्रवेश गर्छ: पल्मोनरी (फोक्सो) र सिस्टेमिक (शरीर)।",
+      ),
       table(
         ["रक्तकोष", "न्यूक्लियस र आयु", "मुख्य कार्य", "कमी / अधिक रोग"],
         [
@@ -850,10 +925,35 @@ export const SEE_SCIENCE_TOPICS_BIO: DigitalTopicSpec[] = [
       p(
         "मानिसमा **दोहोरो रक्तसञ्चार** हुन्छ: **पल्मोनरी सञ्चार** (मुटु $\\leftrightarrow$ फोक्सो, $O_2$ युक्त पार्न) र **सिस्टेमिक सञ्चार** (मुटु $\\leftrightarrow$ सम्पूर्ण शरीर)।",
       ),
+      quickCheck(
+        "अशुद्ध (Deoxygenated) रगत बोक्ने एकमात्र धमनी (Artery) कुन हो ?",
+        [
+          { id: "a", text: "महाधमनी (Aorta)" },
+          { id: "b", text: "पल्मोनरी धमनी (Pulmonary Artery)" },
+          { id: "c", text: "पल्मोनरी शिरा (Pulmonary Vein)" },
+          { id: "d", text: "कोरोनरी धमनी (Coronary Artery)" },
+        ],
+        "b",
+        "**पल्मोनरी धमनी** ले दायाँ निलयबाट अशुद्ध रगत फोक्सोमा पुर्‍याउँछ; पल्मोनरी शिराले चाहिँ शुद्ध रगत फोक्सोबाट मुटुमा ल्याउँछ।",
+      ),
     ],
     lessonEn: [
       p(
         "Human blood consists of $55\\%$ **plasma** and $45\\%$ **blood corpuscles**, pumped through a closed **double circulatory system**:",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Right Ventricle", detail: "Deoxygenated via Pulmonary Artery", tone: "neutral" },
+            { label: "Lungs", detail: "Gas exchange: drops CO₂, picks O₂", tone: "success" },
+            { label: "Left Atrium/Ventricle", detail: "Pulmonary Vein → Aorta", tone: "primary" },
+            { label: "Body Tissues", detail: "O₂ delivered → Vena Cava return", tone: "warning" },
+          ],
+        },
+        "Double Circulation Pathway (Pulmonary + Systemic)",
+        "Blood visits the heart twice per full circuit, keeping oxygenated and deoxygenated blood separate.",
       ),
       table(
         ["Blood Cell", "Lifespan & Nucleus", "Primary Function", "Disorder on Imbalance"],
@@ -878,6 +978,17 @@ export const SEE_SCIENCE_TOPICS_BIO: DigitalTopicSpec[] = [
           ],
         ],
         "Blood Corpuscles Comparison",
+      ),
+      quickCheck(
+        "Which blood vessel is the sole **artery** carrying **deoxygenated** blood away from the heart?",
+        [
+          { id: "a", text: "Aorta" },
+          { id: "b", text: "Pulmonary Artery" },
+          { id: "c", text: "Pulmonary Vein" },
+          { id: "d", text: "Superior Vena Cava" },
+        ],
+        "b",
+        "The **Pulmonary Artery** carries deoxygenated blood from the right ventricle to the lungs.",
       ),
     ],
     noteNe: [

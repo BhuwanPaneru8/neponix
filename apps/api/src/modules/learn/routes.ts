@@ -6,7 +6,10 @@ import {
   CheckResult,
   ContentReportCreated,
   CreateContentReport,
+  CustomTestPoolSummary,
+  CustomTestPreviewRequest,
   CustomTestQuery,
+  CustomTestRequest,
   FilePage,
   FileSearch,
   FileSearchQuery,
@@ -89,6 +92,16 @@ export function learnRoutes(
       "/practice/custom",
       { schema: { tags, querystring: CustomTestQuery, response: { 200: PracticeSet } } },
       (req) => service.customTest(req.query.nodes, req.query.count),
+    );
+    app.post(
+      "/practice/custom",
+      { schema: { tags, body: CustomTestRequest, response: { 200: PracticeSet } } },
+      (req) => service.customTestSmart(req.body),
+    );
+    app.post(
+      "/practice/custom/preview",
+      { schema: { tags, body: CustomTestPreviewRequest, response: { 200: CustomTestPoolSummary } } },
+      (req) => service.customTestPreview(req.body),
     );
     app.get("/model-papers", { schema: { tags, response: { 200: ModelPapers } } }, () =>
       service.modelPapers(),

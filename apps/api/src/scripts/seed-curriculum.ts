@@ -5,7 +5,12 @@ import { createAssessmentService } from "../modules/assessment/service.js";
 import { createContentService } from "../modules/content/service.js";
 import { createIdentityService } from "../modules/identity/service.js";
 import { seedBachelorCareerTrack } from "./curriculum/bachelor-career-topics.js";
-import { createSeedStats, getDevStaff, loadExistingItemTitles } from "./curriculum/helpers.js";
+import {
+  cleanupSeedStaffInProduction,
+  createSeedStats,
+  getDevStaff,
+  loadExistingItemTitles,
+} from "./curriculum/helpers.js";
 import { seedNebClass11 } from "./curriculum/neb-class11.js";
 import { seedNebClass12 } from "./curriculum/neb-class12.js";
 import { seedNeb11Wave5Topics, seedNeb12Wave5Topics } from "./curriculum/neb-deep-wave5.js";
@@ -130,17 +135,30 @@ import {
   seedNeb12Wave23Topics,
   seedSeeWave23Topics,
 } from "./curriculum/wave23-launch-600.js";
+import { seedWave24SeeQuestionBank } from "./curriculum/wave24-see-question-bank.js";
+import { seedWave25EntranceQuestionBank } from "./curriculum/wave25-entrance-question-bank.js";
+import { seedWave26NebQuestionBank } from "./curriculum/wave26-neb-question-bank.js";
+import { seedWave27SeeElectivesQuestionBank } from "./curriculum/wave27-see-electives-question-bank.js";
+import { seedWave28EntranceDeepBank } from "./curriculum/wave28-entrance-deep-bank.js";
+import { seedWave29NebDeepBank } from "./curriculum/wave29-neb-deep-bank.js";
+import { seedWave30SeeCoreDeepBank } from "./curriculum/wave30-see-core-deep-bank.js";
+import { seedWave31EntranceMasteryBank } from "./curriculum/wave31-entrance-mastery-bank.js";
+import { seedWave32CapstoneBank } from "./curriculum/wave32-master-capstone-bank.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
  * with recreated bilingual lessons, formula sheets, worked examples, interactive practice items,
  * and timed board/SEE mock papers.
  *
- * Safe to run repeatedly (100% idempotent). Refuses to run when `NODE_ENV=production`.
+ * Safe to run repeatedly (100% idempotent). Refuses to run when `NODE_ENV=production` unless
+ * `ALLOW_PROD_SEED=1` is explicitly provided (in which case synthetic seed staff accounts are stripped
+ * of roles/credentials and suspended in `finally`).
  */
 const config = loadConfig();
-if (config.NODE_ENV === "production") {
-  console.error("seed-curriculum refuses to run with NODE_ENV=production");
+if (config.NODE_ENV === "production" && process.env.ALLOW_PROD_SEED !== "1") {
+  console.error(
+    "seed-curriculum refuses to run with NODE_ENV=production (set ALLOW_PROD_SEED=1 to override)",
+  );
   process.exit(1);
 }
 
@@ -776,6 +794,24 @@ try {
     stats,
     existingTitles,
   );
+  await seedWave24SeeQuestionBank(content, people, seeSyllabus.nodes, stats, existingTitles);
+  await seedWave27SeeElectivesQuestionBank(content, people, seeSyllabus.nodes, stats, existingTitles);
+  await seedWave30SeeCoreDeepBank(content, people, seeSyllabus.nodes, stats, existingTitles);
+  await seedWave26NebQuestionBank(content, people, class11.nodes, class12.nodes, stats, existingTitles);
+  await seedWave29NebDeepBank(content, people, class11.nodes, class12.nodes, stats, existingTitles);
+  await seedWave25EntranceQuestionBank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave28EntranceDeepBank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave31EntranceMasteryBank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave32CapstoneBank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    class11.nodes,
+    class12.nodes,
+    openSyllabi.entrance.nodes,
+    stats,
+    existingTitles,
+  );
   await seedOpenMocks(academics, assessment, people, openSyllabi, stats, existingTitles);
   const bachelorTrack = await seedBachelorCareerTrack(academics, content, people, stats, existingTitles);
   await seedBachelorWave13Topics(
@@ -886,8 +922,11 @@ try {
   );
 
   console.log(
-    `Nepal Learning Hub (SEE 10, NEB 11/12 & Open Learning Tracks) ready — nodes (+${stats.nodesCreated} created, ${stats.nodesExisting} existing), items (+${stats.itemsCreated} published, ${stats.itemsSkipped} existing), mocks (+${stats.mocksCreated} published, ${stats.mocksSkipped} existing)`,
+    `Nepal Learning Hub (SEE 10, NEB 11/12 & Open Learning Tracks) ready — nodes (+${stats.nodesCreated} created, ${stats.nodesExisting} existing), items (+${stats.itemsCreated} published, ${stats.itemsUpdated} updated, ${stats.itemsSkipped} existing), mocks (+${stats.mocksCreated} published, ${stats.mocksSkipped} existing)`,
   );
 } finally {
+  if (config.NODE_ENV === "production") {
+    await cleanupSeedStaffInProduction(db);
+  }
   await db.close();
 }

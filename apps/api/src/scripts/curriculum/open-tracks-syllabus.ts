@@ -195,7 +195,7 @@ const PROGRAMMING_NODES: SyllabusNodeDef[] = [
   },
 ];
 
-const ENTRANCE_NODES: SyllabusNodeDef[] = [
+export const ENTRANCE_NODES: SyllabusNodeDef[] = [
   {
     code: "ent-loksewa",
     parentCode: null,
@@ -251,6 +251,111 @@ const ENTRANCE_NODES: SyllabusNodeDef[] = [
     kind: "chapter",
     titleNe: "बैंकिङ, नेप्से (NEPSE) सेयर, बजेट र PAN/कर",
     titleEn: "Banking, NEPSE Shares, Budgeting & PAN/Tax",
+  },
+  {
+    code: "ent-ioe-be",
+    parentCode: null,
+    kind: "subject",
+    titleNe: "IOE (BE इन्जिनियरिङ) प्रश्न बैंक",
+    titleEn: "IOE (BE Engineering) Question Bank",
+  },
+  {
+    code: "ent-ioe-physics",
+    parentCode: "ent-ioe-be",
+    kind: "chapter",
+    titleNe: "IOE भौतिकशास्त्र (Physics)",
+    titleEn: "IOE Physics",
+  },
+  {
+    code: "ent-ioe-chemistry",
+    parentCode: "ent-ioe-be",
+    kind: "chapter",
+    titleNe: "IOE रसायनशास्त्र (Chemistry)",
+    titleEn: "IOE Chemistry",
+  },
+  {
+    code: "ent-ioe-maths",
+    parentCode: "ent-ioe-be",
+    kind: "chapter",
+    titleNe: "IOE गणित (Mathematics)",
+    titleEn: "IOE Mathematics",
+  },
+  {
+    code: "ent-ioe-english",
+    parentCode: "ent-ioe-be",
+    kind: "chapter",
+    titleNe: "IOE अङ्ग्रेजी (English)",
+    titleEn: "IOE English",
+  },
+  {
+    code: "ent-cee-med",
+    parentCode: null,
+    kind: "subject",
+    titleNe: "CEE (MBBS / मेडिकल) प्रश्न बैंक",
+    titleEn: "CEE (Medical / MBBS) Question Bank",
+  },
+  {
+    code: "ent-cee-zoology",
+    parentCode: "ent-cee-med",
+    kind: "chapter",
+    titleNe: "CEE प्राणीशास्त्र (Zoology)",
+    titleEn: "CEE Zoology",
+  },
+  {
+    code: "ent-cee-botany",
+    parentCode: "ent-cee-med",
+    kind: "chapter",
+    titleNe: "CEE वनस्पतिशास्त्र (Botany)",
+    titleEn: "CEE Botany",
+  },
+  {
+    code: "ent-cee-physics",
+    parentCode: "ent-cee-med",
+    kind: "chapter",
+    titleNe: "CEE भौतिकशास्त्र (Physics)",
+    titleEn: "CEE Physics",
+  },
+  {
+    code: "ent-cee-chemistry",
+    parentCode: "ent-cee-med",
+    kind: "chapter",
+    titleNe: "CEE रसायनशास्त्र (Chemistry)",
+    titleEn: "CEE Chemistry",
+  },
+  {
+    code: "ent-cee-mat",
+    parentCode: "ent-cee-med",
+    kind: "chapter",
+    titleNe: "CEE मानसिक क्षमता परीक्षण (MAT)",
+    titleEn: "CEE Mental Agility Test (MAT)",
+  },
+  {
+    code: "ent-cmat-csit",
+    parentCode: null,
+    kind: "subject",
+    titleNe: "CMAT / BSc CSIT प्रवेश प्रश्न बैंक",
+    titleEn: "CMAT & BSc CSIT Entrance Bank",
+  },
+  {
+    code: "ent-cmat-quant",
+    parentCode: "ent-cmat-csit",
+    kind: "chapter",
+    titleNe: "परिमाणात्मक क्षमता (Quantitative)",
+    titleEn: "Quantitative Ability",
+  },
+  {
+    code: "ent-cmat-verbal",
+    parentCode: "ent-cmat-csit",
+    kind: "chapter",
+    titleNe: "भाषिक क्षमता (Verbal Ability)",
+    titleEn: "Verbal Ability",
+  },
+  {
+    code: "ent-cmat-logic",
+    parentCode: "ent-cmat-csit",
+    kind: "chapter",
+    titleNe: "तार्किक र सामान्य ज्ञान (Logic & GK)",
+    titleEn: "Logical Reasoning & GK",
   },
 ];
 

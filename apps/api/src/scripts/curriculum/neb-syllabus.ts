@@ -4,7 +4,7 @@ import { ensureNode, type SeedStats } from "./helpers.js";
 import { NEB_CLASS_11_EXTRA_NODES, NEB_CLASS_12_EXTRA_NODES } from "./neb-extra-subjects.js";
 import type { SeeSyllabusResult, SyllabusNodeDef } from "./see-syllabus.js";
 
-const CLASS_11_NODES: SyllabusNodeDef[] = [
+export const CLASS_11_NODES: SyllabusNodeDef[] = [
   // 1. Physics (Phy. 101)
   {
     code: "c11-physics",
@@ -253,7 +253,7 @@ const CLASS_11_NODES: SyllabusNodeDef[] = [
   },
 ];
 
-const CLASS_12_NODES: SyllabusNodeDef[] = [
+export const CLASS_12_NODES: SyllabusNodeDef[] = [
   // 1. Physics (Phy. 102)
   {
     code: "c12-physics",

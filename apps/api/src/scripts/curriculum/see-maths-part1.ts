@@ -1,12 +1,15 @@
 import type { ContentService } from "../../modules/content/service.js";
 import {
   callout,
+  diagram,
+  formulaCard,
   h,
   list,
   m,
   opt,
   p,
   publishItemIfMissing,
+  quickCheck,
   type SeedStats,
   type StaffPool,
   schemeStep,
@@ -69,14 +72,44 @@ export async function seedSeeMathsPart1(
           "commonMistake",
           "भेन-चित्र भर्दा सधैँ बीचको साझा भाग $n(A\\cap B\\cap C)$ बाट सुरु गरी बाहिरतिर घटाउँदै जानुपर्छ। $n(A\\cap B)$ भित्र तीनवटैको साझा भाग पनि पर्दछ भन्ने नबिर्सनुहोस्।",
         ),
+        diagram(
+          {
+            kind: "venn2",
+            universalLabel: "U = 60",
+            aLabel: "गणित (M)",
+            bLabel: "विज्ञान (S)",
+            onlyA: "18",
+            both: "12",
+            onlyB: "20",
+            outside: "10",
+          },
+          "अन्तर्क्रियात्मक भेन-चित्र: भागमा थिचेर मान हेर्नुहोस्",
+          "कुल $60$ विद्यार्थीमध्ये $n_o(M) = 18$, $n(M\\cap S) = 12$, $n_o(S) = 20$ र बाहिर $10$ जना छन्।",
+        ),
+        quickCheck(
+          "माथिको भेन-चित्रअनुसार जम्मा कति जना विद्यार्थीले कम्तीमा एक विषय (गणित वा विज्ञान) रोजेका छन् ?",
+          [
+            { id: "a", text: "$50$ जना" },
+            { id: "b", text: "$38$ जना" },
+            { id: "c", text: "$60$ जना" },
+          ],
+          "a",
+          "$n(M\\cup S) = n_o(M) + n(M\\cap S) + n_o(S) = 18 + 12 + 20 = 50$ जना।",
+          "बाहिर रहेका $10$ जना बाहेक भित्रका तीनै भाग जोड्नुहोस्।",
+        ),
       ],
       en: [
         p(
           "When three sets $A$, $B$, and $C$ overlap inside a universal set $U$, the Venn diagram divides into 8 disjoint regions. SEE Question 1 (6 marks) is regularly based on modelling these regions.",
         ),
-        callout(
-          "keyPoint",
-          "Inclusion-Exclusion Principle for three sets: $n(A\\cup B\\cup C) = n(A) + n(B) + n(C) - n(A\\cap B) - n(B\\cap C) - n(C\\cap A) + n(A\\cap B\\cap C)$",
+        formulaCard(
+          "Three-Set Inclusion-Exclusion",
+          "n(A\\cup B\\cup C) = n(A) + n(B) + n(C) - n(A\\cap B) - n(B\\cap C) - n(C\\cap A) + n(A\\cap B\\cap C)",
+          [
+            { symbol: "n(A\\cap B\\cap C)", meaning: "Elements in all three sets (center region)" },
+            { symbol: "n_o(A)", meaning: "Elements in set A only" },
+          ],
+          "Use when finding union or missing overlap counts from survey totals.",
         ),
         h("Proof Using Two-Set Union & Distributive Law"),
         m("n(A\\cup B\\cup C) = n((A\\cup B)\\cup C) = n(A\\cup B) + n(C) - n((A\\cup B)\\cap C)"),
@@ -88,6 +121,31 @@ export async function seedSeeMathsPart1(
         callout(
           "commonMistake",
           "Always fill a three-set Venn diagram from the centre $n(A\\cap B\\cap C)$ outward: subtract the triple intersection from each pair before finding 'only one' regions.",
+        ),
+        diagram(
+          {
+            kind: "venn2",
+            universalLabel: "U = 60",
+            aLabel: "Maths (M)",
+            bLabel: "Science (S)",
+            onlyA: "18",
+            both: "12",
+            onlyB: "20",
+            outside: "10",
+          },
+          "Interactive Venn Explorer: Tap Any Region",
+          "Out of $60$ students: $n_o(M) = 18$, $n(M\\cap S) = 12$, $n_o(S) = 20$, and $10$ outside.",
+        ),
+        quickCheck(
+          "From the Venn diagram above, how many students chose at least one of Maths or Science?",
+          [
+            { id: "a", text: "$50$ students" },
+            { id: "b", text: "$38$ students" },
+            { id: "c", text: "$60$ students" },
+          ],
+          "a",
+          "$n(M\\cup S) = n_o(M) + n(M\\cap S) + n_o(S) = 18 + 12 + 20 = 50$ students.",
+          "Add the three inner regions (or subtract $10$ outside from $60$).",
         ),
       ],
     },

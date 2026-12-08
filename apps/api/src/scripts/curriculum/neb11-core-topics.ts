@@ -3,11 +3,15 @@ import type { ContentService } from "../../modules/content/service.js";
 import {
   callout,
   type DigitalTopicSpec,
+  diagram,
+  explorer,
+  formulaCard,
   list,
   m,
   opt,
   p,
   publishDigitalTopics,
+  quickCheck,
   type SeedStats,
   type StaffPool,
   step,
@@ -31,6 +35,18 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "**आयामी सूत्र (Dimensional Formula)** ले $[M^a L^b T^c]$ रूपमा भौतिक राशिको मूल एकाइ देखाउँछ — ऊर्जा र बलाघूर्ण (Torque) दुवैको आयाम $[M L^2 T^{-2}]$ हुन्छ।",
       ),
+      diagram(
+        {
+          kind: "geometry",
+          shape: "rightTriangle",
+          aLabel: "लम्ब घटक Q sinθ",
+          bLabel: "आधार P + Q cosθ",
+          cLabel: "परिणामी R",
+          angleLabel: "α",
+        },
+        "सदिश योग र समकोण घटक ज्यामिति",
+        "जब θ = 90° हुन्छ तब R = √(P² + Q²) र tan α = Q / P हुन्छ।",
+      ),
       m(
         "R = \\sqrt{P^2 + Q^2 + 2PQ\\cos\\theta}, \\qquad \\tan\\alpha = \\frac{Q\\sin\\theta}{P + Q\\cos\\theta}",
       ),
@@ -38,6 +54,18 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
     lessonEn: [
       p(
         "**Dimensional Homogeneity** verifies physics equations by checking that every additive term shares exact powers $[M^a L^b T^c]$. Vector addition of magnitude $P$ and $Q$ separated by angle $\\theta$ gives resultant $R = \\sqrt{P^2 + Q^2 + 2PQ\\cos\\theta}$.",
+      ),
+      diagram(
+        {
+          kind: "geometry",
+          shape: "rightTriangle",
+          aLabel: "Vertical: Q sinθ",
+          bLabel: "Horizontal: P + Q cosθ",
+          cLabel: "Resultant R",
+          angleLabel: "α",
+        },
+        "Orthogonal Vector Components & Resultant",
+        "When P ⊥ Q (θ = 90°), resultant magnitude simplifies to R = √(P² + Q²).",
       ),
     ],
     noteNe: [
@@ -93,13 +121,114 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "गुरुत्वाकर्षण अन्तर्गत क्षितिजसँग $\\theta$ कोणमा $u$ वेगले प्रक्षेपित पिण्डको **तेर्सो वेग $u\\cos\\theta$ स्थिर** र **ठाडो वेग $u\\sin\\theta$** प्रति सेकेन्ड $g$ ले घट्छ — जसले परवलयाकार (Parabolic) पथ दिन्छ:",
       ),
-      m(
-        "y = x\\tan\\theta - \\frac{g x^2}{2u^2\\cos^2\\theta}, \\qquad T = \\frac{2u\\sin\\theta}{g}, \\qquad R = \\frac{u^2\\sin 2\\theta}{g}",
+      formulaCard(
+        "प्रक्षेपण गतिका मुख्य सूत्रहरू (Projectile Motion)",
+        "T = \\frac{2u\\sin\\theta}{g}, \\quad H_{\\max} = \\frac{u^2\\sin^2\\theta}{2g}, \\quad R = \\frac{u^2\\sin 2\\theta}{g}",
+        [
+          { symbol: "T", meaning: "कुल उडान समय (Time of flight)" },
+          { symbol: "H_max", meaning: "अधिकतम उचाइ (vx = u cosθ, vy = 0)" },
+          { symbol: "R", meaning: "तेर्सो परास (θ = 45° मा अधिकतम R = u²/g)" },
+        ],
+        "तेर्सो वेग अचर (u cosθ) र ठाडो गति समान गुरुत्व प्रवेग (-g) अन्तर्गत हल गर्न प्रयोग गर्नुहोस्।",
+      ),
+      diagram(
+        {
+          kind: "coordinate",
+          xRange: [0, 42],
+          yRange: [0, 12],
+          curves: [
+            {
+              label: "Parabolic Path y(x)",
+              tone: "primary",
+              points: [
+                [0, 0],
+                [5, 4.38],
+                [10, 7.5],
+                [15, 9.38],
+                [20, 10],
+                [25, 9.38],
+                [30, 7.5],
+                [35, 4.38],
+                [40, 0],
+              ],
+            },
+          ],
+          points: [
+            { x: 0, y: 0, label: "Launch u" },
+            { x: 20, y: 10, label: "H_max (vy=0)" },
+            { x: 40, y: 0, label: "Range R" },
+          ],
+        },
+        "परवलयाकार प्रक्षेपण पथ (Parabolic Trajectory)",
+        "समान वेगमा $\\theta$ र $90^\\circ - \\theta$ कोणले उही तेर्सो परास $R$ दिन्छन्।",
+      ),
+      quickCheck(
+        "अधिकतम तेर्सो परास ($R_{\\max}$) प्राप्त गर्न प्रक्षेपण कोण $\\theta$ कति हुनुपर्छ ?",
+        [
+          { id: "a", text: "$30^\\circ$" },
+          { id: "b", text: "$45^\\circ$" },
+          { id: "c", text: "$60^\\circ$" },
+          { id: "d", text: "$90^\\circ$" },
+        ],
+        "b",
+        "$R = \\frac{u^2\\sin 2\\theta}{g}$ मा $\\sin 2\\theta = 1 \\implies 2\\theta = 90^\\circ \\implies \\theta = 45^\\circ$ मा $R$ अधिकतम हुन्छ।",
       ),
     ],
     lessonEn: [
       p(
         "Resolve initial speed $u$ into independent **horizontal ($u_x = u\\cos\\theta$, $a_x = 0$)** and **vertical ($u_y = u\\sin\\theta$, $a_y = -g$)** motions to derive the parabolic trajectory, time of flight $T$, max height $H = \\frac{u^2\\sin^2\\theta}{2g}$, and range $R$.",
+      ),
+      formulaCard(
+        "Oblique Projectile Motion Equations",
+        "T = \\frac{2u\\sin\\theta}{g}, \\quad H_{\\max} = \\frac{u^2\\sin^2\\theta}{2g}, \\quad R = \\frac{u^2\\sin 2\\theta}{g}",
+        [
+          { symbol: "u cosθ", meaning: "Constant horizontal velocity component" },
+          { symbol: "H_max", meaning: "Peak height where vertical speed vy = 0" },
+          { symbol: "R", meaning: "Horizontal range (maximized at θ = 45°)" },
+        ],
+        "Always treat horizontal motion (ax = 0) and vertical motion (ay = -g) separately.",
+      ),
+      diagram(
+        {
+          kind: "coordinate",
+          xRange: [0, 42],
+          yRange: [0, 12],
+          curves: [
+            {
+              label: "Parabolic Path y(x)",
+              tone: "primary",
+              points: [
+                [0, 0],
+                [5, 4.38],
+                [10, 7.5],
+                [15, 9.38],
+                [20, 10],
+                [25, 9.38],
+                [30, 7.5],
+                [35, 4.38],
+                [40, 0],
+              ],
+            },
+          ],
+          points: [
+            { x: 0, y: 0, label: "Launch u" },
+            { x: 20, y: 10, label: "Peak H_max" },
+            { x: 40, y: 0, label: "Range R" },
+          ],
+        },
+        "Parabolic Projectile Trajectory",
+        "Complementary angles θ and 90° - θ yield equal horizontal range R for the same launch speed.",
+      ),
+      quickCheck(
+        "At what projection angle $\\theta$ does a projectile achieve maximum horizontal range $R$ on level ground?",
+        [
+          { id: "a", text: "$30^\\circ$" },
+          { id: "b", text: "$45^\\circ$" },
+          { id: "c", text: "$60^\\circ$" },
+          { id: "d", text: "$90^\\circ$" },
+        ],
+        "b",
+        "$R = \\frac{u^2\\sin 2\\theta}{g}$ peaks when $\\sin 2\\theta = 1$, i.e. $\\theta = 45^\\circ$.",
       ),
     ],
     noteNe: [
@@ -300,13 +429,50 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "कुनै प्रतिक्रियामा पहिले सकिएर उत्पादको मात्रा नियन्त्रण गर्ने प्रतिकारक नै **Limiting Reagent** हो ($\\text{मोल} \\div \\text{गुणांक}$ सबैभन्दा सानो भएको)।",
       ),
-      m(
-        "PV = nRT = \\frac{w}{M}RT, \\qquad \\frac{r_1}{r_2} = \\sqrt{\\frac{M_2}{M_1}} \\;(\\text{ग्राहमको विसरण नियम})",
+      formulaCard(
+        "आदर्श ग्यास समीकरण र ग्राहमको विसरण नियम",
+        "PV = nRT = \\frac{w}{M}RT, \\qquad \\frac{r_1}{r_2} = \\sqrt{\\frac{M_2}{M_1}}",
+        [
+          { symbol: "R (Gas const)", meaning: "0.0821 L·atm/(mol·K) वा 8.314 J/(mol·K)" },
+          { symbol: "Limiting Reagent", meaning: "न्यूनतम (उपलब्ध मोल / गुणांक) अनुपात भएको प्रतिकारक" },
+        ],
+        "तापक्रम T सधैँ केल्भिन (K = °C + 273) मा राखेर मात्र हिसाब गर्नुहोस्।",
+      ),
+      quickCheck(
+        "समान तापक्रम र चापमा हाइड्रोजन ($M=2$) र अक्सिजन ($M=32$) को विसरण दर (Diffusion rate) अनुपात $r_{\\text{H}_2} : r_{\\text{O}_2}$ कति हुन्छ ?",
+        [
+          { id: "a", text: "$1 : 4$" },
+          { id: "b", text: "$4 : 1$" },
+          { id: "c", text: "$16 : 1$" },
+          { id: "d", text: "$1 : 16$" },
+        ],
+        "b",
+        "ग्राहमको नियमअनुसार $\\frac{r_{\\text{H}_2}}{r_{\\text{O}_2}} = \\sqrt{\\frac{32}{2}} = \\sqrt{16} = 4 : 1$ (हल्का ग्यास ४ गुणा छिटो फैलिन्छ)।",
       ),
     ],
     lessonEn: [
       p(
         "Identify the **Limiting Reagent** by dividing each reactant's available moles by its balanced equation coefficient—whichever ratio is **smallest** finishes first and dictates product yield. For gases, **$PV = nRT$** ($R = 0.0821\\text{ L}\\cdot\\text{atm/mol}\\cdot\\text{K} = 8.314\\text{ J/mol}\\cdot\\text{K}$).",
+      ),
+      formulaCard(
+        "Ideal Gas Law & Graham's Law of Diffusion",
+        "PV = nRT = \\frac{w}{M}RT, \\qquad \\frac{r_1}{r_2} = \\sqrt{\\frac{M_2}{M_1}}",
+        [
+          { symbol: "T (Kelvin)", meaning: "°C + 273.15 (never use Celsius directly!)" },
+          { symbol: "Limiting Reagent", meaning: "Reactant with smallest (moles / stoichiometric coeff)" },
+        ],
+        "Match R unit to your pressure/volume units (0.0821 for L·atm; 8.314 for m³·Pa).",
+      ),
+      quickCheck(
+        "At identical $T$ and $P$, how many times faster does $\\text{H}_2$ ($M=2$) effuse compared to $\\text{O}_2$ ($M=32$)?",
+        [
+          { id: "a", text: "$16\\times$ slower" },
+          { id: "b", text: "$4\\times$ faster" },
+          { id: "c", text: "$16\\times$ faster" },
+          { id: "d", text: "Same rate" },
+        ],
+        "b",
+        "$\\sqrt{32 / 2} = \\sqrt{16} = 4\\times$ faster.",
       ),
     ],
     noteNe: [
@@ -380,6 +546,20 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "परमाणुमा इलेक्ट्रोनको ठ्याक्कै ठेगाना ४ क्वान्टम संख्याले दिन्छ: **मुख्य ($n$: कक्ष)**, **एजिमुथल ($l = 0..n-1$: $s,p,d,f$ उपकक्ष)**, **चुम्बकीय ($m = -l..+l$: कक्षक)**, र **स्पिन ($s = \\pm\\frac{1}{2}$)**।",
       ),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "e-",
+          bars: [
+            { label: "s (l=0, 1 orb)", value: 2, tone: "neutral" },
+            { label: "p (l=1, 3 orb)", value: 6, tone: "primary" },
+            { label: "d (l=2, 5 orb)", value: 10, tone: "warning" },
+            { label: "f (l=3, 7 orb)", value: 14, tone: "success" },
+          ],
+        },
+        "उपकक्ष इलेक्ट्रोन क्षमता: 2(2l + 1)",
+        "प्रत्येक कक्षकमा विपरीत स्पिनका अधिकतम २ इलेक्ट्रोन अटाउँछन् (Pauli Exclusion)।",
+      ),
       list([
         "**पाउली अपवर्जन (Pauli Exclusion):** एकै परमाणुमा दुई इलेक्ट्रोनको चारै क्वान्टम संख्या बराबर हुँदैन (कक्षकमा विपरीत स्पिनका अधिकतम २ इलेक्ट्रोन)।",
         "**हुन्ड नियम:** समान ऊर्जा ($p, d, f$) कक्षकमा जोडी बन्नुअघि पहिले एक–एक समान स्पिनमा भरिन्छ।",
@@ -389,6 +569,20 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
     lessonEn: [
       p(
         "**$(n+l)$ Aufbau rule** fills lower energy orbitals first ($4s$: $4+0=4 < 3d$: $3+2=5$). Memorise half/full-filled exceptions **$Cr\\,(3d^5 4s^1)$** and **$Cu\\,(3d^{10} 4s^1)$**, plus VSEPR shapes: $BF_3$ (Trigonal planar $120^\\circ$), $CH_4$ (Tetrahedral $109.5^\\circ$), $NH_3$ (Pyramidal $107^\\circ$), $H_2O$ (Bent $104.5^\\circ$).",
+      ),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "e-",
+          bars: [
+            { label: "s (l=0, 1 orb)", value: 2, tone: "neutral" },
+            { label: "p (l=1, 3 orb)", value: 6, tone: "primary" },
+            { label: "d (l=2, 5 orb)", value: 10, tone: "warning" },
+            { label: "f (l=3, 7 orb)", value: 14, tone: "success" },
+          ],
+        },
+        "Subshell Electron Capacity Chart: 2(2l + 1)",
+        "Shell n holds at most n² orbitals and 2n² total electrons.",
       ),
     ],
     noteNe: [
@@ -443,14 +637,64 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
     titleEn: "Oxidation Numbers, Redox Balancing & Le Chatelier's Principle",
     prefix: "NEB 11 Chemistry 3: Redox & Equilibrium",
     lessonNe: [
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "चाप (Pressure ↑)", detail: "कम ग्यास मोल भएको तर्फ सर्छ", tone: "primary" },
+            { label: "तापक्रम (Temp ↑)", detail: "तापशोषी (Endothermic, ΔH>0) तर्फ", tone: "warning" },
+            { label: "प्रतिकारक ↑", detail: "उत्पाद (अगाडि / Forward) तर्फ", tone: "success" },
+            { label: "उत्प्रेरक (Catalyst)", detail: "साम्यावस्था छिटो ल्याउँछ, दिशा बदल्दैन", tone: "neutral" },
+          ],
+        },
+        "ले–शातेलियर सिद्धान्त: साम्यावस्था विचलन प्रतिक्रिया",
+        "प्रणालीले सधैँ बाह्य परिवर्तनको असर घटाउने विपरीत दिशामा सन्तुलन सार्दछ।",
+      ),
       list([
         "**रेडक्स (Redox):** इलेक्ट्रोन गुमाउनु / अक्सिडेशन संख्या बढ्नु = **Oxidation (Reducing agent)**; इलेक्ट्रोन लिनु / अक्सिडेशन संख्या घट्नु = **Reduction (Oxidising agent)**।",
         "**ले–शातेलियर सिद्धान्त:** साम्यावस्थामा ताप, चाप वा साद्रता बदल्दा प्रणाली त्यो परिवर्तन **विपरीत** दिशामा सरेर सन्तुलन कायम गर्छ ($N_2 + 3H_2 \\rightleftharpoons 2NH_3,\\; \\Delta H < 0$ मा उच्च चाप र मध्यम न्यून ताप अनुकूल!)।",
       ]),
+      quickCheck(
+        "प्रतिक्रिया $\\text{N}_2(g) + 3\\text{H}_2(g) \\rightleftharpoons 2\\text{NH}_3(g)$ (बायाँ ४ मोल $\\to$ दायाँ २ मोल) मा **चाप बढाउँदा** साम्यावस्था कतातिर सर्छ ?",
+        [
+          { id: "a", text: "पछाडि (बायाँ — अमोनिया घट्छ)" },
+          { id: "b", text: "अगाडि (दायाँ — बढी अमोनिया बन्छ)" },
+          { id: "c", text: "कुनै असर पर्दैन" },
+          { id: "d", text: "प्रतिक्रिया रोकिन्छ" },
+        ],
+        "b",
+        "चाप बढाउँदा ग्यास मोल सङ्ख्या कम ($4 \\to 2$ मोल) हुने **अगाडि (Forward)** दिशातर्फ साम्यावस्था सर्दछ।",
+      ),
     ],
     lessonEn: [
       p(
         "**OIL RIG:** Oxidation Is Loss of $e^-$ (Ox. No. increases); Reduction Is Gain of $e^-$ (Ox. No. drops). In reversible equilibrium, **Le Chatelier's Principle** shifts reaction to counter imposed stress (higher pressure favours **fewer gas moles**).",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Pressure ↑", detail: "Shifts toward FEWER gas moles", tone: "primary" },
+            { label: "Temperature ↑", detail: "Favours ENDOTHERMIC direction (ΔH > 0)", tone: "warning" },
+            { label: "Add Reactant", detail: "Drives FORWARD toward products", tone: "success" },
+            { label: "Catalyst Added", detail: "Equilibrium reached faster; zero shift", tone: "neutral" },
+          ],
+        },
+        "Le Chatelier's Principle Stress-Response Guide",
+        "An equilibrium system shifts selectively to counteract any imposed change.",
+      ),
+      quickCheck(
+        "For $\\text{PCl}_5(g) \\rightleftharpoons \\text{PCl}_3(g) + \\text{Cl}_2(g)$ (1 mol gas → 2 mol gas), how does **increasing pressure** shift equilibrium?",
+        [
+          { id: "a", text: "Forward (right)" },
+          { id: "b", text: "Backward (left, toward fewer gas moles)" },
+          { id: "c", text: "No shift" },
+          { id: "d", text: "Doubles Keq" },
+        ],
+        "b",
+        "Higher pressure favours the side with **fewer gas moles** (left side: 1 mol < 2 mol).",
       ),
     ],
     noteNe: [
@@ -597,13 +841,61 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "काल्पनिक एकाइ **$i = \\sqrt{-1}$ ($i^2 = -1, i^4 = 1$)** भएको संख्या $z = a + ib$ को मापाङ्क $|z| = \\sqrt{a^2 + b^2}$ र संयुग्मी $\\bar{z} = a - ib$ हुन्छ।",
       ),
-      p(
-        "वर्ग समीकरण $ax^2 + bx + c = 0$ का मूल $\\alpha, \\beta$ भए: **$\\alpha + \\beta = -\\frac{b}{a}$** र **$\\alpha\\beta = \\frac{c}{a}$**।",
+      formulaCard(
+        "विवेचक र वर्ग समीकरणका मूल सम्बन्ध",
+        "\\Delta = b^2 - 4ac, \\qquad \\alpha + \\beta = -\\frac{b}{a}, \\qquad \\alpha\\beta = \\frac{c}{a}",
+        [
+          { symbol: "Δ > 0", meaning: "दुई असमान वास्तविक मूल" },
+          { symbol: "Δ = 0", meaning: "दुई बराबर वास्तविक मूल" },
+          { symbol: "Δ < 0", meaning: "संयुग्मी काल्पनिक मूल p ± iq" },
+        ],
+        "मूलको योगफल/गुणनफल वा संयुग्मी काल्पनिक मूल पत्ता लगाउन प्रयोग गर्नुहोस्।",
+      ),
+      explorer(
+        "quadratic",
+        "अन्तरक्रियात्मक परवलय र मूल अन्वेषक (ax² + bx + c)",
+        "$a, b, c$ परिवर्तन गरी परवलयले $x$-अक्ष कहिले काट्छ (वास्तविक बनाम काल्पनिक मूल) हेर्नुहोस्।",
+      ),
+      quickCheck(
+        "यदि वर्ग समीकरण $x^2 - 6x + 13 = 0$ को एउटा मूल $3 + 2i$ भए अर्को मूल कुन हो ?",
+        [
+          { id: "a", text: "$3 - 2i$" },
+          { id: "b", text: "$-3 + 2i$" },
+          { id: "c", text: "$-3 - 2i$" },
+          { id: "d", text: "$2 + 3i$" },
+        ],
+        "a",
+        "वास्तविक गुणांक भएका समीकरणका काल्पनिक मूलहरू सधैँ संयुग्मी जोडी ($p \\pm iq$) मा आउँछन्, अतः अर्को मूल $3 - 2i$ हो।",
       ),
     ],
     lessonEn: [
       p(
         "Simplify powers of $i$ by reducing exponent mod $4$ ($i^{4k} = 1$). Every complex fraction $\\frac{z_1}{z_2}$ rationalises cleanly by multiplying top & bottom by conjugate $\\bar{z}_2$. For quadratic $ax^2 + bx + c = 0$: $\\alpha + \\beta = -\\frac{b}{a},\\; \\alpha\\beta = \\frac{c}{a}$, and new equation $= x^2 - (S)x + P = 0$.",
+      ),
+      formulaCard(
+        "Discriminant, Complex Roots & Vieta Relations",
+        "\\Delta = b^2 - 4ac, \\qquad \\alpha + \\beta = -\\frac{b}{a}, \\qquad \\alpha\\beta = \\frac{c}{a}",
+        [
+          { symbol: "Δ < 0", meaning: "Complex conjugate pair p ± iq (when a, b, c ∈ ℝ)" },
+          { symbol: "|z|", meaning: "Modulus √(a² + b²) of z = a + ib" },
+        ],
+        "Construct new quadratic equations via x² - (sum)x + (product) = 0.",
+      ),
+      explorer(
+        "quadratic",
+        "Interactive Quadratic Parabola & Roots Explorer",
+        "Vary a, b, c to observe how the vertex and discriminant Δ shift real vs complex roots.",
+      ),
+      quickCheck(
+        "If one root of the real-coefficient quadratic $x^2 - 6x + 13 = 0$ is $3 + 2i$, what is the other root?",
+        [
+          { id: "a", text: "$3 - 2i$" },
+          { id: "b", text: "$-3 + 2i$" },
+          { id: "c", text: "$-3 - 2i$" },
+          { id: "d", text: "$2 + 3i$" },
+        ],
+        "a",
+        "Complex roots of polynomials with real coefficients always occur in conjugate pairs: $3 \\pm 2i$.",
       ),
     ],
     noteNe: [
@@ -648,12 +940,38 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
     prefix: "NEB 11 Maths 2: Differential Calculus",
     lessonNe: [
       p("वक्र रेखाको कुनै बिन्दुमा स्पर्शरेखाको झुकाव (**Slope of tangent**) नै डेरिभेटिभ $\\frac{dy}{dx}$ हो:"),
-      m(
-        "\\frac{d}{dx}(x^n) = n x^{n-1}, \\quad (uv)' = u'v + uv', \\quad \\left(\\frac{u}{v}\\right)' = \\frac{u'v - uv'}{v^2}",
+      formulaCard(
+        "डेरिभेटिभका आधारभूत नियमहरू (Power, Product, Quotient, Chain)",
+        "\\frac{d}{dx}(x^n) = nx^{n-1}, \\quad (uv)' = u'v + uv', \\quad \\left(\\frac{u}{v}\\right)' = \\frac{u'v - uv'}{v^2}",
+        [
+          { symbol: "Chain Rule", meaning: "[f(g(x))]' = f'(g(x)) · g'(x)" },
+          { symbol: "dy/dx = 0", meaning: "स्थिर बिन्दु (Local Max / Min वा Inflection)" },
+        ],
+        "संयुक्त फलनको डेरिभेटिभ निकाल्दा बाहिरबाट भित्रतिर (Outside → Inside) क्रमशः अवकलन गर्नुहोस्।",
       ),
       p("र संयुक्त फलन $f(g(x))$ का लागि **Chain Rule:** $\\frac{d}{dx}[f(g(x))] = f'(g(x)) \\cdot g'(x)$।"),
+      quickCheck(
+        "यदि $y = \\sin(3x)$ छ भने $\\frac{dy}{dx}$ कति हुन्छ ?",
+        [
+          { id: "a", text: "$\\cos(3x)$" },
+          { id: "b", text: "$3\\cos(3x)$" },
+          { id: "c", text: "$-3\\cos(3x)$" },
+          { id: "d", text: "$3\\sin(3x)$" },
+        ],
+        "b",
+        "Chain rule अनुसार $\\frac{d}{dx}[\\sin(3x)] = \\cos(3x) \\cdot \\frac{d}{dx}(3x) = 3\\cos(3x)$।",
+      ),
     ],
     lessonEn: [
+      formulaCard(
+        "Differential Calculus Rules",
+        "\\frac{d}{dx}(x^n) = nx^{n-1}, \\quad (uv)' = u'v + uv', \\quad \\left(\\frac{u}{v}\\right)' = \\frac{u'v - uv'}{v^2}",
+        [
+          { symbol: "Chain Rule", meaning: "d/dx [f(g(x))] = f'(g(x)) · g'(x)" },
+          { symbol: "Stationary Point", meaning: "Points where f'(x) = 0" },
+        ],
+        "Always multiply by the derivative of the inner function when applying Chain Rule.",
+      ),
       table(
         ["Function $f(x)$", "Derivative $f'(x)$"],
         [
@@ -662,6 +980,17 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
           ["$e^{ax}$ / $\\ln x$", "$a e^{ax}$ / $\\frac{1}{x}$"],
         ],
         "Core Class 11 Derivatives",
+      ),
+      quickCheck(
+        "Compute $\\frac{d}{dx}[\\sin(3x)]$.",
+        [
+          { id: "a", text: "$\\cos(3x)$" },
+          { id: "b", text: "$3\\cos(3x)$" },
+          { id: "c", text: "$-3\\cos(3x)$" },
+          { id: "d", text: "$3\\sin(3x)$" },
+        ],
+        "b",
+        "Chain rule gives $\\cos(3x) \\cdot 3 = 3\\cos(3x)$.",
       ),
     ],
     noteNe: [
@@ -707,10 +1036,36 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "**प्रोक्यारियोटिक (ब्याक्टेरिया):** न्युक्लियर झिल्ली र झिल्लीयुक्त कोषाङ्ग नहुने (**70S** राइबोसोम); **युक्यारियोटिक:** स्पष्ट न्युक्लियस, माइटोकोन्ड्रिया/क्लोरोप्लास्ट र **80S** राइबोसोम। प्रमुख जैविक अणुहरू: कार्बोहाइड्रेट (ऊर्जा), प्रोटिन (**Peptide bond** — अमीनो एसिड शृङ्खला), लिपिड (Ester bond), न्युक्लिक अम्ल (**Phosphodiester bond**)।",
       ),
+      diagram(
+        {
+          kind: "venn2",
+          universalLabel: "जीव कोष (All Cells)",
+          aLabel: "Prokaryote",
+          bLabel: "Eukaryote",
+          onlyA: "Nucleoid, 70S",
+          both: "DNA, Membrane",
+          onlyB: "Nucleus, Mito, 80S",
+        },
+        "प्रोक्यारियोट र युक्यारियोट कोषीय भेन चित्र",
+        "दुवैमा आनुवंशिक पदार्थ DNA, कोषझिल्ली र राइबोसोम हुन्छन्।",
+      ),
     ],
     lessonEn: [
       p(
         "Compare **Prokaryotic cells** (circular naked DNA nucleoid, 70S ribosomes, peptidoglycan wall) with **Eukaryotic cells** (membrane-bound nucleus, 80S ribosomes, mitochondria/ER). Biomolecule linkages: Glycosidic (carbohydrates), Peptide (proteins), Ester (lipids), Phosphodiester (DNA/RNA).",
+      ),
+      diagram(
+        {
+          kind: "venn2",
+          universalLabel: "All Living Cells",
+          aLabel: "Prokaryote",
+          bLabel: "Eukaryote",
+          onlyA: "Nucleoid, 70S",
+          both: "DNA, Ribosomes",
+          onlyB: "Nucleus, 80S, ER",
+        },
+        "Prokaryotic vs Eukaryotic Cell Comparison",
+        "Tap regions to highlight unique vs shared structural cell traits.",
       ),
     ],
     noteNe: [
@@ -770,13 +1125,50 @@ export const NEB11_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "डिजिटल सर्किटको आधार **AND ($A\\cdot B$)**, **OR ($A+B$)**, **NOT ($\\overline{A}$)**, **XOR ($A\\oplus B$: असमान इनपुटमा मात्र `1`)**, र **सार्वत्रिक गेट (Universal Gates): NAND र NOR** हुन्।",
       ),
-      m(
-        "\\overline{A + B} = \\overline{A} \\cdot \\overline{B}, \\qquad \\overline{A \\cdot B} = \\overline{A} + \\overline{B} \\quad (\\text{De Morgan})",
+      formulaCard(
+        "डि–मोर्गनको साध्य र बूलियन नियम (De Morgan's Laws)",
+        "\\overline{A + B} = \\overline{A} \\cdot \\overline{B}, \\qquad \\overline{A \\cdot B} = \\overline{A} + \\overline{B}",
+        [
+          { symbol: "A + Ā = 1, A · Ā = 0", meaning: "पूरक नियम (Complement Law)" },
+          { symbol: "A + A·B = A", meaning: "अवशोषण नियम (Absorption Law)" },
+        ],
+        "'Break the bar, change the sign' नियमले जटिल गेट सर्किटलाई सरल बनाउँछ।",
+      ),
+      quickCheck(
+        "डि–मोर्गनको नियमअनुसार $\\overline{A \\cdot B}$ कुन बूलियन व्यञ्जक बराबर हुन्छ ?",
+        [
+          { id: "a", text: "$\\overline{A} \\cdot \\overline{B}$" },
+          { id: "b", text: "$\\overline{A} + \\overline{B}$" },
+          { id: "c", text: "$A + B$" },
+          { id: "d", text: "$\\overline{A + B}$" },
+        ],
+        "b",
+        "माथिल्लो बार टुक्र्याउँदा AND (`.`) चिन्ह OR (`+`) मा बदलिन्छ: $\\overline{A\\cdot B} = \\overline{A} + \\overline{B}$।",
       ),
     ],
     lessonEn: [
       p(
         "Every digital processor builds upon logic gates. **NAND** and **NOR** are **Universal Gates** because any Boolean expression can be built using only NAND or only NOR. Simplify circuits via **De Morgan's Laws** (break the bar, flip `.` $\\leftrightarrow$ `+`).",
+      ),
+      formulaCard(
+        "De Morgan's Theorems & Boolean Simplification",
+        "\\overline{A + B} = \\overline{A} \\cdot \\overline{B}, \\qquad \\overline{A \\cdot B} = \\overline{A} + \\overline{B}",
+        [
+          { symbol: "A + A·B = A", meaning: "Absorption identity" },
+          { symbol: "NAND / NOR", meaning: "Universal gates forming any logic gate" },
+        ],
+        "Truth tables require 2ⁿ rows for n input variables (3 inputs = 8 rows).",
+      ),
+      quickCheck(
+        "By De Morgan's Law, $\\overline{A \\cdot B}$ simplifies to:",
+        [
+          { id: "a", text: "$\\overline{A} \\cdot \\overline{B}$" },
+          { id: "b", text: "$\\overline{A} + \\overline{B}$" },
+          { id: "c", text: "$A + B$" },
+          { id: "d", text: "$\\overline{A + B}$" },
+        ],
+        "b",
+        "Break the bar and flip `.` to `+` to obtain $\\overline{A} + \\overline{B}$.",
       ),
     ],
     noteNe: [

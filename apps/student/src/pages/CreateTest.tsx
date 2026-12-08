@@ -1,24 +1,28 @@
-import type { OutlineNode } from "@elearning/contracts";
-import { type FormEvent, useEffect, useState } from "react";
+import type { DifficultyBand, OutlineNode, PracticeStatusFilter } from "@elearning/contracts";
+import { useQuery } from "@tanstack/react-query";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Breadcrumbs, Skeleton } from "../components/ui.js";
+import { api } from "../lib/api.js";
 import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
+import { buildItemHistory, usePractice } from "../lib/practice.js";
 import { mainClassesFirst, programInfo, shortName } from "../lib/programs.js";
 import { usePageMeta } from "../lib/title.js";
 
-const COUNTS = [10, 20, 30, 50];
-const MINUTES = [0, 15, 30, 45, 60];
+const COUNTS = [10, 20, 30, 50, 100];
+const MINUTES = [0, 15, 30, 45, 60, 120];
 
 /**
- * Create your own test (D-133), `/tests/create`: a class, a subject, any of its chapters, how many
- * questions and an optional time limit. `?subject=<id>` opens it ready for that subject.
+ * Create your own test (D-133, upgraded D-135): pick a class/track, one or more subjects,
+ * specific chapters, difficulty band, practice-status filter, question count (up to 100) and time limit.
  */
 export function CreateTest() {
   const { t } = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { entries, isLoading } = useAllOutlines();
+  const { sessions } = usePractice();
   usePageMeta({ title: t("testsCreateTitle"), noindex: true });
 
   const classes = mainClassesFirst(entries.map((e) => e.program))
@@ -31,12 +35,19 @@ export function CreateTest() {
     .filter((c) => c.subjects.length > 0);
 
   const [programCode, setProgramCode] = useState("");
-  const [subjectId, setSubjectId] = useState("");
+  const [subjectIds, setSubjectIds] = useState<Set<string>>(new Set());
   const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [difficulty, setDifficulty] = useState<DifficultyBand>(() => {
+    const d = params.get("difficulty");
+    return d === "easy" || d === "medium" || d === "hard" ? d : "all";
+  });
+  const [status, setStatus] = useState<PracticeStatusFilter>(() => {
+    const s = params.get("status");
+    return s === "unseen" || s === "practiced" || s === "mistakes" ? s : "all";
+  });
   const [count, setCount] = useState(20);
   const [minutes, setMinutes] = useState(30);
 
-  // Open ready for a subject when asked (from a subject's Practice tab), else the first class.
   const wanted = params.get("subject");
   // biome-ignore lint/correctness/useExhaustiveDependencies: choose once, when the syllabus arrives.
   useEffect(() => {
@@ -47,10 +58,36 @@ export function CreateTest() {
     setProgramCode(first.program.code);
     const subject = first.subjects.find((s) => s.id === wanted) ?? first.subjects[0];
     if (subject) {
-      setSubjectId(subject.id);
+      setSubjectIds(new Set([subject.id]));
       setChosen(new Set(chaptersOf(subject).map((c) => c.id)));
     }
   }, [classes.length]);
+
+  const currentClass = classes.find((c) => c.program.code === programCode) ?? classes[0];
+  const selectedSubjects = useMemo(() => {
+    if (!currentClass) return [];
+    const matched = currentClass.subjects.filter((s) => subjectIds.has(s.id));
+    if (matched.length > 0) return matched;
+    return currentClass.subjects[0] ? [currentClass.subjects[0]] : [];
+  }, [currentClass, subjectIds]);
+
+  const allSubjectChapters = useMemo(
+    () => selectedSubjects.flatMap((s) => chaptersOf(s)),
+    [selectedSubjects],
+  );
+  const chosenNodeIds = useMemo(
+    () => allSubjectChapters.filter((c) => chosen.has(c.id)).map((c) => c.id),
+    [allSubjectChapters, chosen],
+  );
+  const history = useMemo(() => buildItemHistory(sessions), [sessions]);
+
+  const preview = useQuery({
+    queryKey: ["custom-preview", chosenNodeIds.join(","), history.length],
+    enabled: chosenNodeIds.length > 0,
+    queryFn: ({ signal }) => api.customTestPreview({ nodes: chosenNodeIds, history }, signal),
+    staleTime: 60_000,
+    retry: false,
+  });
 
   if (isLoading && classes.length === 0)
     return (
@@ -59,28 +96,89 @@ export function CreateTest() {
       </div>
     );
 
-  const currentClass = classes.find((c) => c.program.code === programCode) ?? classes[0];
-  const subject = currentClass?.subjects.find((s) => s.id === subjectId) ?? currentClass?.subjects[0];
-  const chapters = subject ? chaptersOf(subject) : [];
-  const available = chapters.filter((c) => chosen.has(c.id)).reduce((n, c) => n + c.counts.practice, 0);
-  const allChosen = chapters.length > 0 && chapters.every((c) => chosen.has(c.id));
+  const available = allSubjectChapters
+    .filter((c) => chosen.has(c.id))
+    .reduce((n, c) => n + c.counts.practice, 0);
+  const allChosen = allSubjectChapters.length > 0 && allSubjectChapters.every((c) => chosen.has(c.id));
 
-  const pickSubject = (s: OutlineNode | undefined) => {
-    if (!s) return;
-    setSubjectId(s.id);
-    setChosen(new Set(chaptersOf(s).map((c) => c.id)));
+  const pool = preview.data;
+  const matchingCount = (() => {
+    if (!pool) return available;
+    if (difficulty === "all" && status === "all") return pool.total;
+    if (difficulty !== "all" && status === "all") return pool.byDifficulty[difficulty];
+    if (difficulty === "all" && status !== "all") return pool.byStatus[status];
+    if (difficulty !== "all" && status !== "all") {
+      return Math.min(pool.byDifficulty[difficulty], pool.byStatus[status]);
+    }
+    return pool.total;
+  })();
+
+  const selectClass = (c: (typeof classes)[number]) => {
+    setProgramCode(c.program.code);
+    const first = c.subjects[0];
+    if (first) {
+      setSubjectIds(new Set([first.id]));
+      setChosen(new Set(chaptersOf(first).map((ch) => ch.id)));
+    } else {
+      setSubjectIds(new Set());
+      setChosen(new Set());
+    }
   };
+
+  const toggleSubject = (s: OutlineNode) => {
+    const chIds = chaptersOf(s).map((c) => c.id);
+    if (subjectIds.has(s.id)) {
+      if (subjectIds.size <= 1) return;
+      const nextSubs = new Set(subjectIds);
+      nextSubs.delete(s.id);
+      setSubjectIds(nextSubs);
+      const nextChosen = new Set(chosen);
+      for (const id of chIds) nextChosen.delete(id);
+      setChosen(nextChosen);
+    } else {
+      const nextSubs = new Set(subjectIds);
+      nextSubs.add(s.id);
+      setSubjectIds(nextSubs);
+      const nextChosen = new Set(chosen);
+      for (const id of chIds) nextChosen.add(id);
+      setChosen(nextChosen);
+    }
+  };
+
   const start = (e: FormEvent) => {
     e.preventDefault();
-    const nodes = chapters.filter((c) => chosen.has(c.id)).map((c) => c.id);
-    if (nodes.length === 0) return;
+    if (chosenNodeIds.length === 0) return;
     const query = new URLSearchParams({
-      nodes: nodes.join(","),
+      nodes: chosenNodeIds.join(","),
       count: String(count),
       minutes: String(minutes),
     });
+    if (difficulty !== "all") query.set("difficulty", difficulty);
+    if (status !== "all") query.set("status", status);
     navigate(`/practice/custom?${query.toString()}`);
   };
+
+  const difficultyOptions: Array<{ value: DifficultyBand; label: string; count?: number }> = [
+    { value: "all", label: t("builderDiffAll"), ...(pool ? { count: pool.total } : {}) },
+    { value: "easy", label: t("builderDiffEasy"), ...(pool ? { count: pool.byDifficulty.easy } : {}) },
+    { value: "medium", label: t("builderDiffMedium"), ...(pool ? { count: pool.byDifficulty.medium } : {}) },
+    { value: "hard", label: t("builderDiffHard"), ...(pool ? { count: pool.byDifficulty.hard } : {}) },
+  ];
+
+  const statusOptions: Array<{ value: PracticeStatusFilter; label: string; count?: number }> = [
+    { value: "all", label: t("builderStatusAll"), ...(pool ? { count: pool.total } : {}) },
+    { value: "unseen", label: t("builderStatusUnseen"), ...(pool ? { count: pool.byStatus.unseen } : {}) },
+    {
+      value: "practiced",
+      label: t("builderStatusPracticed"),
+      ...(pool ? { count: pool.byStatus.practiced } : {}),
+    },
+    {
+      value: "mistakes",
+      label: t("builderStatusMistakes"),
+      ...(pool ? { count: pool.byStatus.mistakes } : {}),
+    },
+  ];
 
   return (
     <>
@@ -107,10 +205,7 @@ export function CreateTest() {
                 type="button"
                 className="pill"
                 aria-pressed={c.program.code === currentClass?.program.code}
-                onClick={() => {
-                  setProgramCode(c.program.code);
-                  pickSubject(c.subjects[0]);
-                }}
+                onClick={() => selectClass(c)}
               >
                 {programInfo(c.program).name}
               </button>
@@ -120,15 +215,16 @@ export function CreateTest() {
 
         {currentClass ? (
           <fieldset className="builder__step">
-            <legend className="builder__label">{t("builderSubject")}</legend>
+            <legend className="builder__label">{t("builderSubjects")}</legend>
+            <p className="builder__hint">{t("builderMultiHint")}</p>
             <div className="pills pills--wrap">
               {currentClass.subjects.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   className="pill"
-                  aria-pressed={s.id === subject?.id}
-                  onClick={() => pickSubject(s)}
+                  aria-pressed={selectedSubjects.some((sel) => sel.id === s.id)}
+                  onClick={() => toggleSubject(s)}
                 >
                   {shortName(titleOf(s))}
                 </button>
@@ -137,43 +233,70 @@ export function CreateTest() {
           </fieldset>
         ) : null}
 
-        {subject ? (
+        {selectedSubjects.length > 0 ? (
           <fieldset className="builder__step">
             <legend className="builder__label">
               {t("builderChapters")}
               <button
                 type="button"
                 className="auth__link"
-                onClick={() => setChosen(allChosen ? new Set() : new Set(chapters.map((c) => c.id)))}
+                onClick={() =>
+                  setChosen(allChosen ? new Set() : new Set(allSubjectChapters.map((c) => c.id)))
+                }
               >
                 {allChosen ? t("builderClearAll") : t("builderSelectAll")}
               </button>
             </legend>
-            <ul className="list builder__chapters">
-              {chapters.map((c, i) => (
-                <li key={c.id}>
-                  <label className="list-row builder__chapter">
-                    <input
-                      type="checkbox"
-                      checked={chosen.has(c.id)}
-                      onChange={(e) => {
-                        const next = new Set(chosen);
-                        if (e.target.checked) next.add(c.id);
-                        else next.delete(c.id);
-                        setChosen(next);
-                      }}
-                    />
-                    <span className="list-row__num">{i + 1}</span>
-                    <span className="list-row__body">
-                      <span className="list-row__title">{titleOf(c)}</span>
-                    </span>
-                    <span className="list-row__end">{t("builderQuestions", { n: c.counts.practice })}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            {selectedSubjects.length > 1 ? (
+              <div className="stack">
+                {selectedSubjects.map((sub) => (
+                  <div key={sub.id}>
+                    <p className="builder__subhead">{shortName(titleOf(sub))}</p>
+                    <ChapterCheckList chapters={chaptersOf(sub)} chosen={chosen} onChange={setChosen} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <ChapterCheckList chapters={allSubjectChapters} chosen={chosen} onChange={setChosen} />
+            )}
           </fieldset>
         ) : null}
+
+        <fieldset className="builder__step">
+          <legend className="builder__label">{t("builderDifficulty")}</legend>
+          <div className="pills pills--wrap">
+            {difficultyOptions.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className="pill"
+                aria-pressed={difficulty === opt.value}
+                onClick={() => setDifficulty(opt.value)}
+              >
+                {opt.label}
+                {opt.count !== undefined ? ` (${opt.count})` : ""}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="builder__step">
+          <legend className="builder__label">{t("builderStatus")}</legend>
+          <div className="pills pills--wrap">
+            {statusOptions.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                className="pill"
+                aria-pressed={status === opt.value}
+                onClick={() => setStatus(opt.value)}
+              >
+                {opt.label}
+                {opt.count !== undefined ? ` (${opt.count})` : ""}
+              </button>
+            ))}
+          </div>
+        </fieldset>
 
         <fieldset className="builder__step">
           <legend className="builder__label">{t("builderCount")}</legend>
@@ -184,7 +307,19 @@ export function CreateTest() {
               </button>
             ))}
           </div>
-          {available > 0 && available < count ? (
+          {pool && chosenNodeIds.length > 0 ? (
+            matchingCount === 0 ? (
+              <p className="builder__hint builder__hint--warn">{t("builderNoMatch")}</p>
+            ) : (
+              <p className="builder__hint">
+                {t("builderPoolSummary", {
+                  matching: matchingCount,
+                  mistakes: pool.byStatus.mistakes,
+                  unseen: pool.byStatus.unseen,
+                })}
+              </p>
+            )
+          ) : available > 0 && available < count ? (
             <p className="builder__hint">{t("builderOnly", { n: available })}</p>
           ) : null}
         </fieldset>
@@ -201,13 +336,54 @@ export function CreateTest() {
         </fieldset>
 
         <div className="builder__go">
-          <button type="submit" className="button button--primary button--lg" disabled={chosen.size === 0}>
-            {t("builderStart", { n: Math.min(count, available || count) })}
+          <button
+            type="submit"
+            className="button button--primary button--lg"
+            disabled={chosenNodeIds.length === 0 || (pool !== undefined && matchingCount === 0)}
+          >
+            {t("builderStart", { n: Math.min(count, matchingCount || count) })}
           </button>
-          <p className="builder__hint">{t("builderHow")}</p>
+          <p className="builder__hint">{t("builderSmartNote")}</p>
         </div>
       </form>
     </>
+  );
+}
+
+function ChapterCheckList({
+  chapters,
+  chosen,
+  onChange,
+}: {
+  chapters: OutlineNode[];
+  chosen: Set<string>;
+  onChange: (next: Set<string>) => void;
+}) {
+  const { t } = useT();
+  return (
+    <ul className="list builder__chapters">
+      {chapters.map((c, i) => (
+        <li key={c.id}>
+          <label className="list-row builder__chapter">
+            <input
+              type="checkbox"
+              checked={chosen.has(c.id)}
+              onChange={(e) => {
+                const next = new Set(chosen);
+                if (e.target.checked) next.add(c.id);
+                else next.delete(c.id);
+                onChange(next);
+              }}
+            />
+            <span className="list-row__num">{i + 1}</span>
+            <span className="list-row__body">
+              <span className="list-row__title">{titleOf(c)}</span>
+            </span>
+            <span className="list-row__end">{t("builderQuestions", { n: c.counts.practice })}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
   );
 }
 

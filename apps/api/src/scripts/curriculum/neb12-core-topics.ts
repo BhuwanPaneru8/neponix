@@ -3,11 +3,15 @@ import type { ContentService } from "../../modules/content/service.js";
 import {
   callout,
   type DigitalTopicSpec,
+  diagram,
+  explorer,
+  formulaCard,
   list,
   m,
   opt,
   p,
   publishDigitalTopics,
+  quickCheck,
   type SeedStats,
   type StaffPool,
   step,
@@ -31,13 +35,28 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "रैखिक गतिको पिण्ड $m$ र बल $F$ जस्तै घूर्णन गतिमा **जडता आघूर्ण $I = \\sum mr^2$**, **टर्क $\\tau = I\\alpha$**, **कोणीय संवेग $L = I\\omega$** (बाहिरी टर्क शून्य हुँदा संरक्षित!), र गतिज ऊर्जा $\\frac{1}{2}I\\omega^2$ हुन्छ।",
       ),
-      m(
-        "T_{\\text{pendulum}} = 2\\pi\\sqrt{\\frac{l}{g}}, \\qquad a = -\\omega^2 y, \\qquad v_{\\max} = \\omega A",
+      formulaCard(
+        "घूर्णन गति र सरल आवर्त गति (SHM) सूत्रहरू",
+        "\\tau = I\\alpha, \\quad L = I\\omega, \\quad T_{\\text{pendulum}} = 2\\pi\\sqrt{\\frac{l}{g}}, \\quad v_{\\max} = \\omega A",
+        [
+          { symbol: "I (Solid sphere)", meaning: "2/5 MR² (डिस्क: 1/2 MR², रिङ: MR²)" },
+          { symbol: "a = -ω²y", meaning: "SHM मा प्रवेग सदैव सन्तुलन केन्द्रतिर फर्कन्छ" },
+        ],
+        "असमान त्रिज्या/पिण्डका वस्तु ओरालोमा गुड्दा जसको I/(MR²) कम हुन्छ (ठोस गोला) त्यो छिटो तल पुग्छ।",
       ),
     ],
     lessonEn: [
       p(
         "Rotational analogies map $m \\to I$, $v \\to \\omega$, $F \\to \\tau = I\\alpha$, and momentum $p \\to L = I\\omega$ (conserved when net external torque is zero, e.g., spinning skater pulling arms inward). In **SHM**, acceleration $a = -\\omega^2 y$ points always toward equilibrium; total energy $E = \\frac{1}{2}m\\omega^2 A^2$ stays constant.",
+      ),
+      formulaCard(
+        "Rotational Dynamics & Simple Harmonic Motion",
+        "\\tau = I\\alpha, \\quad L = I\\omega, \\quad T = 2\\pi\\sqrt{\\frac{l}{g}}, \\quad E_{\\text{SHM}} = \\frac{1}{2}m\\omega^2 A^2",
+        [
+          { symbol: "L conservation", meaning: "If external torque = 0, I₁ω₁ = I₂ω₂" },
+          { symbol: "Seconds pendulum", meaning: "T = 2 s → length l ≈ 0.994 m" },
+        ],
+        "Pendulum period depends on length and gravity g, independent of bob mass.",
       ),
     ],
     noteNe: [
@@ -162,13 +181,62 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "**KCL ($\\sum I = 0$):** आवेश संरक्षण; **KVL ($\\sum \\mathcal{E} = \\sum IR$):** ऊर्जा संरक्षण। श्रेणी LCR प्रत्यावर्ती परिपथमा जम्मा अवरोध (Impedance):",
       ),
-      m(
-        "Z = \\sqrt{R^2 + (X_L - X_C)^2}, \\qquad f_r = \\frac{1}{2\\pi\\sqrt{LC}} \\;(\\text{अनुनाद: } X_L = X_C \\implies Z_{\\min} = R)",
+      formulaCard(
+        "श्रेणी LCR इम्पिडेन्स र अनुनाद आवृत्ति",
+        "Z = \\sqrt{R^2 + (X_L - X_C)^2}, \\qquad f_0 = \\frac{1}{2\\pi\\sqrt{LC}}, \\qquad \\cos\\phi = \\frac{R}{Z}",
+        [
+          { symbol: "Z", meaning: "जम्मा AC अवरोध / Impedance (Ω)" },
+          { symbol: "X_L = ωL, X_C = 1/ωC", meaning: "प्रेरकीय र धारितीय रिएक्ट्यान्स" },
+          { symbol: "f₀", meaning: "अनुनाद आवृत्ति जहाँ X_L = X_C र Z_min = R" },
+        ],
+        "प्रत्यावर्ती परिपथमा धारा, कला कोण φ र शक्ति गुणक (cos φ) निकाल्न प्रयोग गर्नुहोस्।",
+      ),
+      explorer(
+        "ohmsLaw",
+        "अन्तरक्रियात्मक भोल्टेज-प्रतिरोध-धारा अन्वेषक (I = V / R)",
+        "प्रतिरोध वा इम्पिडेन्स $R$ घट्दा (जस्तै अनुनादमा $Z=R$) धारा $I$ कसरी अधिकतम हुन्छ अवलोकन गर्नुहोस्।",
+      ),
+      quickCheck(
+        "श्रेणी LCR परिपथमा अनुनाद (Resonance) हुँदा परिपथको शक्ति गुणक ($\\cos\\phi$) कति हुन्छ ?",
+        [
+          { id: "a", text: "$0$" },
+          { id: "b", text: "$0.5$" },
+          { id: "c", text: "$1$ (Unity)" },
+          { id: "d", text: "$-1$" },
+        ],
+        "c",
+        "अनुनादमा $X_L = X_C$ हुने भएकाले $Z = R$, अतः $\\cos\\phi = R/Z = 1$ हुन्छ र परिपथ शुद्ध प्रतिरोधी जस्तै व्यवहार गर्छ।",
       ),
     ],
     lessonEn: [
       p(
         "Balanced **Wheatstone Bridge** condition $\\frac{P}{Q} = \\frac{R}{S}$ zeroes galvanometer current cleanly. In a series **AC LCR circuit**, resonance occurs at $X_L = X_C$ ($\\omega L = \\frac{1}{\\omega C}$), giving minimum impedance $Z = R$, **unity power factor ($\\cos\\phi = 1$)**, and peak current ($I = V/R$).",
+      ),
+      formulaCard(
+        "Series LCR Impedance & Resonance",
+        "Z = \\sqrt{R^2 + (X_L - X_C)^2}, \\qquad f_0 = \\frac{1}{2\\pi\\sqrt{LC}}, \\qquad \\cos\\phi = \\frac{R}{Z}",
+        [
+          { symbol: "Z", meaning: "Total AC impedance (Ω)" },
+          { symbol: "f₀", meaning: "Resonant frequency where XL = XC and current peaks" },
+          { symbol: "cos φ", meaning: "Power factor (equal to 1 at resonance)" },
+        ],
+        "Remember: Z = R + j(XL - XC); at resonance reactive terms cancel completely.",
+      ),
+      explorer(
+        "ohmsLaw",
+        "Interactive Ohm's Law & Current Peak Explorer",
+        "Observe how minimum effective resistance/impedance produces maximum current I = V / R.",
+      ),
+      quickCheck(
+        "At series LCR resonance ($X_L = X_C$), what is the phase angle $\\phi$ between current and source voltage?",
+        [
+          { id: "a", text: "$90^\\circ$" },
+          { id: "b", text: "$45^\\circ$" },
+          { id: "c", text: "$0^\\circ$ (Power factor = 1)" },
+          { id: "d", text: "$180^\\circ$" },
+        ],
+        "c",
+        "$\\tan\\phi = \\frac{X_L - X_C}{R} = 0 \\implies \\phi = 0^\\circ$ and $\\cos\\phi = 1$.",
       ),
     ],
     noteNe: [
@@ -225,16 +293,54 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
     titleEn: "Einstein's Photoelectric Equation, Radioactive Half-Life & P-N Junction",
     prefix: "NEB 12 Physics 4: Modern Physics & Diodes",
     lessonNe: [
-      m(
-        "hf = \\phi_0 + \\frac{1}{2}mv_{\\max}^2 = hf_0 + eV_s, \\qquad T_{1/2} = \\frac{\\ln 2}{\\lambda} = \\frac{0.693}{\\lambda}, \\qquad N = N_0\\left(\\frac{1}{2}\\right)^n",
+      formulaCard(
+        "फोटोइलेक्ट्रिक समीकरण र रेडियोधर्मी क्षय (Half-Life)",
+        "hf = \\phi_0 + \\frac{1}{2}mv_{\\max}^2 = hf_0 + eV_s, \\qquad N = N_0\\left(\\frac{1}{2}\\right)^n, \\quad T_{1/2} = \\frac{0.693}{\\lambda}",
+        [
+          { symbol: "φ₀ = h f₀", meaning: "धातुको कार्य फलन (Work function)" },
+          { symbol: "V_s", meaning: "रोक्ने विभवान्तर (Stopping potential — आवृत्तिमा निर्भर)" },
+          { symbol: "n = t / T_{1/2}", meaning: "गुज्रेका अर्धायु सङ्ख्या" },
+        ],
+        "इलेक्ट्रोन उत्सर्जन हुन आपतित आवृत्ति f ≥ f₀ (वा तरङ्गदैर्घ्य λ ≤ λ₀) हुनैपर्छ।",
       ),
       p(
         "**सेमीकन्डक्टर:** *Forward bias* (P–तह $+$, N–तह $-$) मा **Full-wave bridge rectifier** ले AC लाई DC मा बदल्छ।",
+      ),
+      quickCheck(
+        "यदि एक रेडियोधर्मी तत्वको अर्धायु $T_{1/2} = 4\\text{ दिन}$ छ भने $12\\text{ दिन}$ पछि सुरुको कति प्रतिशत बाँकी रहन्छ ?",
+        [
+          { id: "a", text: "$50\\%$" },
+          { id: "b", text: "$25\\%$" },
+          { id: "c", text: "$12.5\\%$" },
+          { id: "d", text: "$6.25\\%$" },
+        ],
+        "c",
+        "$n = 12 / 4 = 3$ अर्धायु पछि बाँकी अंश $= (1/2)^3 = 1/8 = 12.5\\%$।",
       ),
     ],
     lessonEn: [
       p(
         "Einstein's **Photoelectric Equation** ($hf = \\phi_0 + eV_s$) explains threshold frequency $f_0$ and instantaneous emission (impossible under classical wave theory). Radioactive decay obeys $N = N_0 e^{-\\lambda t}$ where remaining nuclei halve every $T_{1/2} = \\frac{0.693}{\\lambda}$.",
+      ),
+      formulaCard(
+        "Photoelectric Effect & Radioactive Half-Life",
+        "hf = \\phi_0 + eV_s, \\qquad T_{1/2} = \\frac{0.693}{\\lambda}, \\qquad N = N_0\\left(\\frac{1}{2}\\right)^{t/T_{1/2}}",
+        [
+          { symbol: "V_s", meaning: "Stopping potential (depends on frequency f, not intensity)" },
+          { symbol: "T_{1/2}", meaning: "Time for half of radioactive nuclei to decay" },
+        ],
+        "Increasing light intensity increases photocurrent, not maximum electron KE.",
+      ),
+      quickCheck(
+        "If a radioactive isotope has half-life $4\\text{ days}$, what percentage of a fresh sample remains after $12\\text{ days}$?",
+        [
+          { id: "a", text: "$50\\%$" },
+          { id: "b", text: "$25\\%$" },
+          { id: "c", text: "$12.5\\%$" },
+          { id: "d", text: "$6.25\\%$" },
+        ],
+        "c",
+        "$12 / 4 = 3$ half-lives leave $(1/2)^3 = 1/8 = 12.5\\%$.",
       ),
     ],
     noteNe: [
@@ -364,16 +470,53 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
     titleEn: "Hess's Law, Gibbs Free Energy (ΔG = ΔH − TΔS) & Cell EMF",
     prefix: "NEB 12 Chemistry 2: Thermo & Electrochemistry",
     lessonNe: [
-      m(
-        "\\Delta G = \\Delta H - T\\Delta S \\;(\\Delta G < 0 \\implies \\text{स्वतःस्फूर्त / Spontaneous}), \\qquad E^\\circ_{\\text{cell}} = E^\\circ_{\\text{cathode}} - E^\\circ_{\\text{anode}}",
+      formulaCard(
+        "गिब्स मुक्त ऊर्जा (ΔG) र ग्याल्भानिक सेल EMF सूत्र",
+        "\\Delta G = \\Delta H - T\\Delta S, \\qquad E^\\circ_{\\text{cell}} = E^\\circ_{\\text{cathode}} - E^\\circ_{\\text{anode}}, \\qquad \\Delta G^\\circ = -n F E^\\circ_{\\text{cell}}",
+        [
+          { symbol: "ΔG < 0", meaning: "स्वतःस्फूर्त प्रक्रिया (Spontaneous reaction)" },
+          { symbol: "LOAN नियम", meaning: "Left = Oxidation = Anode = Negative (Galvanic cell)" },
+        ],
+        "ΔH < 0 र ΔS > 0 हुँदा प्रतिक्रिया हर तापक्रम (T > 0) मा स्वतःस्फूर्त हुन्छ।",
       ),
       p(
         "**फ्याराडेको पहिलो नियम:** इलेक्ट्रोडमा जम्मा हुने पिण्ड **$m = Z I t$**, र ग्याल्भानिक सेलमा **LOAN** नियम (Left = Oxidation = Anode = Negative) याद राख्नुहोस्।",
+      ),
+      quickCheck(
+        "जब रासायनिक प्रतिक्रियामा $\\Delta H < 0$ (तापक्षेपी) र $\\Delta S > 0$ (अव्यवस्था वृद्धि) हुन्छ, तब प्रक्रिया कहिले स्वतःस्फूर्त हुन्छ ?",
+        [
+          { id: "a", text: "उच्च तापक्रममा मात्र" },
+          { id: "b", text: "न्यून तापक्रममा मात्र" },
+          { id: "c", text: "कहिल्यै हुँदैन" },
+          { id: "d", text: "सबै तापक्रममा सधैँ स्वतःस्फूर्त ($\\Delta G < 0$)" },
+        ],
+        "d",
+        "$\\Delta H$ ऋणात्मक र $-T\\Delta S$ पनि ऋणात्मक हुने भएकाले $\\Delta G = \\Delta H - T\\Delta S$ हर तापक्रममा ऋणात्मक रहन्छ।",
       ),
     ],
     lessonEn: [
       p(
         "**Spontaneity criterion:** A process runs spontaneously at temperature $T$ iff **$\\Delta G = \\Delta H - T\\Delta S < 0$** (also $\\Delta G^\\circ = -n F E^\\circ_{\\text{cell}}$). Standard Galvanic cell EMF subtracts standard *reduction* potentials: **$E^\\circ_{\\text{cell}} = E^\\circ_{\\text{cathode (Red.)}} - E^\\circ_{\\text{anode (Ox.)}}$**.",
+      ),
+      formulaCard(
+        "Gibbs Free Energy, Electrochemistry & Cell EMF",
+        "\\Delta G = \\Delta H - T\\Delta S, \\qquad E^\\circ_{\\text{cell}} = E^\\circ_{\\text{cathode}} - E^\\circ_{\\text{anode}}, \\qquad m = Z I t",
+        [
+          { symbol: "ΔG° = -nFE°", meaning: "Positive E°cell corresponds to negative ΔG° (spontaneous)" },
+          { symbol: "Salt Bridge", meaning: "Completes circuit & keeps half-cells electrically neutral" },
+        ],
+        "At equilibrium ΔG = 0 and E_cell = 0.",
+      ),
+      quickCheck(
+        "For a Galvanic cell with $E^\\circ_{\\text{cathode}} = +0.80\\text{ V}$ and $E^\\circ_{\\text{anode}} = -0.44\\text{ V}$, compute standard cell EMF ($E^\\circ_{\\text{cell}}$).",
+        [
+          { id: "a", text: "$+0.36\\text{ V}$" },
+          { id: "b", text: "$-1.24\\text{ V}$" },
+          { id: "c", text: "$+1.24\\text{ V}$" },
+          { id: "d", text: "$-0.36\\text{ V}$" },
+        ],
+        "c",
+        "$E^\\circ_{\\text{cell}} = E^\\circ_{\\text{cathode}} - E^\\circ_{\\text{anode}} = +0.80 - (-0.44) = +1.24\\text{ V}$.",
       ),
     ],
     noteNe: [
@@ -601,16 +744,53 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
     titleEn: "Integration Methods, Definite Area & 1st-Order Differential Equations",
     prefix: "NEB 12 Maths 2: Integration & Diff Equations",
     lessonNe: [
-      m(
-        "\\int u\\,v\\,dx = u\\int v\\,dx - \\int \\left(\\frac{du}{dx}\\int v\\,dx\\right)dx \\quad (\\text{ILATE क्रम})",
+      formulaCard(
+        "समाकलन र प्रथम-क्रम रैखिक अवकल समीकरण सूत्र",
+        "\\int u\\,v\\,dx = u\\int v\\,dx - \\int \\left(\\frac{du}{dx}\\int v\\,dx\\right)dx, \\qquad \\text{IF} = e^{\\int P\\,dx}",
+        [
+          { symbol: "ILATE", meaning: "Inverse, Log, Algebraic, Trig, Exponential (u छान्ने क्रम)" },
+          { symbol: "Odd Function", meaning: "∫₋ₐᵃ f(x)dx = 0 यदि f(-x) = -f(x)" },
+        ],
+        "L'Hôpital's rule मा 0/0 वा ∞/∞ रूप मात्र हुँदा अंश र हर दुवैको छुट्टाछुट्टै डेरिभेटिभ लिनुहोस्।",
       ),
       p(
         "र प्रथम क्रम अवकल समीकरण $\\frac{dy}{dx} + P(x)y = Q(x)$ का लागि समाकलन गुणक **$\\text{IF} = e^{\\int P\\,dx}$** अनि हल: **$y \\cdot \\text{IF} = \\int Q \\cdot \\text{IF}\\,dx + C$**।",
+      ),
+      quickCheck(
+        "ILATE नियमअनुसार $\\int x \\ln x\\,dx$ मा कुन पदलाई पहिलो फलन $u$ मानिन्छ ?",
+        [
+          { id: "a", text: "$x$ (Algebraic)" },
+          { id: "b", text: "$\\ln x$ (Logarithmic)" },
+          { id: "c", text: "जुन राखे पनि एउटै हुन्छ" },
+          { id: "d", text: "$dx$" },
+        ],
+        "b",
+        "ILATE क्रममा **L (Logarithmic)** शब्द **A (Algebraic)** भन्दा अगाडि आउने भएकाले $u = \\ln x$ र $v = x$ मानिन्छ।",
       ),
     ],
     lessonEn: [
       p(
         "Choose $u$ for **Integration by Parts** via **ILATE** (*Inverse, Log, Algebraic, Trig, Exponential*). For **Linear Differential Equations** $\\frac{dy}{dx} + Py = Q$, compute Integrating Factor **$IF = e^{\\int P\\,dx}$**, giving solution $y\\,(IF) = \\int Q\\,(IF)\\,dx + C$.",
+      ),
+      formulaCard(
+        "Integration by Parts (ILATE) & Integrating Factor",
+        "\\int u\\,v\\,dx = u\\int v\\,dx - \\int (u'\\textstyle\\int v\\,dx)dx, \\qquad IF = e^{\\int P\\,dx}",
+        [
+          { symbol: "ILATE", meaning: "Priority order to pick u (Inverse → Log → Alg → Trig → Exp)" },
+          { symbol: "y · IF", meaning: "Solution: y·IF = ∫ Q·IF dx + C" },
+        ],
+        "Before integrating symmetric limits [-a, a], check whether f(-x) = -f(x) (odd → 0!).",
+      ),
+      quickCheck(
+        "In $\\int x \\ln x\\,dx$, which factor should be chosen as $u$ using the **ILATE** rule?",
+        [
+          { id: "a", text: "$x$" },
+          { id: "b", text: "$\\ln x$" },
+          { id: "c", text: "$x \\ln x$" },
+          { id: "d", text: "Neither" },
+        ],
+        "b",
+        "**L**ogarithmic (`ln x`) precedes **A**lgebraic (`x`) in I-L-A-T-E.",
       ),
     ],
     noteNe: [
@@ -660,15 +840,67 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
       p(
         "आणविक जीवविज्ञानको **Central Dogma: DNA $\\xrightarrow{\\text{Transcription}}$ mRNA $\\xrightarrow{\\text{Translation}}$ Protein**:",
       ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "DNA (न्युक्लियस)", detail: "टेम्प्लेट 3'→5' (A, T, G, C)", tone: "primary" },
+            { label: "Transcription", detail: "RNA Polymerase द्वारा mRNA निर्माण", tone: "warning" },
+            { label: "mRNA (कोडन)", detail: "A→U, T→A, C↔G (5'→3')", tone: "primary" },
+            { label: "Translation", detail: "राइबोसोम + tRNA एन्टिकोडन", tone: "success" },
+            { label: "Protein", detail: "पेप्टाइड बन्धनयुक्त पोलिपेप्टाइड", tone: "success" },
+          ],
+        },
+        "आणविक जीवविज्ञानको Central Dogma प्रवाहचित्र",
+        "युक्यारियोटमा परिपक्व mRNA बन्न Introns काटिन्छन् (Splicing) र Exons जोडिन्छन्।",
+      ),
       list([
         "**Transcription (न्युक्लियस भित्र):** RNA Polymerase ले टेम्प्लेट DNA बाट पूरक **mRNA** ($A\\to U, T\\to A, G\\leftrightarrow C$) बनाउँछ।",
         "**Genetic Code:** ३ आधारको ट्रिप्लेट (Triplet codon); **AUG** (Start / Methionine), र ३ **Stop codons (UAA, UAG, UGA)**।",
         "**Translation (राइबोसोममा):** tRNA को एन्टिकोडनले mRNA कोडन पढेर अमीनो एसिड जोडी पोलिपेप्टाइड बनाउँछ।",
       ]),
+      quickCheck(
+        "युक्यारियोटिक mRNA प्रशोधन (Splicing) मा प्रोटिनका लागि **नचाहिने** र काटिएर हटाइने खण्ड कुन हो ?",
+        [
+          { id: "a", text: "Exons" },
+          { id: "b", text: "Introns" },
+          { id: "c", text: "AUG Codon" },
+          { id: "d", text: "Poly-A Tail" },
+        ],
+        "b",
+        "**Introns** (Intervening non-coding segments) काटिएर हट्छन् र **Exons** (Expressed coding segments) आपसमा जोडिन्छन्।",
+      ),
     ],
     lessonEn: [
       p(
         "Gene expression flows **DNA $\\to$ mRNA $\\to$ Polypeptide**: Eukaryotic pre-mRNA splices out non-coding **introns** and joins **exons** before exiting the nucleus. Know the **64 codons** table anchors: Start **`AUG`** (Methionine) and Stop codons **`UAA, UAG, UGA`**.",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "DNA Template", detail: "3'→5' strand (A, T, G, C)", tone: "primary" },
+            { label: "Transcription", detail: "RNA Polymerase in nucleus", tone: "warning" },
+            { label: "Mature mRNA", detail: "U replaces T; introns spliced", tone: "primary" },
+            { label: "Translation", detail: "Ribosome + tRNA anticodons", tone: "success" },
+            { label: "Polypeptide", detail: "Folded functional protein", tone: "success" },
+          ],
+        },
+        "Central Dogma of Molecular Biology",
+        "Genetic information flows one-way during normal gene expression from DNA via mRNA to protein.",
+      ),
+      quickCheck(
+        "During eukaryotic RNA splicing, which segments are **removed** from pre-mRNA before translation?",
+        [
+          { id: "a", text: "Exons" },
+          { id: "b", text: "Introns" },
+          { id: "c", text: "Start codon AUG" },
+          { id: "d", text: "5' methyl-G cap" },
+        ],
+        "b",
+        "**Introns** are spliced out; **exons** stay joined in mature mRNA.",
       ),
     ],
     noteNe: [p("RNA मा थाइमिन ($T$) नहुने हुँदा DNA टेम्प्लेटको `A` सँग mRNA मा सधैँ **`U` (Uracil)** जोडिन्छ!")],
@@ -723,6 +955,23 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
     titleEn: "Database Normalisation (1NF–3NF), IPv4 Classes & OSI Model",
     prefix: "NEB 12 Computer: Normalisation & OSI/IP",
     lessonNe: [
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "1NF (Atomic Cells)", detail: "दोहोरिने स्तम्भ/बहुमान नराख्ने", tone: "neutral" },
+            { label: "2NF (Full Key)", detail: "आंशिक निर्भरता (Partial dependency) हटाउने", tone: "primary" },
+            {
+              label: "3NF (Clean Schema)",
+              detail: "सङ्क्रमणीय निर्भरता (Transitive dependency) हटाउने",
+              tone: "success",
+            },
+          ],
+        },
+        "रिलेसनल डेटाबेस Normalization क्रम (1NF → 2NF → 3NF)",
+        "यसले Update, Insertion र Deletion त्रुटि (Anomalies) पूर्ण रूपमा हटाउँछ।",
+      ),
       list([
         "**Normalisation (डेटा दोहोरोपन हटाउने):** **1NF** (Atomic मान — एउटै कोठामा बहुमान नराख्ने), **2NF** (आंशिक निर्भरता हटाउने), **3NF** (सङ्क्रमणीय निर्भरता — Transitive dependency हटाउने)।",
         "**IPv4 वर्ग:** **Class A** (`1–126`, `/8`), **Class B** (`128–191`, `/16`), **Class C** (`192–223`, `/24` — घर/स्कुल LAN जस्तै `192.168.1.x`)।",
@@ -730,6 +979,23 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
       ]),
     ],
     lessonEn: [
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "1NF (Atomic Values)", detail: "Eliminate repeating groups/lists", tone: "neutral" },
+            { label: "2NF (Full Dependency)", detail: "Remove partial key dependencies", tone: "primary" },
+            {
+              label: "3NF (Zero Redundancy)",
+              detail: "Remove transitive non-key dependencies",
+              tone: "success",
+            },
+          ],
+        },
+        "Database Normalisation Pipeline (1NF → 2NF → 3NF)",
+        "Each normal form eliminates a stricter class of insert/update/delete anomalies.",
+      ),
       p(
         "Clean relational design removes insert/update/delete anomalies via **1NF** (atomic cells), **2NF** (no partial key dependencies), and **3NF** (no non-key transitive dependencies). Pair this with **OSI 7 Layers** (Switch operates at Layer 2 Data Link; Router at Layer 3 Network; TCP/UDP reliable vs fast delivery at Layer 4 Transport).",
       ),
@@ -794,6 +1060,24 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
     prefix: "NEB 12 Accountancy: Share Capital & Cash Flow",
     lessonNe: [
       p("नेपालको NEB कक्षा १२ लेखाको मुख्य हिस्सा **सेयर पुँजी** र **नगद प्रवाह (Operating, Investing, Financing)**:"),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Application", detail: "सेयर आवेदन र बैंक रकम प्राप्ति", tone: "neutral" },
+            { label: "Allotment & Calls", detail: "किस्ता माग र Calls-in-Arrears पहिचान", tone: "primary" },
+            { label: "Forfeiture (जफत)", detail: "नतिरेका सेयर रद्द → Share Forfeiture Cr.", tone: "warning" },
+            {
+              label: "Reissue → Cap. Reserve",
+              detail: "पुनः जारीपछि बचेको नाफा Capital Reserve मा",
+              tone: "success",
+            },
+          ],
+        },
+        "सेयर पुँजी जीवनचक्र (Issue → Forfeiture → Reissue)",
+        "सेयर जफत गर्दा सधैँ Called-up फेस भ्यालु मात्र Share Capital A/c मा डेबिट गरिन्छ।",
+      ),
       list([
         "**सेयर निष्कासन:** सममूल्य (Par = रु. १००), प्रिमियम (Securities Premium Cr.), र बट्टा। **Calls-in-Arrears** नतिरिएमा सेयर जफत (**Share Forfeiture**) गर्दा *Share Capital* खातामा **Called-up रकम** मात्र डेबिट र *प्राप्त भइसकेको* रकम `Share Forfeiture A/c` मा क्रेडिट गरिन्छ!",
         "**नगद प्रवाह (Cash Flow Statement — Direct/Indirect):** ३ गतिविधि — **(१) Operating** (ग्राहक/आपूर्तिकर्ता नगद), **(२) Investing** (स्थिर सम्पत्ति खरिद/बिक्री), **(३) Financing** (सेयर/ऋण निष्कासन र लाभांश भुक्तानी)।",
@@ -802,6 +1086,24 @@ export const NEB12_CORE_TOPICS: DigitalTopicSpec[] = [
     lessonEn: [
       p(
         "When a shareholder defaults and directors **forfeit shares**, debit **`Share Capital A/c`** strictly with the **called-up face value**, credit unpaid calls, and credit paid face value to **`Share Forfeiture A/c`**. On **Cash Flow Statements**, check Depreciation (added back in Indirect Operating) and Fixed Asset purchases (Investing outflow).",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Application", detail: "Share subscription money received", tone: "neutral" },
+            { label: "Allotment & Calls", detail: "Instalments called; arrear tracking", tone: "primary" },
+            { label: "Forfeiture", detail: "Dr. Share Capital (called-up); Cr. Forfeiture", tone: "warning" },
+            {
+              label: "Reissue → Cap. Reserve",
+              detail: "Unused forfeiture balance → Capital Reserve",
+              tone: "success",
+            },
+          ],
+        },
+        "Share Capital Issue, Forfeiture & Reissue Flow",
+        "Discount allowed on reissue is capped strictly at the amount already collected on those shares.",
       ),
     ],
     noteNe: [

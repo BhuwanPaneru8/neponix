@@ -65,6 +65,7 @@ const paper = {
 };
 
 let requests: string[];
+let customPayloads: unknown[];
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(
@@ -74,10 +75,11 @@ beforeEach(() => {
   reloadPrefs();
   reloadPractice();
   requests = [];
+  customPayloads = [];
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: string) => {
+    vi.fn(async (input: string, init?: RequestInit) => {
       requests.push(input);
       const program = {
         id: "p",
@@ -90,6 +92,17 @@ beforeEach(() => {
       if (input === "/v1/catalog") return Response.json({ programs: [program] });
       if (input === `/v1/curricula/${curriculum}/outline`)
         return Response.json({ program: {}, subjects: outline });
+      if (input === "/v1/practice/custom/preview") {
+        return Response.json({
+          total: 12,
+          byDifficulty: { easy: 4, medium: 5, hard: 3 },
+          byStatus: { unseen: 10, practiced: 2, mistakes: 1 },
+        });
+      }
+      if (input === "/v1/practice/custom") {
+        customPayloads.push(init?.body ? JSON.parse(String(init.body)) : null);
+        return Response.json({ questions: [question] });
+      }
       if (input.startsWith("/v1/practice/custom?")) return Response.json({ questions: [question] });
       if (input === "/v1/model-papers")
         return Response.json({
@@ -122,10 +135,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("tests hub (D-133)", () => {
-  it("gathers the test builder, mock tests, model papers and practice by class", async () => {
+describe("tests hub (D-133, D-135)", () => {
+  it("gathers the bank stats, smart recommended test, builder, mock tests, model papers and practice by class", async () => {
     render(<App initialPath="/tests" />);
     expect(await screen.findByRole("heading", { level: 1, name: "Tests" })).toBeTruthy();
+    expect(await screen.findByText("Question bank")).toBeTruthy();
+    expect(screen.getByText("30")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Smart recommended test" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: /Create your own test/ })[0]?.getAttribute("href")).toBe(
       "/tests/create",
     );
@@ -137,19 +153,29 @@ describe("tests hub (D-133)", () => {
     expect(within(byClass as HTMLElement).queryByRole("link", { name: /Science/ })).toBeNull();
   });
 
-  it("builds a timed test from chosen chapters and runs it", async () => {
+  it("builds a timed test with difficulty and status filters and runs it", async () => {
     const user = userEvent.setup();
     render(<App initialPath={`/tests/create?subject=${maths}`} />);
     // Every chapter of the subject starts chosen.
     const setsBox = (await screen.findByRole("checkbox", { name: /Sets/ })) as HTMLInputElement;
     expect(setsBox.checked).toBe(true);
     await user.click(screen.getByRole("checkbox", { name: /Algebra/ }));
+    await user.click(await screen.findByRole("button", { name: /Hard \(3\)/ }));
+    await user.click(screen.getByRole("button", { name: /Yet to practice \(10\)/ }));
     await user.click(screen.getByRole("button", { name: "10" }));
     await user.click(screen.getByRole("button", { name: "15 min" }));
-    await user.click(screen.getByRole("button", { name: "Start a 10-question test" }));
+    await user.click(screen.getByRole("button", { name: /Start a \d+-question test/ }));
 
     expect(await screen.findByText("2 + 2 = ?")).toBeTruthy();
-    expect(requests).toContain(`/v1/practice/custom?nodes=${sets}&count=10`);
+    expect(customPayloads).toEqual([
+      {
+        nodes: [sets],
+        count: 10,
+        difficulty: "hard",
+        status: "unseen",
+        history: [],
+      },
+    ]);
     expect(screen.getByLabelText(/Time left: 1[45]:\d\d/)).toBeTruthy();
   });
 

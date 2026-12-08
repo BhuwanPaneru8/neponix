@@ -1,12 +1,14 @@
 import "katex/dist/katex.min.css";
 import type {
   CheckResult,
+  DifficultyBand,
   Locale,
   PracticeQuestion,
+  PracticeStatusFilter,
   QuestionAnswer,
   StudentAnswer,
 } from "@elearning/contracts";
-import { computeTopicMastery, dueTopics } from "@elearning/contracts/mastery";
+import { computeTopicMastery, difficultyBandOf, dueTopics } from "@elearning/contracts/mastery";
 import { BlocksView, InlinesView } from "@elearning/renderer";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, CheckCircle2, Eye, Minus, PencilLine, RotateCcw, X, XCircle } from "lucide-react";
@@ -22,6 +24,7 @@ import { titleOf, useT } from "../lib/i18n.js";
 import { fairOrder } from "../lib/options.js";
 import {
   allResponses,
+  buildItemHistory,
   finishSession,
   mistakesOf,
   type PracticeResponse,
@@ -55,11 +58,19 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   const retry = nodeId === "mistakes";
   const revision = nodeId === "revision";
   const today = nodeId === "today";
-  // "Create your own test" (D-133): chapters, question count and time limit come from the address.
+  // "Create your own test" (D-133, smart filters D-135): chapters, count, filters and time limit.
   const custom = nodeId === "custom";
   const [params] = useSearchParams();
   const customNodes = custom ? (params.get("nodes") ?? "").split(",").filter(Boolean) : [];
-  const customCount = Math.min(50, Math.max(5, Number(params.get("count")) || 20));
+  const customCount = Math.min(100, Math.max(5, Number(params.get("count")) || 20));
+  const rawDifficulty = params.get("difficulty");
+  const customDifficulty: DifficultyBand =
+    rawDifficulty === "easy" || rawDifficulty === "medium" || rawDifficulty === "hard"
+      ? rawDifficulty
+      : "all";
+  const rawStatus = params.get("status");
+  const customStatus: PracticeStatusFilter =
+    rawStatus === "unseen" || rawStatus === "practiced" || rawStatus === "mistakes" ? rawStatus : "all";
   const minutes = custom ? Math.min(180, Math.max(0, Number(params.get("minutes")) || 0)) : 0;
   const virtual = retry || revision || today || custom;
   // Today's set is chosen once, when its syllabus is known, and then kept for the whole session.
@@ -86,13 +97,14 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
           .map((m) => m.nodeId)
       : [],
   );
+  const [customHistory] = useState(() => (custom ? buildItemHistory(practice.sessions) : []));
   const node = useNodePage(virtual ? "" : nodeId);
   const set = useQuery({
     queryKey: [
       "practice",
       nodeId,
       custom
-        ? `${customNodes.join(",")}:${customCount}`
+        ? `${customNodes.join(",")}:${customCount}:${customDifficulty}:${customStatus}`
         : retry
           ? retryIds.join(",")
           : revision
@@ -116,7 +128,16 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
       }
       if (custom)
         return customNodes.length > 0
-          ? api.customTest(customNodes, customCount, signal)
+          ? api.customTestSmart(
+              {
+                nodes: customNodes,
+                count: customCount,
+                difficulty: customDifficulty,
+                status: customStatus,
+                history: customHistory,
+              },
+              signal,
+            )
           : Promise.resolve({ questions: [] });
       if (retry)
         return retryIds.length ? api.practiceItems(retryIds, signal) : Promise.resolve({ questions: [] });
@@ -250,6 +271,17 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
               {t(question.meta.marks === 1 ? "mark1" : "marks", { n: question.meta.marks })}
             </span>
           ) : null}
+          {question.meta.difficulty !== undefined ? (
+            <span className={`diff-pill diff-pill--${difficultyBandOf(question.meta.difficulty)}`}>
+              {t(
+                difficultyBandOf(question.meta.difficulty) === "easy"
+                  ? "diffEasy"
+                  : difficultyBandOf(question.meta.difficulty) === "hard"
+                    ? "diffHard"
+                    : "diffMedium",
+              )}
+            </span>
+          ) : null}
         </p>
         <QuestionCard
           key={question.versionId}
@@ -266,7 +298,11 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
                 startedAt: new Date().toISOString(),
               });
             }
-            const full = { ...response, nodeId: question.nodeId ?? null };
+            const full: PracticeResponse = {
+              ...response,
+              nodeId: question.nodeId ?? null,
+              ...(question.meta.difficulty !== undefined ? { difficulty: question.meta.difficulty } : {}),
+            };
             recordResponse(sessionId, full);
             setResponses((rs) => [...rs.filter((r) => r.itemId !== full.itemId), full]);
           }}
