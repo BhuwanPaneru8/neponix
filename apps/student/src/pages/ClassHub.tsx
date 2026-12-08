@@ -1,41 +1,32 @@
 import type { OutlineNode } from "@elearning/contracts";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2, FileCheck2 } from "lucide-react";
 import { Link, useParams } from "react-router";
-import { DocumentCard } from "../components/DocumentCard.js";
-import {
-  Breadcrumbs,
-  Button,
-  EmptyState,
-  ErrorState,
-  NotFound,
-  Progress,
-  Skeleton,
-} from "../components/ui.js";
+import { FileList, sortFiles } from "../components/FileRow.js";
+import { Breadcrumbs, ErrorState, NotFound, Skeleton } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { fetchNodePageWithOfflineFallback, useCurriculum, useOutlineOf } from "../lib/data.js";
-import { otherTitleOf, titleOf, useT } from "../lib/i18n.js";
-import { hasLearning, topicsInOrder } from "../lib/outline.js";
+import { titleOf, useT } from "../lib/i18n.js";
 import { updatePrefs, usePrefs } from "../lib/prefs.js";
-import { useScrollSpy } from "../lib/scroll-spy.js";
+import { classPath, programInfo, shortName, sortPrograms } from "../lib/programs.js";
 import { usePageMeta } from "../lib/title.js";
 import { MockCard } from "./Exams.js";
+import { SubjectCard } from "./Home.js";
 
-type Section = "subjects" | "practice" | "files" | "exams";
-
-const readyTopics = (subject: OutlineNode) =>
-  topicsInOrder([subject]).filter(({ topic }) => hasLearning(topic));
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+const sum = (nodes: OutlineNode[], key: keyof OutlineNode["counts"]) =>
+  nodes.reduce((n, s) => n + s.counts[key], 0);
 
 /**
- * Class hub (D-072): everything for one grade in one place — its subjects, practice by chapter
- * and mock exams — reached from every class link on the site. `/classes/:code`.
+ * A class page (D-072, restyled in D-130): its subjects, model papers, practice by chapter and mock
+ * tests, reached from the header and every class link on the site. `/classes/:code`.
  */
 export function ClassHub() {
   const { code = "" } = useParams();
-  const { t, locale } = useT();
+  const { t } = useT();
   const prefs = usePrefs();
   const { catalog } = useCurriculum();
-  const program = catalog.data?.programs.find((p) => p.code === code);
+  const programs = sortPrograms(catalog.data?.programs ?? []);
+  const program = programs.find((p) => p.code === code);
   const outline = useOutlineOf(program?.curriculumId ?? null);
   const mocks = useQuery({
     queryKey: ["mocks"],
@@ -43,9 +34,7 @@ export function ClassHub() {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const name = program ? (locale === "ne" ? program.nameNe : program.nameEn) : null;
-  // Files for whole subjects (syllabus, model papers) live on each subject's own page (D-076);
-  // only subjects that have any files are asked for.
+  // Whole-subject files (model papers, key-point sheets) live on each subject's own page (D-076).
   const withFiles = (outline.data?.subjects ?? []).filter((s) => s.counts.resources > 0);
   const subjectPages = useQueries({
     queries: withFiles.map((s) => ({
@@ -54,170 +43,156 @@ export function ClassHub() {
       staleTime: 5 * 60_000,
     })),
   });
-  const files = subjectPages.flatMap((q, i) =>
-    (q.data?.items ?? [])
-      .filter((item) => item.role === "resource")
-      .map((item) => ({ item, subject: withFiles[i] })),
-  );
-  const sections: Section[] = [
-    "subjects",
-    "practice",
-    ...(files.length > 0 ? (["files"] as const) : []),
-    "exams",
-  ];
-  // Highlight the section being read in the pinned section menu.
-  const ready = Boolean(outline.data);
-  const current = useScrollSpy(sections, ready);
-  const sectionLabel: Record<Section, string> = {
-    subjects: t("navSubjects"),
-    practice: t("navPractice"),
-    files: t("filesTitle"),
-    exams: t("navExams"),
-  };
-  usePageMeta({ title: name, description: name ? t("metaClass", { class: name }) : null });
+  const info = program ? programInfo(program) : null;
+  const name = info ? `${info.name}${info.board && info.main ? ` (${info.board})` : ""}` : null;
+  usePageMeta({
+    title: name ? `${name} notes, model papers and practice` : null,
+    description: name ? t("metaClass", { class: name }) : null,
+  });
 
   if (catalog.error || outline.error)
     return (
-      <div className="page">
+      <div className="container">
         <ErrorState onRetry={() => void (catalog.error ? catalog.refetch() : outline.refetch())} />
       </div>
     );
   if (catalog.isPending || (program && outline.isPending))
     return (
-      <div className="page page--wide">
+      <div className="container page-head">
         <Skeleton lines={8} />
       </div>
     );
-  if (!program || !outline.data || !name) return <NotFound />;
+  if (!program || !outline.data || !info) return <NotFound />;
 
   const subjects = outline.data.subjects;
   const subjectIds = new Set(subjects.map((s) => s.id));
   const papers = (mocks.data ?? []).filter((m) => subjectIds.has(m.subjectNodeId));
-  const chapters = subjects.reduce((n, s) => n + s.children.length, 0);
-  const topics = subjects.reduce((n, s) => n + readyTopics(s).length, 0);
-  const isMine =
-    prefs.curriculumId === program.curriculumId ||
-    (!prefs.curriculumId && catalog.data?.programs[0]?.id === program.id);
+  const chapters = subjects.reduce((n, s) => n + s.children.filter((c) => c.kind === "chapter").length, 0);
   const done = new Set(prefs.doneTopics);
+  const files = sortFiles(
+    subjectPages.flatMap((q, i) =>
+      (q.data?.items ?? [])
+        .filter((item) => item.role === "resource")
+        .map((item) => ({ item, context: withFiles[i] ? shortName(titleOf(withFiles[i])) : undefined })),
+    ),
+  );
+  const modelPapers = files.filter((f) => {
+    const type = f.item.body.document?.type;
+    return (
+      type === "model_paper" ||
+      type === "past_paper" ||
+      (type === "solutions" && /model|paper|प्रश्नपत्र/i.test(f.item.meta.title ?? ""))
+    );
+  });
+  modelPapers.sort((a, b) =>
+    (a.item.meta.title ?? "").localeCompare(b.item.meta.title ?? "", "en", { numeric: true }),
+  );
+  const otherFiles = files.filter((f) => !modelPapers.includes(f));
   const practiceGroups = subjects
     .map((subject) => ({ subject, chapters: subject.children.filter((c) => c.counts.practice > 0) }))
     .filter((g) => g.chapters.length > 0);
+  const isMine = prefs.curriculumId === program.curriculumId;
 
   return (
-    <div className="class-hub">
-      <header className="hub-head">
-        <div className="hub-head__inner">
-          <Breadcrumbs items={[{ label: t("navSubjects"), to: "/subjects" }, { label: name }]} />
-          <div className="hub-head__row">
-            <div>
-              <h1 className="hero__title hub-head__title">{name}</h1>
-              <p className="hub-head__other" lang={locale === "ne" ? "en" : "ne"}>
-                {locale === "ne" ? program.nameEn : program.nameNe}
-              </p>
-            </div>
+    <>
+      <div className="page-band">
+        <div className="container page-head">
+          <Breadcrumbs items={[{ label: t("navHome"), to: "/" }, { label: info.name }]} />
+          {info.board ? <p className="page-head__eyebrow">{info.board}</p> : null}
+          <h1 className="page-head__title">{info.name}</h1>
+          {info.blurb ? <p className="page-head__lead">{info.blurb}.</p> : null}
+          <p className="page-head__meta">
+            <span>{plural(subjects.length, "subject", "subjects")}</span>
+            <span>{plural(chapters, "chapter", "chapters")}</span>
+            {sum(subjects, "resources") > 0 ? (
+              <span>{plural(sum(subjects, "resources"), "PDF", "PDFs")}</span>
+            ) : null}
+            {papers.length > 0 ? <span>{plural(papers.length, "mock test", "mock tests")}</span> : null}
+            <span>Syllabus {program.versionLabel}</span>
+          </p>
+          <div className="page-head__actions">
             {isMine ? (
-              <span className="hub-head__mine">
-                <CheckCircle2 size={18} aria-hidden /> {t("hubIsMine")}
-              </span>
+              <span className="badge badge--done">{t("hubIsMine")}</span>
             ) : (
-              <Button
-                variant="primary"
+              <button
+                type="button"
+                className="button button--secondary button--sm"
                 onClick={() =>
                   updatePrefs({ curriculumId: program.curriculumId, subjects: [], lastTopic: null })
                 }
               >
                 {t("hubSetMine")}
-              </Button>
+              </button>
             )}
           </div>
-          <p className="hub-head__meta">
-            <span>{t("hubSyllabus", { label: program.versionLabel })}</span>
-            <span>{t("hubStats", { subjects: subjects.length, chapters, topics })}</span>
-            {papers.length > 0 ? <span>{t("hubExamsStat", { n: papers.length })}</span> : null}
-          </p>
+          <nav className="pills class-switch" aria-label={t("navAllClasses")}>
+            {programs.map((p) => (
+              <Link
+                key={p.id}
+                to={classPath(p.code)}
+                className="pill"
+                aria-current={p.code === code ? "page" : undefined}
+              >
+                {programInfo(p).name}
+              </Link>
+            ))}
+          </nav>
         </div>
-      </header>
-      {/* Outside the header so it stays pinned while the sections scroll. */}
-      <nav className="hub-nav" aria-label={t("hubSections")}>
-        <div className="hub-nav__inner">
-          {sections.map((id) => (
-            <a key={id} href={`#${id}`} aria-current={current === id ? "true" : undefined}>
-              {sectionLabel[id]}
-            </a>
-          ))}
-        </div>
-      </nav>
+      </div>
 
-      <section id="subjects" className="hub-section" aria-labelledby="subjects-title">
-        <div className="band__inner">
-          <h2 id="subjects-title" className="display-2">
+      <div className="container stack-lg page-body">
+        <section aria-labelledby="subjects-title">
+          <h2 id="subjects-title" className="h2">
             {t("navSubjects")}
           </h2>
-          <p className="band__lede">{t("hubSubjectsIntro")}</p>
-          <ul className="directory__list hub-subjects">
-            {subjects.map((subject) => {
-              const ready = readyTopics(subject);
-              const finished = ready.filter(({ topic }) => done.has(topic.id)).length;
-              const label = t("topicsDone", { done: finished, total: ready.length });
-              return (
-                <li key={subject.id}>
-                  <Link to={`/subjects/${subject.id}`} className="directory__row">
-                    <span className="directory__text">
-                      <span className="directory__name">{titleOf(subject, locale)}</span>
-                      <span className="directory__other" lang={locale === "ne" ? "en" : "ne"}>
-                        {otherTitleOf(subject, locale)}
-                      </span>
-                    </span>
-                    <span className="directory__meta">
-                      {ready.length > 0
-                        ? t("homeSubjectMeta", { chapters: subject.children.length, topics: ready.length })
-                        : t("comingSoon")}
-                    </span>
-                    {ready.length > 0 && finished > 0 ? (
-                      <span className="hub-subjects__progress">
-                        <Progress value={finished} max={ready.length} label={label} />
-                      </span>
-                    ) : null}
-                    <ArrowRight size={18} aria-hidden className="directory__go" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
+          <div className="card-grid card-grid--3">
+            {subjects.map((subject) => (
+              <SubjectCard key={subject.id} subject={subject} done={done} />
+            ))}
+          </div>
+        </section>
 
-      <section id="practice" className="hub-section" aria-labelledby="practice-title">
-        <div className="band__inner">
-          <h2 id="practice-title" className="display-2">
-            {t("practiseByChapter")}
-          </h2>
-          <p className="band__lede">{t("hubPracticeIntro")}</p>
-          {practiceGroups.length === 0 ? (
-            <p className="muted hub-empty">{t("hubNoPractice")}</p>
-          ) : (
-            <div className="hub-practice">
+        {modelPapers.length > 0 ? (
+          <section id="model-papers" aria-labelledby="papers-title">
+            <h2 id="papers-title" className="h2">
+              {t("hubPapersTitle")}
+            </h2>
+            <p className="h2-lead">{t("hubPapersLead")}</p>
+            <FileList files={modelPapers} />
+          </section>
+        ) : null}
+
+        {otherFiles.length > 0 ? (
+          <section aria-labelledby="files-title">
+            <h2 id="files-title" className="h2">
+              {t("hubKeyFilesTitle")}
+            </h2>
+            <FileList files={otherFiles} />
+          </section>
+        ) : null}
+
+        {practiceGroups.length > 0 ? (
+          <section id="practice" aria-labelledby="practice-title">
+            <h2 id="practice-title" className="h2">
+              {t("practiseByChapter")}
+            </h2>
+            <p className="h2-lead">{t("hubPracticeIntro")}</p>
+            <div className="practice-columns">
               {practiceGroups.map(({ subject, chapters: list }) => (
-                <div key={subject.id} className="chapter-practice">
-                  <div className="chapter-practice__head">
-                    <h3 className="chapter-practice__subject">{titleOf(subject, locale)}</h3>
-                    {list.length > 4 ? (
-                      <Link to={`/subjects/${subject.id}`} className="section__link">
-                        {t("seeAll")}
-                      </Link>
-                    ) : null}
-                  </div>
-                  <ul className="chapter-practice__list">
-                    {list.slice(0, 4).map((chapter) => (
+                <div key={subject.id}>
+                  <h3 className="practice-columns__subject">
+                    <Link to={`/subjects/${subject.id}`}>{shortName(titleOf(subject))}</Link>
+                  </h3>
+                  <ul className="list">
+                    {list.map((chapter) => (
                       <li key={chapter.id}>
-                        <Link to={`/practice/${chapter.id}`} className="chapter-practice__row">
-                          <span className="chapter-practice__title">{titleOf(chapter, locale)}</span>
-                          <span className="chapter-practice__count">
-                            {t(chapter.counts.practice === 1 ? "practiceCount1" : "practiceCount", {
-                              n: chapter.counts.practice,
-                            })}
+                        <Link to={`/practice/${chapter.id}`} className="list-row">
+                          <span className="list-row__body">
+                            <span className="list-row__title">{titleOf(chapter)}</span>
                           </span>
-                          <ArrowRight size={16} aria-hidden className="chapter-practice__go" />
+                          <span className="list-row__end">
+                            {plural(chapter.counts.practice, "question", "questions")}
+                          </span>
                         </Link>
                       </li>
                     ))}
@@ -225,54 +200,30 @@ export function ClassHub() {
                 </div>
               ))}
             </div>
-          )}
-        </div>
-      </section>
+          </section>
+        ) : null}
 
-      {files.length > 0 ? (
-        <section id="files" className="hub-section" aria-labelledby="files-title">
-          <div className="band__inner">
-            <h2 id="files-title" className="display-2">
-              {sectionLabel.files}
+        {papers.length > 0 ? (
+          <section id="exams" aria-labelledby="exams-title">
+            <h2 id="exams-title" className="h2">
+              {t("navExams")}
             </h2>
-            <p className="band__lede">{t("hubFilesIntro")}</p>
-            <div className="doc-list hub-files">
-              {files.map(({ item, subject }) => (
-                <DocumentCard
-                  key={item.versionId}
-                  item={item}
-                  {...(subject ? { context: titleOf(subject, locale) } : {})}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      <section id="exams" className="hub-section" aria-labelledby="exams-title">
-        <div className="band__inner">
-          <h2 id="exams-title" className="display-2">
-            {t("navExams")}
-          </h2>
-          <p className="band__lede">{t("hubExamsIntro")}</p>
-          {papers.length === 0 ? (
-            <EmptyState icon={FileCheck2} title={t("examsEmpty")} />
-          ) : (
-            <div className="card-grid hub-exams">
+            <p className="h2-lead">{t("hubExamsIntro")}</p>
+            <div className="card-grid card-grid--3">
               {papers.map((mock) => {
                 const subject = subjects.find((s) => s.id === mock.subjectNodeId);
                 return (
                   <MockCard
                     key={mock.id}
                     mock={mock}
-                    {...(subject ? { eyebrow: titleOf(subject, locale) } : {})}
+                    {...(subject ? { eyebrow: shortName(titleOf(subject)) } : {})}
                   />
                 );
               })}
             </div>
-          )}
-        </div>
-      </section>
-    </div>
+          </section>
+        ) : null}
+      </div>
+    </>
   );
 }

@@ -7,6 +7,7 @@ import {
   type PathNode,
   type PublishedItem,
 } from "@elearning/contracts";
+import { programInfo, programLabel, shortName } from "@elearning/contracts/programs";
 import { AppError } from "../../lib/errors.js";
 import type { LearnService } from "../learn/service.js";
 import { clip, escapeHtml, firstText, localizedHtml } from "./html.js";
@@ -52,7 +53,9 @@ export const DOCUMENT_TYPE_LABEL: Record<DocumentType, { en: string; ne: string 
 const both = (n: { titleNe: string; titleEn: string }) =>
   n.titleNe && n.titleEn && n.titleNe !== n.titleEn ? `${n.titleNe} (${n.titleEn})` : n.titleNe || n.titleEn;
 const en = (n: { titleNe: string; titleEn: string }) => n.titleEn || n.titleNe;
-const programName = (p: CatalogProgram) => p.nameEn || p.nameNe;
+const programName = (p: CatalogProgram) => programLabel(p);
+/** "Class 12" for titles: short, the way students search. */
+const className = (p: CatalogProgram) => programInfo(p).name;
 
 const subjectHref = (n: PathNode) => `/subjects/${n.id}`;
 const chapterHref = (n: PathNode) => `/chapters/${n.id}`;
@@ -105,8 +108,14 @@ const fileLinks = (items: readonly PublishedItem[]) =>
 const section = (heading: string, html: string) =>
   html ? `<section><h2>${escapeHtml(heading)}</h2>${html}</section>` : "";
 
+/**
+ * The site's main menu, the same on every rendered page (D-130), so search engines see one clear
+ * structure: the class pages, practice and mock tests. Google builds sitelinks from links like these.
+ */
+const SITE_NAV = `<header><nav aria-label="Main menu"><a href="/">Neponix</a> <a href="/classes/see-grade-10">Class 10 (SEE)</a> <a href="/classes/neb-grade-11">Class 11 (NEB)</a> <a href="/classes/neb-grade-12">Class 12 (NEB)</a> <a href="/practice">Practice</a> <a href="/exams">Mock tests</a> <a href="/subjects">All classes</a></nav></header>`;
+
 const article = (crumbs: string, h1: string, sub: string, content: string) =>
-  `<div class="ssr">${crumbs}<main><article><h1>${escapeHtml(h1)}</h1>${
+  `<div class="ssr">${SITE_NAV}${crumbs}<main><article><h1>${escapeHtml(h1)}</h1>${
     sub ? `<p>${escapeHtml(sub)}</p>` : ""
   }${content}</article></main></div>`;
 
@@ -117,7 +126,7 @@ const NOT_FOUND: RenderedPage = {
   path: null,
   noindex: true,
   jsonLd: [],
-  body: article("", "Page not found · पृष्ठ भेटिएन", "", '<p><a href="/">Neponix</a></p>'),
+  body: article("", "Page not found", "", '<p><a href="/">Neponix</a></p>'),
 };
 
 const plain = (path: string, noindex = false): RenderedPage => ({
@@ -167,7 +176,7 @@ const NEPAL_FAQS: readonly { qNe: string; qEn: string; aNe: string; aEn: string 
 
 function aboutPage(siteUrl: string): RenderedPage {
   const crumbs = breadcrumbs([{ name: "About · बारेमा", href: "/about" }], siteUrl);
-  const title = "About Neponix · Neponix बारे";
+  const title = "About Neponix";
   const description = clip(
     "Neponix is Nepal's free bilingual learning platform covering Grades 1–12, BLE, SEE, NEB, Loksewa, IOE/CEE/CMAT, Bachelor, Coding & Practical Skills.",
   );
@@ -213,7 +222,7 @@ function aboutPage(siteUrl: string): RenderedPage {
 
 function helpPage(siteUrl: string): RenderedPage {
   const crumbs = breadcrumbs([{ name: "Help & FAQ · सहयोग", href: "/help" }], siteUrl);
-  const title = "Help & FAQ · सहयोग र प्रश्नोत्तर";
+  const title = "Help and FAQ";
   const description = clip(
     "Frequently asked questions about Neponix in Nepal: free access, Grades 1–12, SEE, NEB, Loksewa, IOE/CEE, Driving License Likhit, bilingual toggle & offline PWA.",
   );
@@ -256,7 +265,7 @@ function helpPage(siteUrl: string): RenderedPage {
 
 function privacyPage(siteUrl: string): RenderedPage {
   const crumbs = breadcrumbs([{ name: "Privacy · गोपनीयता", href: "/privacy" }], siteUrl);
-  const title = "Privacy · गोपनीयता";
+  const title = "Privacy";
   const description = clip(
     "Neponix privacy promise: device-first learning progress, optional account sync, zero ads and zero sale of student or teacher data.",
   );
@@ -308,7 +317,7 @@ async function classesPage(learn: Learn, path: string, siteUrl: string): Promise
     );
   }
   const subtitle =
-    "Free bilingual lessons, notes, solved examples & practice for Grades 1–12, BLE, SEE, NEB, Loksewa, IOE/CEE, Bachelor & practical skills in Nepal. कक्षा १–१२, SEE, NEB, लोकसेवा र जीवनोपयोगी सीप — नि:शुल्क।";
+    "Free notes, practice questions, model papers and mock tests for Class 10 (SEE), Class 11 and Class 12 (NEB) in Nepal, chapter by chapter. कक्षा १०, ११ र १२ का नोट्स, अभ्यास र मोडेल प्रश्नपत्र, नि:शुल्क।";
   const ld: Record<string, unknown>[] = [
     {
       "@context": "https://schema.org",
@@ -317,7 +326,7 @@ async function classesPage(learn: Learn, path: string, siteUrl: string): Promise
       url: siteUrl,
       logo: `${siteUrl}/icons/icon-512.png`,
       description:
-        "Bilingual (Nepali & English) topic-by-topic learning platform covering Grades 1–12, BLE, SEE, NEB, Loksewa, IOE/CEE, Programming & Life Skills across Nepal.",
+        "Free notes, practice questions, model papers and mock tests for Class 10 (SEE), Class 11 and Class 12 (NEB) students in Nepal.",
       areaServed: { "@type": "Country", name: "Nepal" },
     },
     {
@@ -325,24 +334,24 @@ async function classesPage(learn: Learn, path: string, siteUrl: string): Promise
       "@type": "WebSite",
       name: "Neponix",
       url: siteUrl,
-      inLanguage: ["ne", "en"],
+      inLanguage: ["en", "ne"],
       potentialAction: {
         "@type": "SearchAction",
-        target: `${siteUrl}/subjects?q={search_term_string}`,
+        target: `${siteUrl}/search?q={search_term_string}`,
         "query-input": "required name=search_term_string",
       },
     },
   ];
   return {
     status: 200,
-    title: path === "/subjects" ? "Subjects · विषयहरू" : null,
+    title: path === "/subjects" ? "All classes: notes, model papers and practice" : null,
     description: clip(
-      "Free topic-by-topic lessons, solved examples & practice in Nepali and English for Grades 1–12, BLE, SEE, NEB, Loksewa, IOE/CEE, Programming & Life Skills on Neponix.",
+      "Free notes, practice questions, model papers and mock tests for Class 10 (SEE), Class 11 and Class 12 (NEB) in Nepal, chapter by chapter.",
     ),
     path,
     noindex: false,
     jsonLd: ld,
-    body: article("", path === "/subjects" ? "Subjects · विषयहरू" : "Neponix", subtitle, sections.join("")),
+    body: article("", path === "/subjects" ? "All classes" : "Neponix", subtitle, sections.join("")),
   };
 }
 
@@ -372,14 +381,14 @@ async function examsPage(learn: Learn, siteUrl: string): Promise<RenderedPage> {
   ];
   return {
     status: 200,
-    title: "Exams & Timed Practice Mocks · परीक्षा र नमुना अभ्यास",
+    title: "Mock tests for SEE and NEB",
     description,
     path: "/exams",
     noindex: false,
     jsonLd: ld,
     body: article(
       crumbs.html,
-      "Exams & Timed Practice Mocks · परीक्षा र नमुना अभ्यास",
+      "Mock tests",
       subtitle,
       section("Programs & Exam Tracks · परीक्षा तथा कार्यक्रमहरू", programLinks),
     ),
@@ -466,7 +475,7 @@ async function subjectPage(learn: Learn, id: string, siteUrl: string): Promise<R
   };
   return {
     status: 200,
-    title: `${both(subject)}: chapters, notes and model papers · ${name}`,
+    title: `${className(program)} ${shortName(en(subject))} notes, chapters and model papers`,
     description,
     path: subjectHref(subject),
     noindex: false,
@@ -517,7 +526,11 @@ async function chapterPage(learn: Learn, id: string, siteUrl: string): Promise<R
   };
   return {
     status: 200,
-    title: `${both(res.chapter)}: notes, solved examples and practice · ${subjectName} ${name}`.trim(),
+    title:
+      `${en(res.chapter)}: ${className(program)} ${shortName(subjectName)} notes and solved examples`.replace(
+        /\s+/g,
+        " ",
+      ),
     description,
     path: chapterHref(res.chapter),
     noindex: false,
@@ -572,7 +585,7 @@ async function topicPage(learn: Learn, id: string, siteUrl: string): Promise<Ren
   }
   return {
     status: 200,
-    title: `${both(page.node)} · ${subjectName} ${name}`.trim(),
+    title: `${en(page.node)} · ${className(program)} ${shortName(subjectName)}`.replace(/\s+/g, " ").trim(),
     description: clip(
       firstLesson ||
         `${en(page.node)}: lesson, key points and practice for ${subjectName}, ${name}. Free on Neponix.`,
@@ -636,7 +649,9 @@ async function filePage(learn: Learn, id: string, siteUrl: string): Promise<Rend
           },
         }
       : {}),
-    title: `${title} · ${type.en} PDF · ${subject ? en(subject) : ""} ${name}`.replace(/\s+/g, " ").trim(),
+    title: `${title} · ${className(page.program)} ${subject ? shortName(en(subject)) : ""} ${type.en} PDF`
+      .replace(/\s+/g, " ")
+      .trim(),
     description: clip(
       description
         ? `${description} ${facts}.`

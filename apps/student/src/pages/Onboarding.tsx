@@ -1,4 +1,3 @@
-import type { Locale } from "@elearning/contracts";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -10,13 +9,13 @@ import { titleOf, useT } from "../lib/i18n.js";
 import { updatePrefs, usePrefs } from "../lib/prefs.js";
 import { usePageMeta } from "../lib/title.js";
 
-/** Onboarding in at most three steps (S-05): language → subjects → optional school and district. */
+/** Onboarding in two steps (S-05, D-130): class and subjects → optional school and district. */
 export function Onboarding() {
   const { t, locale } = useT();
   usePageMeta({ title: t("landingStart"), noindex: true });
   const prefs = usePrefs();
   const navigate = useNavigate();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(2);
   const { outline, program, catalog } = useOutline();
   const [subjects, setSubjects] = useState<string[]>(prefs.subjects);
   const [school, setSchool] = useState(prefs.school);
@@ -40,48 +39,13 @@ export function Onboarding() {
           <Logo size={36} />
           <span className="brand-lockup__name">{t("appName")}</span>
         </span>
-        <span className="onboarding__step">{t("stepOf", { n: step, total: 3 })}</span>
+        <span className="onboarding__step">{t("stepOf", { n: step - 1, total: 2 })}</span>
       </div>
       <div className="steps-bar" aria-hidden>
-        {[1, 2, 3].map((s) => (
+        {[2, 3].map((s) => (
           <span key={s} className={s <= step ? "is-on" : ""} />
         ))}
       </div>
-
-      {step === 1 ? (
-        <section className="onboarding__body">
-          <h1 className="onboarding__title">{t("chooseLanguage")}</h1>
-          <p className="muted">{t("chooseLanguageHint")}</p>
-          <div className="choices choices--big" role="radiogroup" aria-label={t("chooseLanguage")}>
-            {(
-              [
-                ["ne", "नेपाली", "Nepali"],
-                ["en", "English", "अंग्रेजी"],
-              ] as [Locale, string, string][]
-            ).map(([value, label, sub]) => (
-              <label key={value} className={`choice choice--card${locale === value ? " is-selected" : ""}`}>
-                <input
-                  type="radio"
-                  name="locale"
-                  checked={locale === value}
-                  onChange={() => updatePrefs({ locale: value })}
-                />
-                <span>
-                  <strong lang={value}>{label}</strong>
-                  <small>{sub}</small>
-                </span>
-                <Check size={20} aria-hidden className="choice__tick" />
-              </label>
-            ))}
-          </div>
-          <div className="onboarding__actions">
-            <Button variant="primary" block onClick={() => setStep(2)}>
-              {t("continue")}
-            </Button>
-            <p className="subtle center">{t("noAccountNeeded")}</p>
-          </div>
-        </section>
-      ) : null}
 
       {step === 2 ? (
         <section className="onboarding__body">
@@ -143,7 +107,7 @@ export function Onboarding() {
             <Button variant="primary" block disabled={subjects.length === 0} onClick={() => setStep(3)}>
               {t("continue")}
             </Button>
-            <Button variant="ghost" block onClick={() => setStep(1)}>
+            <Button variant="ghost" block onClick={() => navigate("/")}>
               {t("back")}
             </Button>
           </div>

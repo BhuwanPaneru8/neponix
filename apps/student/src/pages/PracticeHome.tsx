@@ -50,7 +50,7 @@ export function PracticeHome() {
 
   return (
     <div className="page page--wide">
-      <div className="page-head">
+      <div className="page-headrow">
         <div>
           <h1 className="page-title">{t("practiceTitle")}</h1>
           <p className="muted page-sub">{t("practiceIntro")}</p>

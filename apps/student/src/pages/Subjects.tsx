@@ -1,143 +1,124 @@
 import type { OutlineNode } from "@elearning/contracts";
 import { computeTopicMastery, type MasteryStatus, type TopicMastery } from "@elearning/contracts/mastery";
-import {
-  ArrowRight,
-  BookOpenText,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  Download,
-  PencilLine,
-} from "lucide-react";
+import { Check, CheckCircle2, Circle, Download } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
-import { DocumentCard } from "../components/DocumentCard.js";
+import { Link, Navigate, useParams, useSearchParams } from "react-router";
+import { FileList, sortFiles } from "../components/FileRow.js";
 import { Breadcrumbs, ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
 import { useCurriculum, useNodePage, useOfflinePacks, useOutlineOf } from "../lib/data.js";
-import { otherTitleOf, type StringKey, titleOf, useT } from "../lib/i18n.js";
+import { type StringKey, titleOf, useT } from "../lib/i18n.js";
 import type { DownloadedPackMeta } from "../lib/offline-packs.js";
 import { hasLearning, topicsInOrder } from "../lib/outline.js";
 import { allResponses, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
-import { subjectStyle } from "../lib/subjects.js";
+import { classPath, programInfo, shortName, sortPrograms } from "../lib/programs.js";
 import { useDocumentTitle, usePageMeta } from "../lib/title.js";
-import { SubjectCard } from "./Home.js";
 
 const MASTERY_LABEL: Record<MasteryStatus, StringKey> = {
   weak: "masteryWeak",
   building: "masteryBuilding",
   strong: "masteryStrong",
 };
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
 /**
- * Subjects (screen 3), by class. `?class=<program code>` picks the class shown, so every class has
- * a shareable address; browsing another class never changes the learner's own choice (D-067).
+ * All classes (D-130). `/subjects?class=<code>` is an older address for a class page, so it
+ * forwards there; plain `/subjects` lists every class.
  */
 export function Subjects() {
-  const { t, locale } = useT();
-  const prefs = usePrefs();
+  const { t } = useT();
   const [params] = useSearchParams();
-  const { catalog, program: own } = useCurriculum();
-  const programs = catalog.data?.programs ?? [];
-  const program = programs.find((p) => p.code === params.get("class")) ?? own;
-  const outline = useOutlineOf(program?.curriculumId ?? null);
-  const done = new Set(prefs.doneTopics);
-  useDocumentTitle(
-    program
-      ? `${t("subjectsTitle")} · ${locale === "ne" ? program.nameNe : program.nameEn}`
-      : t("subjectsTitle"),
-  );
+  const { catalog } = useCurriculum();
+  useDocumentTitle(t("navAllClasses"));
+  const wanted = params.get("class");
+  if (wanted) return <Navigate to={classPath(wanted)} replace />;
+  const programs = sortPrograms(catalog.data?.programs ?? []);
   return (
-    <div className="page page--wide">
-      <h1 className="page-title">{t("subjectsTitle")}</h1>
-      <p className="muted page-sub">{t("subjectsIntro")}</p>
-      {programs.length > 1 ? (
-        <nav className="class-tabs" aria-label={t("classPicker")}>
-          {programs.map((p) => (
-            <Link
-              key={p.id}
-              to={`/subjects?class=${encodeURIComponent(p.code)}`}
-              className="class-tabs__tab"
-              aria-current={p.id === program?.id ? "page" : undefined}
-              replace
-            >
-              {locale === "ne" ? p.nameNe : p.nameEn}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
-      {program ? (
-        <p className="subjects-hub-link">
-          <Link to={`/classes/${encodeURIComponent(program.code)}`} className="link-arrow">
-            {t("hubOpenClass", { class: locale === "ne" ? program.nameNe : program.nameEn })}{" "}
-            <ArrowRight size={16} aria-hidden />
-          </Link>
-        </p>
-      ) : null}
-      {catalog.error || outline.error ? (
-        <ErrorState onRetry={() => void (catalog.error ? catalog.refetch() : outline.refetch())} />
-      ) : catalog.isPending || outline.isPending ? (
-        <Skeleton lines={4} />
-      ) : (
-        <div className="subject-grid">
-          {outline.data?.subjects.map((s) => (
-            <SubjectCard key={s.id} subject={s} done={done} />
-          ))}
+    <>
+      <div className="page-band">
+        <div className="container page-head">
+          <Breadcrumbs items={[{ label: t("navHome"), to: "/" }, { label: t("navAllClasses") }]} />
+          <h1 className="page-head__title">{t("navAllClasses")}</h1>
+          <p className="page-head__lead">{t("subjectsIntro")}</p>
         </div>
-      )}
-    </div>
+      </div>
+      <div className="container page-body">
+        {catalog.error ? (
+          <ErrorState onRetry={() => void catalog.refetch()} />
+        ) : catalog.isPending ? (
+          <Skeleton lines={4} />
+        ) : (
+          <div className="card-grid card-grid--3">
+            {programs.map((p) => {
+              const info = programInfo(p);
+              return (
+                <Link
+                  key={p.id}
+                  to={classPath(p.code)}
+                  className={`tile${info.main ? "" : " tile--outline"}`}
+                >
+                  {info.board ? <span className="tile__kicker">{info.board}</span> : null}
+                  <span className="tile__title">{info.name}</span>
+                  {info.blurb ? <span className="tile__text">{info.blurb}</span> : null}
+                  <span className="tile__link">{t("homeOpenClass", { name: info.name })}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
-/** One subject's syllabus (screen 4): chapters with their topics and status. */
+/** One subject (D-130): its chapters, each with topics, notes and practice, then whole-subject files. */
 export function SubjectPage() {
   const { id = "" } = useParams();
   const prefs = usePrefs();
   const { sessions } = usePractice();
-  const { t, locale } = useT();
+  const { t } = useT();
   // The subject's own class comes from the subject itself, so any link to it works (D-067).
   const nodePage = useNodePage(id);
   const curriculumId = nodePage.data?.node.curriculumId ?? null;
   const outline = useOutlineOf(curriculumId);
   const { catalog } = useCurriculum();
   const program = catalog.data?.programs.find((p) => p.curriculumId === curriculumId);
+  const info = program ? programInfo(program) : null;
   const { byChapterId, downloadPack } = useOfflinePacks();
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
   const subject = outline.data?.subjects.find((s) => s.id === id);
+  const name = subject ? shortName(titleOf(subject)) : null;
   usePageMeta({
-    title: subject ? titleOf(subject, locale) : null,
-    description:
-      subject && program
-        ? t("metaSubject", {
-            subject: titleOf(subject, locale),
-            class: locale === "ne" ? program.nameNe : program.nameEn,
-          })
-        : null,
+    title: subject && info ? `${info.name} ${name} notes` : name,
+    description: subject && info ? t("metaSubject", { subject: name ?? "", class: info.name }) : null,
   });
   if (nodePage.error instanceof HttpError && nodePage.error.status === 404) return <NotFound />;
   if (nodePage.error || outline.error)
     return (
-      <div className="page">
+      <div className="container">
         <ErrorState onRetry={() => void (nodePage.error ? nodePage.refetch() : outline.refetch())} />
       </div>
     );
   if (nodePage.isPending || outline.isPending)
     return (
-      <div className="page">
+      <div className="container page-head">
         <Skeleton lines={6} />
       </div>
     );
-  if (!subject) return <NotFound />;
+  if (!subject || !name) return <NotFound />;
   const done = new Set(prefs.doneTopics);
-  // Files for the whole subject, such as the syllabus and model papers (D-076).
-  const subjectFiles = (nodePage.data?.items ?? []).filter((item) => item.role === "resource");
+  // Files for the whole subject, such as key points and model papers (D-076).
+  const subjectFiles = sortFiles(
+    (nodePage.data?.items ?? []).filter((item) => item.role === "resource").map((item) => ({ item })),
+  );
   const topics = topicsInOrder([subject]).filter(({ topic }) => hasLearning(topic));
+  const finished = topics.filter(({ topic }) => done.has(topic.id)).length;
   const masteryByNode = new Map<string, TopicMastery>(
     computeTopicMastery(allResponses(sessions)).map((m) => [m.nodeId, m]),
   );
+  const chapters = subject.children.filter((c) => c.kind === "chapter");
 
   const handleDownload = async (chapterId: string) => {
     setFailedId(null);
@@ -152,62 +133,83 @@ export function SubjectPage() {
   };
 
   return (
-    <div className="page page--wide">
-      <Breadcrumbs
-        items={[
-          { label: t("navSubjects"), to: "/subjects" },
-          ...(program
-            ? [
-                {
-                  label: locale === "ne" ? program.nameNe : program.nameEn,
-                  to: `/classes/${encodeURIComponent(program.code)}`,
-                },
-              ]
-            : []),
-          { label: titleOf(subject, locale) },
-        ]}
-      />
-      <div className="subject-layout">
-        <div className="subject-layout__side">
-          <SubjectHeader
-            subject={subject}
-            done={topics.filter(({ topic }) => done.has(topic.id)).length}
-            total={topics.length}
+    <>
+      <div className="page-band">
+        <div className="container page-head">
+          <Breadcrumbs
+            items={[
+              { label: t("navHome"), to: "/" },
+              ...(program && info ? [{ label: info.name, to: classPath(program.code) }] : []),
+              { label: name },
+            ]}
           />
-          {subjectFiles.length > 0 ? (
-            <section className="subject-files" aria-labelledby="subject-files-title">
-              <h2 id="subject-files-title" className="subject-files__title">
-                {t("subjectFilesTitle")}
-              </h2>
-              <div className="doc-list doc-list--compact">
-                {subjectFiles.map((item) => (
-                  <DocumentCard key={item.versionId} item={item} />
-                ))}
-              </div>
-            </section>
+          {info ? (
+            <p className="page-head__eyebrow">{`${info.name}${info.board ? ` · ${info.board}` : ""}`}</p>
+          ) : null}
+          <h1 className="page-head__title">{name}</h1>
+          {subject.titleNe && shortName(subject.titleNe) !== name ? (
+            <p className="page-head__other" lang="ne">
+              {shortName(subject.titleNe)}
+            </p>
+          ) : null}
+          <p className="page-head__meta">
+            <span>{plural(chapters.length, "chapter", "chapters")}</span>
+            {topics.length > 0 ? <span>{plural(topics.length, "topic", "topics")}</span> : null}
+            {subject.counts.resources > 0 ? (
+              <span>{plural(subject.counts.resources, "PDF", "PDFs")}</span>
+            ) : null}
+            {subject.counts.practice > 0 ? (
+              <span>{plural(subject.counts.practice, "practice question", "practice questions")}</span>
+            ) : null}
+          </p>
+          {finished > 0 ? (
+            <div className="page-head__progress">
+              <Progress
+                value={finished}
+                max={topics.length}
+                label={t("topicsDone", { done: finished, total: topics.length })}
+              />
+              <span>{t("topicsDone", { done: finished, total: topics.length })}</span>
+            </div>
           ) : null}
         </div>
-        <ol className="chapters">
-          {subject.children.map((chapter, i) => (
-            <Chapter
-              key={chapter.id}
-              chapter={chapter}
-              index={i + 1}
-              done={done}
-              masteryByNode={masteryByNode}
-              downloaded={byChapterId.get(chapter.id)}
-              downloading={downloadingId === chapter.id}
-              downloadFailed={failedId === chapter.id}
-              onDownload={() => void handleDownload(chapter.id)}
-            />
-          ))}
-        </ol>
       </div>
-    </div>
+
+      <div className="container page-body stack-lg">
+        <section aria-labelledby="chapters-title">
+          <h2 id="chapters-title" className="h2">
+            {t("subjectChaptersTitle")}
+          </h2>
+          <ol className="chapter-cards">
+            {subject.children.map((chapter, i) => (
+              <ChapterCard
+                key={chapter.id}
+                chapter={chapter}
+                index={i + 1}
+                done={done}
+                masteryByNode={masteryByNode}
+                downloaded={byChapterId.get(chapter.id)}
+                downloading={downloadingId === chapter.id}
+                downloadFailed={failedId === chapter.id}
+                onDownload={() => void handleDownload(chapter.id)}
+              />
+            ))}
+          </ol>
+        </section>
+        {subjectFiles.length > 0 ? (
+          <section aria-labelledby="subject-files-title">
+            <h2 id="subject-files-title" className="h2">
+              {t("subjectFilesTitle")}
+            </h2>
+            <FileList files={subjectFiles} />
+          </section>
+        ) : null}
+      </div>
+    </>
   );
 }
 
-function Chapter({
+function ChapterCard({
   chapter,
   index,
   done,
@@ -226,47 +228,31 @@ function Chapter({
   downloadFailed: boolean;
   onDownload: () => void;
 }) {
-  const { t, locale, n } = useT();
+  const { t } = useT();
   const topics = chapter.children.length > 0 ? topicsInOrder([chapter]).map((x) => x.topic) : [chapter];
-  const ready = hasLearning(chapter);
+  const ready = hasLearning(chapter) || chapter.counts.resources > 0;
+  const hasResources = chapter.counts.notes + chapter.counts.examples + chapter.counts.resources > 0;
   return (
-    <li className={`chapter${ready ? "" : " chapter--soon"}`}>
-      <div className="chapter__head">
-        <span className="chapter__n">{n(index)}</span>
-        <span className="chapter__titles">
-          {ready ? (
-            <Link to={`/chapters/${chapter.id}`} className="chapter__title chapter__title--link">
-              {titleOf(chapter, locale)}
-            </Link>
-          ) : (
-            <span className="chapter__title">{titleOf(chapter, locale)}</span>
-          )}
-          <span className="chapter__sub">
-            {ready ? t(topics.length === 1 ? "topic1" : "topics", { n: topics.length }) : t("comingSoon")}
-            {chapter.counts.practice > 0
-              ? ` · ${t(chapter.counts.practice === 1 ? "practiceCount1" : "practiceCount", { n: chapter.counts.practice })}`
-              : ""}
-          </span>
-        </span>
+    <li className="chapter-card">
+      <div className="chapter-card__head">
+        <span className="chapter-card__num">{t("chapterN", { n: index })}</span>
         {ready ? (
-          <div className="chapter__offline">
-            {downloaded ? (
-              <span className="offline-pill">
-                <Check size={14} aria-hidden />
-                {t("offlineSavedSize", { kb: downloaded.sizeKb })}
-              </span>
-            ) : (
-              <button type="button" className="offline-btn" disabled={downloading} onClick={onDownload}>
-                <Download size={14} aria-hidden />
-                {downloading ? t("offlineDownloading") : t("offlineDownload")}
-              </button>
-            )}
-            {downloadFailed ? <span className="offline-err">{t("offlineDownloadFailed")}</span> : null}
-          </div>
-        ) : null}
+          <Link to={`/chapters/${chapter.id}`} className="chapter-card__title">
+            {titleOf(chapter)}
+          </Link>
+        ) : (
+          <span className="chapter-card__title">{titleOf(chapter)}</span>
+        )}
+        <span className="chapter-card__meta">
+          {ready ? plural(topics.length, "topic", "topics") : t("comingSoon")}
+          {chapter.counts.resources > 0 ? ` · ${plural(chapter.counts.resources, "PDF", "PDFs")}` : ""}
+          {chapter.counts.practice > 0
+            ? ` · ${plural(chapter.counts.practice, "question", "questions")}`
+            : ""}
+        </span>
       </div>
-      {ready ? (
-        <ul className="topics">
+      {ready && topics.some((topic) => hasLearning(topic)) ? (
+        <ul className="chapter-card__topics">
           {topics.map((topic) => {
             const isDone = done.has(topic.id);
             const available = hasLearning(topic);
@@ -274,25 +260,23 @@ function Chapter({
             return (
               <li key={topic.id}>
                 {available ? (
-                  <Link to={`/learn/${topic.id}`} className="topic-row">
+                  <Link to={`/learn/${topic.id}`} className="topic-link">
                     {isDone ? (
-                      <CheckCircle2 size={20} aria-label={t("done")} className="topic-row__done" />
+                      <CheckCircle2 size={18} aria-label={t("done")} className="topic-link__done" />
                     ) : (
-                      <Circle size={20} aria-hidden className="topic-row__todo" />
+                      <Circle size={18} aria-hidden className="topic-link__todo" />
                     )}
-                    <span className="topic-row__title">{titleOf(topic, locale)}</span>
+                    <span>{titleOf(topic)}</span>
                     {mastery ? (
                       <span className={`mastery-pill mastery-pill--${mastery.status}`}>
                         {t(MASTERY_LABEL[mastery.status])}
                       </span>
                     ) : null}
-                    <ChevronRight size={18} aria-hidden className="topic-row__chevron" />
                   </Link>
                 ) : (
-                  <span className="topic-row topic-row--soon">
-                    <Circle size={20} aria-hidden className="topic-row__todo" />
-                    <span className="topic-row__title">{titleOf(topic, locale)}</span>
-                    <span className="tag">{t("comingSoon")}</span>
+                  <span className="topic-link topic-link--soon">
+                    <Circle size={18} aria-hidden className="topic-link__todo" />
+                    <span>{titleOf(topic)}</span>
                   </span>
                 )}
               </li>
@@ -300,43 +284,38 @@ function Chapter({
           })}
         </ul>
       ) : null}
-      {chapter.counts.notes + chapter.counts.examples + chapter.counts.resources > 0 ? (
-        <Link to={`/chapters/${chapter.id}`} className="chapter__practice chapter__practice--resources">
-          <BookOpenText size={18} aria-hidden />
-          <span>{t("chapterOpen")}</span>
-          <ChevronRight size={18} aria-hidden className="chapter__practice-go" />
-        </Link>
-      ) : null}
-      {chapter.counts.practice > 0 ? (
-        <Link to={`/practice/${chapter.id}`} className="chapter__practice">
-          <PencilLine size={18} aria-hidden />
-          <span>{t("practiceChapter")}</span>
-          <span className="chapter__practice-count">{n(Math.min(chapter.counts.practice, 20))}</span>
-        </Link>
-      ) : null}
-    </li>
-  );
-}
-
-function SubjectHeader({ subject, done, total }: { subject: OutlineNode; done: number; total: number }) {
-  const { t, locale } = useT();
-  const { icon: Icon, tone } = subjectStyle(subject.code);
-  const label = t("topicsDone", { done, total });
-  return (
-    <header className={`subject-head tone--${tone}`}>
-      <span className="subject-head__icon" aria-hidden>
-        <Icon size={30} strokeWidth={1.75} />
-      </span>
-      <h1 className="subject-head__title">{titleOf(subject, locale)}</h1>
-      <p className="subject-head__sub" lang={locale === "ne" ? "en" : "ne"}>
-        {otherTitleOf(subject, locale)}
-      </p>
-      {total > 0 ? (
-        <div className="subject-head__progress">
-          <Progress value={done} max={total} label={label} />
-          <span>{label}</span>
+      {ready ? (
+        <div className="chapter-card__actions">
+          {hasResources ? (
+            <Link to={`/chapters/${chapter.id}`} className="button button--secondary button--sm">
+              {t("chapterOpen")}
+            </Link>
+          ) : null}
+          {chapter.counts.practice > 0 ? (
+            <Link to={`/practice/${chapter.id}`} className="button button--secondary button--sm">
+              {t("practiceChapter")}
+            </Link>
+          ) : null}
+          {hasLearning(chapter) ? (
+            downloaded ? (
+              <span className="chapter-card__offline">
+                <Check size={14} aria-hidden /> {t("offlineSavedSize", { kb: downloaded.sizeKb })}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="button button--ghost button--sm"
+                disabled={downloading}
+                onClick={onDownload}
+              >
+                <Download size={15} aria-hidden />
+                {downloading ? t("offlineDownloading") : t("offlineDownload")}
+              </button>
+            )
+          ) : null}
+          {downloadFailed ? <span className="error">{t("offlineDownloadFailed")}</span> : null}
         </div>
       ) : null}
-    </header>
+    </li>
   );
 }

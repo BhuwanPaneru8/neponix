@@ -310,9 +310,7 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
     const html = await app.inject({ method: "GET", url: `/v1/seo/page?path=/files/${version.itemId}` });
     expect(html.statusCode).toBe(200);
     expect(html.headers["content-type"]).toContain("text/html");
-    expect(html.body).toContain(
-      "<title>Sets formula sheet · Formula sheet PDF · maths SEE · Neponix</title>",
-    );
+    expect(html.body).toContain("<title>Sets formula sheet · SEE maths Formula sheet PDF · Neponix</title>");
     expect(html.body).toContain(`/files/${version.itemId}" />`);
     expect(html.body).toContain('"@type":"LearningResource"');
     expect(html.body).toContain("<h1>Sets formula sheet</h1>");

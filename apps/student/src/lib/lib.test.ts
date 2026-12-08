@@ -5,10 +5,10 @@ import { formatNumber, translate } from "./i18n.js";
 import { topicsInOrder } from "./outline.js";
 
 describe("i18n", () => {
-  it("formats numbers in Nepali digits for Nepali", () => {
+  it("formats Nepali content numbers in Nepali digits; the interface is English (D-130)", () => {
     expect(formatNumber(2078, "ne")).toBe("२०७८");
     expect(formatNumber(15, "en")).toBe("15");
-    expect(translate("ne", "topicsDone", { done: 3, total: 12 })).toBe("३/१२ शीर्षक पूरा");
+    expect(translate("ne", "topicsDone", { done: 3, total: 12 })).toBe("3 of 12 topics done");
   });
 });
 

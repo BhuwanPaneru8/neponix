@@ -202,10 +202,19 @@ describe("rendered pages (D-084)", () => {
     };
 
     const home = await renderPage(mockLearn, "/", "https://neponix.example");
-    expect(home.description).toContain("Grades 1–12");
-    expect(home.jsonLd.some((d) => d["@type"] === "EducationalOrganization")).toBe(true);
+    expect(home.description).toContain("Class 10 (SEE), Class 11 and Class 12 (NEB)");
+    const org = home.jsonLd.find((d) => d["@type"] === "EducationalOrganization");
+    // Search results show the site's logo from here (D-130): a square icon on the site itself.
+    expect(org?.logo).toBe("https://neponix.example/icons/icon-512.png");
     const website = home.jsonLd.find((d) => d["@type"] === "WebSite");
-    expect(website?.potentialAction).toMatchObject({ "@type": "SearchAction" });
+    // The sitelinks search box must open the real search page (D-130).
+    expect(website?.potentialAction).toMatchObject({
+      "@type": "SearchAction",
+      target: "https://neponix.example/search?q={search_term_string}",
+    });
+
+    const subjTitle = await renderPage(mockLearn, `/subjects/${subId}`, "https://neponix.example");
+    expect(subjTitle.title).toMatch(/^Class 10 .+ notes, chapters and model papers$/);
 
     const cls = await renderPage(mockLearn, "/classes/see-grade-10", "https://neponix.example");
     expect(cls.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "ItemList"]);
@@ -221,7 +230,7 @@ describe("rendered pages (D-084)", () => {
     const exams = await renderPage(mockLearn, "/exams", "https://neponix.example");
     expect(exams.status).toBe(200);
     expect(exams.noindex).toBe(false);
-    expect(exams.title).toContain("Exams");
+    expect(exams.title).toBe("Mock tests for SEE and NEB");
     expect(exams.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "CollectionPage"]);
 
     const about = await renderPage(mockLearn, "/about", "https://neponix.example");

@@ -200,7 +200,7 @@ describe("MockRunner (P-08)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Submit paper" }));
 
     // Results screen: keys revealed, separated auto & self totals, honest SEE grade estimate
-    expect(await screen.findByRole("heading", { name: "Mock exam results" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Mock test results" })).toBeTruthy();
     expect(submittedPayload).toEqual({
       answers: [{ versionId: mockDetail.questions[0]?.versionId, answer: { type: "mcq", choice: "a" } }],
     });

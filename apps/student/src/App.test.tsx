@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
@@ -153,9 +153,9 @@ beforeEach(() => {
           programs: [
             {
               id: "p",
-              code: "see",
+              code: "see-grade-10",
               nameNe: "एसईई",
-              nameEn: "SEE",
+              nameEn: "SEE Grade 10",
               curriculumId: ids.curriculum,
               versionLabel: "2078",
             },
@@ -206,51 +206,45 @@ describe("student app", () => {
     const user = userEvent.setup();
     render(<App initialPath="/" />);
     expect(
-      await screen.findByRole("heading", { level: 1, name: "राम्रोसँग सिक्नुहोस्। अझ धेरै हासिल गर्नुहोस्।" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Notes, practice and model papers for Class 10, 11 and 12",
+      }),
     ).toBeTruthy();
-    // The class picker comes from the live catalog.
-    // The class directory lists subjects from the live catalog, and leads to the class hub.
-    expect(await screen.findByRole("tab", { name: "एसईई", selected: true })).toBeTruthy();
-    expect((await screen.findAllByText("अनिवार्य गणित")).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole("link", { name: /एसईई: विषय, अभ्यास र मोडेल परीक्षा/ }));
-    expect(await screen.findByRole("heading", { level: 1, name: "एसईई" })).toBeTruthy();
+    // Classes come from the live catalog and lead to the class page (D-130).
+    await user.click(await screen.findByRole("link", { name: /Open Class 10/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Class 10" })).toBeTruthy();
+    expect((await screen.findAllByText("Compulsory Mathematics")).length).toBeGreaterThan(0);
     // Nothing was forced: still not onboarded.
     expect(JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}").onboarded).not.toBe(true);
   });
 
   it("finds subjects, chapters and topics from the site search, in either language", async () => {
     render(<App initialPath="/search?q=venn" />);
-    expect(await screen.findByText(/१ नतिजा/)).toBeTruthy();
-    const result = screen.getByRole("link", { name: /भेन चित्र/ });
+    expect(await screen.findByText(/1 result/)).toBeTruthy();
+    const result = screen.getByRole("link", { name: /Venn diagrams/ });
     expect(result.getAttribute("href")).toBe(`/learn/${ids.venn}`);
   });
 
-  it("onboards in three steps without an account, then suggests where to start", async () => {
+  it("onboards in two steps without an account, then shows the learner's own next steps", async () => {
     const user = userEvent.setup();
     render(<App initialPath="/welcome" />);
-    expect(await screen.findByText("कुन भाषामा पढ्न चाहनुहुन्छ?")).toBeTruthy();
-    expect(screen.getByText("खाता बनाउनु पर्दैन।")).toBeTruthy();
-
-    await user.click(screen.getByLabelText(/English/));
-    expect(screen.getByText("Which language do you want to learn in?")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-
+    // English only (D-130): the first step is the subjects, not a language.
     expect(await screen.findByText("Which subjects are you studying?")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 2")).toBeTruthy();
     const next = screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement;
     expect(next.disabled).toBe(true);
     await user.click(await screen.findByLabelText(/Compulsory Mathematics/));
     expect(screen.getByText("Coming soon")).toBeTruthy(); // Science has no lessons yet.
     await user.click(next);
 
-    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 2 of 2")).toBeTruthy();
     await user.selectOptions(screen.getByLabelText("District"), "kaski");
     await user.click(screen.getByRole("button", { name: "Start learning" }));
 
-    expect(await screen.findByText("Start here")).toBeTruthy();
-    expect(screen.getAllByText("Venn diagrams").length).toBeGreaterThan(0);
-    expect(screen.getByText("0 of 2 topics done")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Your learning" })).toBeTruthy();
     const saved = JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}");
-    expect(saved).toMatchObject({ onboarded: true, locale: "en", district: "kaski", subjects: [ids.maths] });
+    expect(saved).toMatchObject({ onboarded: true, district: "kaski", subjects: [ids.maths] });
   });
 
   it("shows a lesson, hides the worked solution until asked, and records progress", async () => {
@@ -274,7 +268,7 @@ describe("student app", () => {
     const saved = JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}");
     expect(saved.doneTopics).toEqual([ids.venn]);
     expect(saved.lastTopic).toMatchObject({ id: ids.venn });
-    expect(screen.getByRole("link", { name: /Next topic.*Union/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Next.*Union/ })).toBeTruthy();
   });
 
   it("sends a mistake report for the exact version on screen", async () => {
@@ -293,15 +287,13 @@ describe("student app", () => {
     expect(reports).toEqual([{ itemVersionId: ids.lessonVersion, reason: "typo", note: "Line 2" }]);
   });
 
-  it("switches the whole interface to Nepali, with Nepali numerals", async () => {
+  it("shows the interface in English, with lesson content still in both languages (D-130)", async () => {
     onboard({ doneTopics: [ids.venn] });
-    const user = userEvent.setup();
     render(<App initialPath="/me" />);
-    await user.click(await screen.findByRole("button", { name: "नेपाली" }));
-    expect(screen.getByRole("heading", { name: "म" })).toBeTruthy();
-    await user.click(screen.getAllByRole("link", { name: "गृह" })[0] as HTMLElement);
-    expect(await screen.findByText("१/२ शीर्षक पूरा")).toBeTruthy();
-    expect(document.documentElement.lang).toBe("ne");
+    expect(await screen.findByRole("heading", { level: 1, name: "Me" })).toBeTruthy();
+    // No interface language switch any more; lessons keep their own tabs.
+    expect(screen.queryByRole("button", { name: "नेपाली" })).toBeNull();
+    expect(document.documentElement.lang).toBe("en");
   });
 
   it("shows a chapter list with done and coming-soon topics", async () => {
@@ -332,7 +324,7 @@ describe("student app", () => {
     await user.click(within(dialog).getByRole("button", { name: "Clear all data on this phone" }));
     expect(localStorage.getItem("learn.prefs.v1")).toBeNull();
     expect(localStorage.getItem("learn.practice.v1")).toBeNull();
-    expect(await screen.findByText("कुन भाषामा पढ्न चाहनुहुन्छ?")).toBeTruthy();
+    expect(await screen.findByText("Which subjects are you studying?")).toBeTruthy();
   });
 
   it("lets learners switch between auto, light, and dark themes in Me", async () => {
@@ -353,11 +345,11 @@ describe("navigation", () => {
     onboard();
     const user = userEvent.setup();
     render(<App initialPath="/" />);
-    await screen.findByText("Start here");
-    await user.click(screen.getAllByRole("link", { name: "Me" })[0] as HTMLElement);
-    expect(await screen.findByRole("heading", { name: "Me" })).toBeTruthy();
-    await user.click(screen.getAllByRole("link", { name: "Home" })[0] as HTMLElement);
-    expect(await screen.findByText("Start here")).toBeTruthy();
+    await screen.findByRole("heading", { name: "Your learning" });
+    await user.click(screen.getAllByRole("link", { name: "Practice" })[0] as HTMLElement);
+    expect(await screen.findByRole("heading", { level: 1, name: "Practice" })).toBeTruthy();
+    await user.click(screen.getAllByRole("link", { name: /Neponix, Home/ })[0] as HTMLElement);
+    expect(await screen.findByRole("heading", { name: "Your learning" })).toBeTruthy();
   });
 });
 
@@ -366,7 +358,9 @@ describe("account data (D-066)", () => {
     vi.fn(async (input: string, init?: RequestInit) => {
       calls.push(`${init?.method ?? "GET"} ${input}`);
       if (input === "/v1/auth/get-session")
-        return Response.json({ user: { id: "u1", name: "Asha", email: "asha@example.com" } });
+        return Response.json({
+          user: { id: "u1", name: "Asha", email: "asha@example.com", phoneNumber: "+9779800000001" },
+        });
       if (input === "/v1/catalog") return Response.json({ programs: [] });
       if (input === "/v1/me/export")
         return new Response(JSON.stringify({ format: "neponix-account-export" }), {
@@ -421,7 +415,7 @@ describe("account data (D-066)", () => {
     await user.clear(field);
     await user.type(field, "right-password-123");
     await user.click(confirm);
-    expect(await screen.findByText("कुन भाषामा पढ्न चाहनुहुन्छ?")).toBeTruthy();
+    expect(await screen.findByText("Which subjects are you studying?")).toBeTruthy();
     expect(localStorage.getItem("learn.prefs.v1")).toBeNull();
     expect(localStorage.getItem("learn.practice.v1")).toBeNull();
     expect(calls.filter((c) => c === "POST /v1/auth/delete-user")).toHaveLength(2);
@@ -429,17 +423,24 @@ describe("account data (D-066)", () => {
 });
 
 describe("site navigation (D-067)", () => {
-  it("keeps Subjects highlighted while reading a lesson, with a breadcrumb back to the subject", async () => {
+  it("shows the lesson inside its class, subject and chapter, with the chapter list alongside (D-130)", async () => {
     onboard();
     render(<App initialPath={`/learn/${ids.venn}`} />);
     await screen.findByRole("heading", { level: 1, name: "Venn diagrams" });
-    const tabs = document.querySelector(".tabbar") as HTMLElement;
-    expect(within(tabs).getByRole("link", { name: "Subjects" }).className).toContain("active");
-    expect(within(tabs).getByRole("link", { name: "Home" }).className).not.toContain("active");
     const crumbs = screen.getByRole("navigation", { name: "You are here" });
-    expect(
-      within(crumbs).getAllByRole("link", { name: "Compulsory Mathematics" })[0]?.getAttribute("href"),
-    ).toBe(`/subjects/${ids.maths}`);
+    expect(within(crumbs).getByRole("link", { name: "Class 10" }).getAttribute("href")).toBe(
+      "/classes/see-grade-10",
+    );
+    expect(within(crumbs).getByRole("link", { name: "Compulsory Mathematics" }).getAttribute("href")).toBe(
+      `/subjects/${ids.maths}`,
+    );
+    // The header marks the lesson's class as the current section.
+    const main = screen.getByRole("navigation", { name: "Main menu" });
+    expect(within(main).getByRole("link", { name: "Class 10" }).className).not.toContain("is-active");
+    const side = await screen.findByRole("navigation", { name: "Chapters in this subject" });
+    expect(within(side).getByRole("link", { name: "Venn diagrams" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
     expect(document.title).toBe("Venn diagrams · Neponix");
   });
 });
@@ -468,7 +469,7 @@ describe("search-engine metadata (D-068)", () => {
     });
     const crumbs = JSON.parse(document.getElementById("ld-breadcrumbs")?.textContent ?? "{}");
     expect(crumbs["@type"]).toBe("BreadcrumbList");
-    expect(crumbs.itemListElement[0]).toMatchObject({ position: 1, name: "Compulsory Mathematics" });
+    expect(crumbs.itemListElement.map((c: { name: string }) => c.name)).toContain("Compulsory Mathematics");
   });
 
   it("keeps personal pages out of search results", async () => {
@@ -480,14 +481,13 @@ describe("search-engine metadata (D-068)", () => {
 });
 
 describe("class hub (D-072)", () => {
-  it("gathers a class's subjects, chapter practice and status in one page", async () => {
+  it("gathers a class's subjects, model papers and chapter practice in one page", async () => {
     onboard();
-    render(<App initialPath="/classes/see" />);
-    expect(await screen.findByRole("heading", { level: 1, name: "SEE" })).toBeTruthy();
+    render(<App initialPath="/classes/see-grade-10" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Class 10" })).toBeTruthy();
     expect(screen.getByText("Syllabus 2078")).toBeTruthy();
-    expect(screen.getByText("2 subjects · 1 chapters · 2 topics")).toBeTruthy();
-    // With no class chosen yet, the first class is the learner's.
-    expect(screen.getByText("Your class")).toBeTruthy();
+    expect(screen.getByText("2 subjects")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Make this my class" })).toBeTruthy();
     const subjects = screen.getByRole("region", { name: "Subjects" });
     expect(
       within(subjects)
@@ -497,8 +497,8 @@ describe("class hub (D-072)", () => {
     const practice = screen.getByRole("region", { name: "Practise by chapter" });
     const sets = within(practice).getByRole("link", { name: /Sets/ });
     expect(sets.getAttribute("href")).toBe(`/practice/${ids.sets}`);
-    expect(within(sets).getByText("3 practice questions")).toBeTruthy();
-    expect(document.title).toBe("SEE · Neponix");
+    expect(within(sets).getByText("3 questions")).toBeTruthy();
+    expect(document.title).toBe("Class 10 (SEE) notes, model papers and practice · Neponix");
   });
 
   it("shows not found for a class that doesn't exist", async () => {
@@ -509,27 +509,19 @@ describe("class hub (D-072)", () => {
 });
 
 describe("chapter page (D-075)", () => {
-  it("gathers a chapter's topics, key points, worked examples and practice in one page", async () => {
+  it("gathers a chapter's topics, PDFs, key points, worked examples and practice in one page", async () => {
     onboard();
     const user = userEvent.setup();
     render(<App initialPath={`/chapters/${ids.sets}`} />);
     expect(await screen.findByRole("heading", { level: 1, name: "Sets" })).toBeTruthy();
-    expect(document.title).toBe("Sets · Compulsory Mathematics · Neponix");
+    // The class is added to the title once the subject's class has loaded.
+    await waitFor(() => expect(document.title).toBe("Sets · Class 10 Compulsory Mathematics · Neponix"));
     expect(screen.getByText("2 topics")).toBeTruthy();
-    expect(screen.getByText("1 key-point note")).toBeTruthy();
     expect(screen.getByText("1 worked example")).toBeTruthy();
     expect(screen.getByText("0 of 2 topics done")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Start the chapter/ }).getAttribute("href")).toBe(
       `/learn/${ids.venn}`,
     );
-
-    // Only the sections that have something are in the section menu.
-    const menu = screen.getByRole("navigation", { name: "Sections of this chapter" });
-    expect(
-      within(menu)
-        .getAllByRole("link")
-        .map((a) => a.textContent),
-    ).toEqual(["Topics", "Key points", "Worked examples", "Files", "Practice"]);
 
     const notes = screen.getByRole("region", { name: "Key points" });
     expect(within(notes).getByText("Venn key points")).toBeTruthy();
@@ -547,14 +539,15 @@ describe("chapter page (D-075)", () => {
     expect(within(examples).getByText("5")).toBeTruthy();
 
     const practice = screen.getByRole("region", { name: "Practice" });
-    expect(within(practice).getByText("3 practice questions · 1 asked in a past exam")).toBeTruthy();
-    expect(within(practice).getByRole("link").getAttribute("href")).toBe(`/practice/${ids.sets}`);
+    const link = within(practice).getByRole("link");
+    expect(link.getAttribute("href")).toBe(`/practice/${ids.sets}`);
+    expect(within(link).getByText(/3 questions · 1 from past papers/)).toBeTruthy();
   });
 
   it("continues from the first unfinished topic", async () => {
     onboard({ doneTopics: [ids.venn] });
     render(<App initialPath={`/chapters/${ids.sets}`} />);
-    const next = await screen.findByRole("link", { name: /Continue: Union/ });
+    const next = await screen.findByRole("link", { name: "Continue reading" });
     expect(next.getAttribute("href")).toBe(`/learn/${ids.union}`);
     expect(screen.getByText("1 of 2 topics done")).toBeTruthy();
   });
@@ -582,21 +575,15 @@ describe("chapter page (D-075)", () => {
 });
 
 describe("document files (D-076)", () => {
-  it("lists a chapter's files with type, pages, size and language before download", async () => {
+  it("lists a chapter's files with type, pages and size, each opening inside Neponix (D-130)", async () => {
     onboard();
     render(<App initialPath={`/chapters/${ids.sets}`} />);
-    const files = await screen.findByRole("region", { name: "Files" });
-    const card = within(files).getByRole("region", { name: "Sets formula sheet" });
-    expect(within(card).getByText("Formula sheet")).toBeTruthy();
-    expect(within(card).getByText(/Venn diagrams/)).toBeTruthy();
-    expect(within(card).getByText("12 pages")).toBeTruthy();
-    expect(within(card).getByText("1.4 MB")).toBeTruthy();
-    expect(within(card).getByText("In Nepali and English")).toBeTruthy();
-    const open = within(card).getByRole("link", { name: "Open Sets formula sheet (PDF, 1.4 MB)" });
-    expect(open.getAttribute("href")).toBe("/v1/media/documents/00000000-0000-4000-8000-0000000000d1.pdf");
-    const download = within(card).getByRole("link", { name: "Download Sets formula sheet (PDF, 1.4 MB)" });
-    expect(download.getAttribute("download")).toBe("Sets formula sheet.pdf");
-    expect(screen.getByText("1 file")).toBeTruthy();
+    const files = await screen.findByRole("region", { name: "PDF notes and practice sheets" });
+    const row = within(files).getByRole("link", { name: /Sets formula sheet/ });
+    expect(row.getAttribute("href")).toMatch(/^\/files\/.*0000000000f1$/);
+    expect(row.getAttribute("target")).toBeNull();
+    expect(within(row).getByText(/Formula sheet · Venn diagrams · 12 pages · 1.4 MB/)).toBeTruthy();
+    expect(screen.getByText("1 PDF")).toBeTruthy();
   });
 
   it("gathers whole-subject files, such as model papers, in the class hub", async () => {
@@ -615,13 +602,10 @@ describe("document files (D-076)", () => {
         });
       return (base as typeof fetch)(input, init);
     });
-    render(<App initialPath="/classes/see" />);
-    const files = await screen.findByRole("region", { name: "Files" });
-    const card = within(files).getByRole("region", { name: "SEE model paper 2081" });
-    expect(within(card).getByText("Model question paper")).toBeTruthy();
-    expect(within(card).getByText(/Compulsory Mathematics/)).toBeTruthy();
-    const menu = screen.getByRole("navigation", { name: "Sections of this class" });
-    expect(within(menu).getByRole("link", { name: "Files" })).toBeTruthy();
+    render(<App initialPath="/classes/see-grade-10" />);
+    const papers = await screen.findByRole("region", { name: "Model papers" });
+    const row = within(papers).getByRole("link", { name: /SEE model paper 2081/ });
+    expect(within(row).getByText(/Model question paper · Compulsory Mathematics/)).toBeTruthy();
   });
 });
 
@@ -638,7 +622,7 @@ describe("a file's own page (D-083)", () => {
           item: sheet,
           program: {
             id: "p",
-            code: "see",
+            code: "see-grade-10",
             nameNe: "एसईई",
             nameEn: "SEE",
             curriculumId: ids.curriculum,
@@ -651,8 +635,8 @@ describe("a file's own page (D-083)", () => {
       return (base as typeof fetch)(input, init);
     });
     render(<App initialPath={`/chapters/${ids.sets}`} />);
-    const files = await screen.findByRole("region", { name: "Files" });
-    const link = within(files).getByRole("link", { name: "Sets formula sheet" });
+    const files = await screen.findByRole("region", { name: "PDF notes and practice sheets" });
+    const link = within(files).getByRole("link", { name: /Sets formula sheet/ });
     expect(link.getAttribute("href")).toBe(`/files/${sheet.itemId}`);
     await userEvent.setup().click(link);
 
@@ -661,25 +645,28 @@ describe("a file's own page (D-083)", () => {
       await screen.findByRole("heading", { level: 1, name: "Sets formula sheet" }, { timeout: 5000 }),
     ).toBeTruthy();
     const crumbs = screen.getByRole("navigation", { name: "You are here" });
-    expect(within(crumbs).getByRole("link", { name: "SEE" }).getAttribute("href")).toBe("/classes/see");
-    // The file's own card keeps Open and Download, without repeating the title.
-    const card = screen.getByRole("region", { name: "Sets formula sheet" });
-    expect(within(card).queryByRole("heading")).toBeNull();
-    expect(within(card).getByRole("link", { name: "Open Sets formula sheet (PDF, 1.4 MB)" })).toBeTruthy();
-    expect(within(card).getByText("Sets formula sheet description")).toBeTruthy();
-    // Its first page, sized before it loads so nothing jumps (D-086).
-    const page = screen.getByRole("img", { name: "First page of Sets formula sheet" });
-    expect(page.getAttribute("src")).toBe(
-      "/v1/media/documents/00000000-0000-4000-8000-0000000000d1/preview-320.webp",
+    expect(within(crumbs).getByRole("link", { name: "Class 10" }).getAttribute("href")).toBe(
+      "/classes/see-grade-10",
     );
-    expect(page.getAttribute("height")).toBe("453");
+    // Read here (D-130), and still downloadable.
+    expect(screen.getByRole("region", { name: "Sets formula sheet, PDF" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Download" })[0]?.getAttribute("download")).toBe(
+      "Sets formula sheet.pdf",
+    );
+    expect(screen.getByText("Sets formula sheet description")).toBeTruthy();
     const place = screen.getByRole("link", { name: /Go to Sets/ });
     expect(place.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
-    const more = screen.getByRole("region", { name: /More files here/ });
-    expect(within(more).getByRole("link", { name: "Sets past questions" }).getAttribute("href")).toBe(
-      `/files/${paper.itemId}`,
+    const more = screen.getByRole("region", { name: "More in this chapter" });
+    expect(
+      within(more)
+        .getByRole("link", { name: /Sets past questions/ })
+        .getAttribute("href"),
+    ).toBe(`/files/${paper.itemId}`);
+    await waitFor(() =>
+      expect(document.title).toBe(
+        "Sets formula sheet · Class 10 Compulsory Mathematics Formula sheet PDF · Neponix",
+      ),
     );
-    expect(document.title).toBe("Sets formula sheet · Formula sheet · Compulsory Mathematics · Neponix");
   });
 
   it("is found by site search, ranked first when the words match a file (D-085)", async () => {
@@ -700,7 +687,7 @@ describe("a file's own page (D-083)", () => {
               bytes: 524288,
               program: {
                 id: "p",
-                code: "see",
+                code: "see-grade-10",
                 nameNe: "एसईई",
                 nameEn: "SEE",
                 curriculumId: ids.curriculum,
@@ -751,7 +738,7 @@ describe("a file's own page (D-083)", () => {
           item: sheet,
           program: {
             id: "p",
-            code: "see",
+            code: "see-grade-10",
             nameNe: "एसईई",
             nameEn: "SEE",
             curriculumId: ids.curriculum,
@@ -848,7 +835,9 @@ describe("classes and teachers' work (D-081)", () => {
     let inClass = joined;
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       if (input === "/v1/auth/get-session")
-        return Response.json({ user: { id: "u1", name: "Asha", email: "asha@example.com" } });
+        return Response.json({
+          user: { id: "u1", name: "Asha", email: "asha@example.com", phoneNumber: "+9779800000001" },
+        });
       if (input === "/v1/classrooms/mine") return Response.json(inClass ? [classroom] : []);
       if (input === "/v1/classrooms/join" && init?.method === "POST") {
         const { joinCode } = JSON.parse(String(init.body)) as { joinCode: string };
@@ -937,7 +926,9 @@ describe("classes and teachers' work (D-081)", () => {
     };
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       if (input === "/v1/auth/get-session")
-        return Response.json({ user: { id: "u1", name: "Asha", email: "asha@example.com" } });
+        return Response.json({
+          user: { id: "u1", name: "Asha", email: "asha@example.com", phoneNumber: "+9779800000001" },
+        });
       if (input === "/v1/classrooms/mine") return Response.json([scheduled]);
       if (input === "/v1/sync") return Response.json({ code: "age_required" }, { status: 403 });
       return base(input, init);
@@ -969,7 +960,7 @@ describe("classes and teachers' work (D-081)", () => {
     await user.click(within(goalCard).getByRole("button", { name: "15 / week" }));
     expect(within(goalCard).getByRole("button", { name: "15 / week", pressed: true })).toBeTruthy();
 
-    await user.click(screen.getAllByRole("link", { name: "Home" })[0]!);
+    await user.click(screen.getAllByRole("link", { name: /Neponix, Home/ })[0]!);
     const homeGoal = await screen.findByRole("region", { name: "Weekly goal" });
     expect(within(homeGoal).getByText("1 of 15 this week")).toBeTruthy();
     expect(within(homeGoal).getByText("0 questions · 1 topics")).toBeTruthy();

@@ -27,6 +27,10 @@
     "./search": {
       "types": "./dist/search.d.ts",
       "default": "./dist/search.js"
+    },
+    "./programs": {
+      "types": "./dist/programs.d.ts",
+      "default": "./dist/programs.js"
     }
   },
   "files": [

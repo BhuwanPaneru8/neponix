@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Neponix">
-  <!-- Full-bleed for Android adaptive icons; the mark stays inside the 80% safe zone. -->
-  <rect width="64" height="64" fill="#2f45c9"/>
-  <g fill="#fff" transform="translate(32 32) scale(0.72) translate(-32 -32) translate(12 18.04) scale(0.04717)"><path d="M0 0H142L432 380V0H552V592H432L128 195V592H0Z"/><path d="M574 0V292H848Z"/><path d="M574 300V592H848Z"/></g>
+  <!-- Full-bleed for Android adaptive icons; the mark stays inside the 80% safe zone (D-130: white, not blue). -->
+  <rect width="64" height="64" fill="#ffffff"/>
+  <g fill="#1d1d1f" transform="translate(32 32) scale(0.6) translate(-32 -32) translate(4 13.53) scale(0.06604)"><path d="M0 0H142L432 380V0H552V592H432L128 195V592H0Z"/><path d="M574 0V292H848Z"/><path d="M574 300V592H848Z"/></g>
 </svg>

@@ -1,53 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  BookOpen,
-  ChartNoAxesColumnIncreasing,
-  FileCheck2,
-  Home,
-  Languages,
-  NotebookPen,
-  Search,
-  UserRound,
-  WifiOff,
-} from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
+import { ChevronDown, Menu, Search, WifiOff, X } from "lucide-react";
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../lib/api.js";
 import { useCurriculum, useOnline } from "../lib/data.js";
-import { type StringKey, useT } from "../lib/i18n.js";
-import { updatePrefs } from "../lib/prefs.js";
+import { useT } from "../lib/i18n.js";
+import { classPath, programInfo, sortPrograms } from "../lib/programs.js";
 import { Logo } from "./Logo.js";
 
-type NavItem = { to: string; label: StringKey; icon: typeof Home; end?: boolean };
-
-/** Primary sections, in the same order everywhere (D-067). */
-const PRIMARY: NavItem[] = [
-  { to: "/", label: "navHome", icon: Home, end: true },
-  { to: "/subjects", label: "navSubjects", icon: BookOpen },
-  { to: "/practice", label: "navPractice", icon: NotebookPen },
-  { to: "/exams", label: "navExams", icon: FileCheck2 },
-  { to: "/progress", label: "navProgress", icon: ChartNoAxesColumnIncreasing },
-];
-
-/** Phone tabs: five thumb-sized targets. Mock exams live inside Practice on a phone. */
-const TABS: NavItem[] = [
-  PRIMARY[0] as NavItem,
-  PRIMARY[1] as NavItem,
-  PRIMARY[2] as NavItem,
-  PRIMARY[4] as NavItem,
-  { to: "/me", label: "navMe", icon: UserRound },
-];
-
-/** Pages that belong to a section without living under its address (lessons are part of Subjects). */
-const SECTION_ALIASES: Record<string, string[]> = {
-  "/subjects": ["/learn/", "/classes/"],
-  "/me": ["/account", "/help"],
-};
-function inSection(to: string, pathname: string, isActive: boolean): boolean {
-  return isActive || (SECTION_ALIASES[to] ?? []).some((prefix) => pathname.startsWith(prefix));
-}
-
-/** The signed-in learner, if any (shared with the Me page through the same query key). */
+/** The signed-in learner, if any (shared with the account pages through the same query key). */
 function useSessionUser() {
   const session = useQuery({
     queryKey: ["auth-session"],
@@ -58,24 +20,43 @@ function useSessionUser() {
   return session.data?.user ?? null;
 }
 
+/** Programs split into the three main classes (their own menu items) and the rest ("More"). */
+function usePrograms() {
+  const { catalog } = useCurriculum();
+  const all = sortPrograms(catalog.data?.programs ?? []);
+  const main = all.filter((p) => programInfo(p).main);
+  // Menus read Class 10, 11, 12 from left to right, the way students count.
+  main.sort((a, b) => programInfo(a).name.localeCompare(programInfo(b).name, "en", { numeric: true }));
+  return { all, main, more: all.filter((p) => !programInfo(p).main) };
+}
+
+/** True when a class page, or a page inside that class, is open. */
+function useActiveClass(): string | null {
+  const { pathname } = useLocation();
+  const m = /^\/classes\/([^/]+)/.exec(pathname);
+  return m?.[1] ? decodeURIComponent(m[1]) : null;
+}
+
 /**
- * The site frame for every page except focus mode (practice, mock exams): a header with the main
- * sections, search, language and account; the page; a footer; and on phones a bottom tab bar.
+ * The website frame for every page except focus mode (practice, mock tests): header, page, footer
+ * (D-130). Phones get the same header with a menu button instead of a bottom tab bar.
  */
 export function Shell() {
   const { t } = useT();
   const online = useOnline();
   const { pathname } = useLocation();
-  const tabClass =
-    (to: string) =>
-    ({ isActive }: { isActive: boolean }) =>
-      `tabbar__item${inSection(to, pathname, isActive) ? " active" : ""}`;
+  const user = useSessionUser();
 
   // New page, new reading position.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every navigation by design.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+
+  // A mobile number is required for every learner account (D-131): Google sign-ins add it first.
+  if (user && !user.phoneNumber && !pathname.startsWith("/account")) {
+    return <Navigate to="/account/complete" replace />;
+  }
 
   return (
     <div className="shell">
@@ -92,73 +73,226 @@ export function Shell() {
         <Outlet />
       </main>
       <SiteFooter />
-      <nav className="tabbar" aria-label={t("mainNav")}>
-        {TABS.map(({ to, label, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end ?? false} className={tabClass(to)}>
-            <Icon size={22} aria-hidden />
-            <span>{t(label)}</span>
-          </NavLink>
-        ))}
-      </nav>
     </div>
   );
 }
 
 function SiteHeader() {
   const { t } = useT();
-  const { pathname } = useLocation();
   const user = useSessionUser();
+  const { main, more } = usePrograms();
+  const active = useActiveClass();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   const initial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
+  const link = ({ isActive }: { isActive: boolean }) => `nav-link${isActive ? " is-active" : ""}`;
+
   return (
     <header className="site-header">
       <div className="site-header__inner">
-        <Link to="/" className="site-brand" aria-label={`${t("appName")}, ${t("navHome")}`}>
-          <Logo size={32} />
-          <span className="site-brand__name">{t("appName")}</span>
+        <Link to="/" className="brand" aria-label={`${t("appName")}, ${t("navHome")}`}>
+          <Logo size={20} />
+          <span className="brand__name">{t("appName")}</span>
         </Link>
+
         <nav className="site-nav" aria-label={t("mainNav")}>
-          {PRIMARY.map(({ to, label, end }) => (
+          {main.map((p) => (
             <NavLink
-              key={to}
-              to={to}
-              end={end ?? false}
-              className={({ isActive }) =>
-                `site-nav__link${inSection(to, pathname, isActive) ? " active" : ""}`
-              }
+              key={p.id}
+              to={classPath(p.code)}
+              className={() => `nav-link${active === p.code ? " is-active" : ""}`}
             >
-              {t(label)}
+              {programInfo(p).name}
             </NavLink>
           ))}
-        </nav>
-        <SearchBox className="site-header__search" shortcut />
-        <div className="site-header__actions">
-          <NavLink to="/search" className="icon-button site-header__search-link" aria-label={t("navSearch")}>
-            <Search size={20} aria-hidden />
+          {more.length > 0 ? (
+            <MoreMenu
+              label={t("navMore")}
+              items={more.map((p) => ({ to: classPath(p.code), label: programInfo(p).name }))}
+              active={more.some((p) => p.code === active)}
+            />
+          ) : null}
+          <NavLink to="/practice" className={link}>
+            {t("navPractice")}
           </NavLink>
-          <LanguageToggle />
+          <NavLink to="/exams" className={link}>
+            {t("navExams")}
+          </NavLink>
+        </nav>
+
+        <div className="site-header__end">
+          <SearchBox className="site-header__search" shortcut />
+          <Link to="/search" className="icon-button site-header__search-link" aria-label={t("navSearch")}>
+            <Search size={20} aria-hidden />
+          </Link>
           {user ? (
-            <NavLink
+            <Link
               to="/me"
-              className="avatar-link site-header__me"
-              aria-label={`${t("navMe")}: ${user.name || user.email}`}
+              className="avatar-link"
+              aria-label={`${t("navAccount")}: ${user.name || user.email}`}
             >
               <span className="avatar" aria-hidden>
                 {initial}
               </span>
-            </NavLink>
+            </Link>
           ) : (
-            <>
-              <NavLink to="/me" className="icon-button site-header__me" aria-label={t("navMe")}>
-                <UserRound size={20} aria-hidden />
-              </NavLink>
-              <Link to="/account" className="button button--primary site-header__signin">
-                {t("signIn")}
-              </Link>
-            </>
+            <Link to="/account" className="button button--secondary button--sm site-header__signin">
+              {t("signIn")}
+            </Link>
           )}
+          <button
+            type="button"
+            className="icon-button site-header__menu"
+            aria-label={t("navMenu")}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu size={22} aria-hidden />
+          </button>
         </div>
       </div>
+      {/* Rendered at the end of <body>: the header's blur would otherwise trap a fixed sheet inside it. */}
+      {menuOpen
+        ? createPortal(<MobileMenu signedIn={Boolean(user)} onClose={closeMenu} />, document.body)
+        : null}
     </header>
+  );
+}
+
+/** "More ▾": the other programs. Closes on a click outside, Escape or opening a page. */
+function MoreMenu({
+  label,
+  items,
+  active,
+}: {
+  label: string;
+  items: { to: string; label: string }[];
+  active: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const { pathname } = useLocation();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: close whenever the page changes.
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div className="more-menu" ref={box}>
+      <button
+        type="button"
+        className={`nav-link nav-link--button${active ? " is-active" : ""}`}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {label}
+        <ChevronDown size={16} aria-hidden className="nav-link__chevron" />
+      </button>
+      {open ? (
+        <ul className="more-menu__list" id={id}>
+          {items.map((item) => (
+            <li key={item.to}>
+              <Link to={item.to} className="more-menu__item">
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** The phone menu: a full-height sheet with search and every section. */
+function MobileMenu({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
+  const { t } = useT();
+  const { main, more } = usePrograms();
+  const { pathname } = useLocation();
+  const first = useRef(pathname);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (pathname !== first.current) onClose();
+  }, [pathname, onClose]);
+  useEffect(() => {
+    closeButton.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.classList.add("no-scroll");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.classList.remove("no-scroll");
+    };
+  }, [onClose]);
+  return (
+    <div className="mobile-menu" role="dialog" aria-modal="true" aria-label={t("navMenu")}>
+      <div className="mobile-menu__top">
+        <Link to="/" className="brand" onClick={onClose}>
+          <Logo size={20} />
+          <span className="brand__name">{t("appName")}</span>
+        </Link>
+        <button
+          ref={closeButton}
+          type="button"
+          className="icon-button"
+          aria-label={t("navCloseMenu")}
+          onClick={onClose}
+        >
+          <X size={22} aria-hidden />
+        </button>
+      </div>
+      <div className="mobile-menu__body">
+        <SearchBox />
+        <nav aria-label={t("mainNav")}>
+          <p className="mobile-menu__label">{t("footerClasses")}</p>
+          <ul className="mobile-menu__list">
+            {[...main, ...more].map((p) => (
+              <li key={p.id}>
+                <Link to={classPath(p.code)}>
+                  <span>{programInfo(p).name}</span>
+                  <small>{programInfo(p).board}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mobile-menu__label">{t("footerLearn")}</p>
+          <ul className="mobile-menu__list">
+            <li>
+              <Link to="/practice">{t("navPractice")}</Link>
+            </li>
+            <li>
+              <Link to="/exams">{t("navExams")}</Link>
+            </li>
+            <li>
+              <Link to="/progress">{t("navProgress")}</Link>
+            </li>
+            <li>
+              <Link to="/help">{t("help")}</Link>
+            </li>
+          </ul>
+        </nav>
+      </div>
+      <div className="mobile-menu__foot">
+        <Link to={signedIn ? "/me" : "/account"} className="button button--primary button--block">
+          {signedIn ? t("navAccount") : t("signIn")}
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -167,10 +301,12 @@ export function SearchBox({
   className,
   autoFocus,
   shortcut,
+  large,
 }: {
   className?: string;
   autoFocus?: boolean;
   shortcut?: boolean;
+  large?: boolean;
 }) {
   const { t } = useT();
   const navigate = useNavigate();
@@ -200,8 +336,12 @@ export function SearchBox({
   };
   return (
     // biome-ignore lint/a11y/useSemanticElements: <search> is too new for older Android browsers; role="search" is equivalent.
-    <form role="search" className={`search-box ${className ?? ""}`} onSubmit={submit}>
-      <Search size={18} aria-hidden className="search-box__icon" />
+    <form
+      role="search"
+      className={`search-box${large ? " search-box--large" : ""} ${className ?? ""}`}
+      onSubmit={submit}
+    >
+      <Search size={large ? 20 : 17} aria-hidden className="search-box__icon" />
       <input
         ref={input}
         type="search"
@@ -221,54 +361,49 @@ export function SearchBox({
           /
         </kbd>
       ) : null}
+      {large ? (
+        <button type="submit" className="button button--primary search-box__submit">
+          {t("navSearch")}
+        </button>
+      ) : null}
     </form>
   );
 }
 
-/** One tap switches the whole interface; the label is written in the language it switches to. */
-function LanguageToggle({ className }: { className?: string }) {
-  const { t, locale } = useT();
-  const next = locale === "ne" ? "en" : "ne";
-  return (
-    <button
-      type="button"
-      className={`lang-toggle ${className ?? ""}`}
-      aria-label={`${t("switchLanguage")}: ${next === "en" ? "English" : "नेपाली"}`}
-      onClick={() => updatePrefs({ locale: next })}
-    >
-      <Languages size={16} aria-hidden />
-      <span lang={next}>{next === "en" ? "English" : "नेपाली"}</span>
-    </button>
-  );
-}
-
 function SiteFooter() {
-  const { t, locale } = useT();
-  const { catalog } = useCurriculum();
-  const programs = catalog.data?.programs ?? [];
+  const { t } = useT();
+  const { main, more } = usePrograms();
   return (
     <footer className="site-footer">
       <div className="site-footer__inner">
         <div className="site-footer__brand">
-          <Link to="/" className="site-brand">
-            <Logo size={32} />
-            <span className="site-brand__name">{t("appName")}</span>
+          <Link to="/" className="brand">
+            <Logo size={20} />
+            <span className="brand__name">{t("appName")}</span>
           </Link>
           <p>{t("footerTagline")}</p>
-          <div className="site-footer__lang">
-            <span className="visually-hidden">{t("footerLanguage")}</span>
-            <LanguageToggle />
-          </div>
         </div>
-        {programs.length > 0 ? (
+        {main.length > 0 ? (
           <nav aria-labelledby="footer-classes" className="site-footer__col">
             <h2 id="footer-classes">{t("footerClasses")}</h2>
             <ul>
-              {programs.map((p) => (
+              {main.map((p) => (
                 <li key={p.id}>
-                  <Link to={`/classes/${encodeURIComponent(p.code)}`}>
-                    {locale === "ne" ? p.nameNe : p.nameEn}
+                  <Link to={classPath(p.code)}>
+                    {programInfo(p).name} {programInfo(p).board ? `(${programInfo(p).board})` : ""}
                   </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
+        {more.length > 0 ? (
+          <nav aria-labelledby="footer-more" className="site-footer__col">
+            <h2 id="footer-more">{t("footerMore")}</h2>
+            <ul>
+              {more.map((p) => (
+                <li key={p.id}>
+                  <Link to={classPath(p.code)}>{programInfo(p).name}</Link>
                 </li>
               ))}
             </ul>
@@ -277,9 +412,6 @@ function SiteFooter() {
         <nav aria-labelledby="footer-learn" className="site-footer__col">
           <h2 id="footer-learn">{t("footerLearn")}</h2>
           <ul>
-            <li>
-              <Link to="/subjects">{t("navSubjects")}</Link>
-            </li>
             <li>
               <Link to="/practice">{t("navPractice")}</Link>
             </li>
@@ -298,10 +430,10 @@ function SiteFooter() {
           <h2 id="footer-support">{t("footerSupport")}</h2>
           <ul>
             <li>
-              <Link to="/help">{t("help")}</Link>
+              <Link to="/about">{t("footerAbout")}</Link>
             </li>
             <li>
-              <Link to="/about">{t("footerAbout")}</Link>
+              <Link to="/help">{t("help")}</Link>
             </li>
             <li>
               <Link to="/privacy">{t("footerPrivacy")}</Link>

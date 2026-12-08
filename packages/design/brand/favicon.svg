@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Neponix">
+  <!-- Browser tab icon (D-130): ink on light tabs, white on dark tabs. No background. -->
+  <style>g{fill:#1d1d1f}@media (prefers-color-scheme:dark){g{fill:#fff}}</style>
+  <g transform="translate(4 13.53) scale(0.06604)"><path d="M0 0H142L432 380V0H552V592H432L128 195V592H0Z"/><path d="M574 0V292H848Z"/><path d="M574 300V592H848Z"/></g>
+</svg>

@@ -50,8 +50,8 @@ export function usePageMeta({
 }) {
   const { t } = useT();
   const { pathname, search } = useLocation();
-  const fullTitle = title ? `${title} · Neponix` : "Neponix · SEE तयारी";
-  const text = description?.trim() || t("landingSub");
+  const fullTitle = title ? `${title} · Neponix` : t("siteTitle");
+  const text = description?.trim() || t("siteDescription");
   const hidden = noindex || isPrivatePath(pathname);
   useEffect(() => {
     document.title = fullTitle;

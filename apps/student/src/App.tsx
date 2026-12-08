@@ -141,6 +141,12 @@ export const routes: RouteObject[] = [
                 hydrateFallbackElement: <Skeleton lines={6} />,
               },
               {
+                // After "Continue with Google", or for anyone without a mobile number (D-131).
+                path: "/account/complete",
+                lazy: async () => ({ Component: (await import("./pages/Account.js")).CompleteAccount }),
+                hydrateFallbackElement: <Skeleton lines={6} />,
+              },
+              {
                 path: "/account",
                 lazy: async () => ({ Component: (await import("./pages/Account.js")).Account }),
                 hydrateFallbackElement: <Skeleton lines={6} />,

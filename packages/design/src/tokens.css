@@ -1,20 +1,21 @@
 /*
- * Design tokens (D-040). Scales are raw values; semantic tokens below are what apps use.
- * Blue is the brand (trust, focus); marigold is the warm accent for progress and rewards.
+ * Design tokens (D-040, restyled in D-130). Scales are raw values; semantic tokens below are what
+ * apps use. Quiet by design: white pages, soft grey cards, near-black text and one blue for links
+ * and actions. No gradients; marigold only marks progress.
  */
 :root {
   /* ── Scales ─────────────────────────────────────────────────────────────── */
-  --blue-50: #f0f4ff;
-  --blue-100: #dfe7ff;
-  --blue-200: #c4d2ff;
-  --blue-300: #9cb3fd;
-  --blue-400: #6f8bf8;
-  --blue-500: #425be6;
-  --blue-600: #2f45c9;
-  --blue-700: #2538a6;
-  --blue-800: #1f2e84;
-  --blue-900: #1a2666;
-  --blue-950: #11183f;
+  --blue-50: #eef5ff;
+  --blue-100: #d9e8ff;
+  --blue-200: #b7d3ff;
+  --blue-300: #86b6fc;
+  --blue-400: #4f93f5;
+  --blue-500: #1f74ea;
+  --blue-600: #0b63ce;
+  --blue-700: #0a52aa;
+  --blue-800: #0c4387;
+  --blue-900: #0e386d;
+  --blue-950: #0b2244;
 
   --marigold-50: #fff8eb;
   --marigold-100: #ffedc7;
@@ -28,19 +29,19 @@
   --marigold-900: #772d10;
 
   --gray-0: #ffffff;
-  --gray-25: #fdfdfb;
-  --gray-50: #f7f7f4;
-  --gray-100: #efefe9;
-  --gray-200: #e3e3dc;
-  --gray-300: #cfcfc6;
-  --gray-400: #999a93;
-  --gray-500: #666862;
-  --gray-600: #4c4f4b;
-  --gray-700: #373a37;
-  --gray-800: #232629;
-  --gray-850: #1b1e24;
-  --gray-900: #14171d;
-  --gray-950: #0b0d12;
+  --gray-25: #fbfbfc;
+  --gray-50: #f5f5f7;
+  --gray-100: #ececf0;
+  --gray-200: #e2e2e7;
+  --gray-300: #d0d0d7;
+  --gray-400: #9a9aa3;
+  --gray-500: #6b6b74;
+  --gray-600: #50505a;
+  --gray-700: #3a3a42;
+  --gray-800: #26262c;
+  --gray-850: #1c1c21;
+  --gray-900: #151518;
+  --gray-950: #0c0c0e;
 
   --green-50: #edfcf3;
   --green-100: #d3f8e1;
@@ -63,8 +64,8 @@
 
   /* ── Typography ─────────────────────────────────────────────────────────── */
   --font-sans:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Helvetica Neue",
-    Arial, sans-serif;
+    Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari",
+    "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
 
   --text-2xs: 0.6875rem; /* 11 */
@@ -113,7 +114,8 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
-  --radius-2xl: 24px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
   --radius-full: 999px;
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -133,18 +135,22 @@
 
   /* ── Semantic colours: light ────────────────────────────────────────────── */
   color-scheme: light;
-  --color-bg: var(--gray-50);
+  --color-bg: var(--gray-0);
+  --color-bg-soft: var(--gray-25);
   --color-surface: var(--gray-0);
   --color-surface-raised: var(--gray-0);
-  --color-surface-sunken: var(--gray-100);
+  --color-surface-sunken: var(--gray-50);
   --color-surface-hover: var(--gray-50);
-  --color-overlay: rgb(12 14 20 / 0.45);
+  --color-card: var(--gray-50);
+  --color-card-hover: var(--gray-100);
+  --color-overlay: rgb(12 12 14 / 0.4);
   --color-border: var(--gray-200);
   --color-border-strong: var(--gray-300);
 
-  --color-text: var(--gray-900);
+  --color-text: #1d1d1f;
   --color-text-muted: var(--gray-600);
   --color-text-subtle: var(--gray-500);
+  --color-link: var(--blue-600);
   --color-text-inverse: var(--gray-0);
 
   --color-primary: var(--blue-600);
@@ -178,13 +184,13 @@
   --color-teal-text: var(--teal-600);
 
   --color-focus: var(--blue-500);
-  --focus-ring: 0 0 0 3px rgb(76 102 239 / 0.35);
+  --focus-ring: 0 0 0 3px rgb(31 116 234 / 0.3);
 
-  --shadow-xs: 0 1px 1px rgb(20 23 29 / 0.04);
-  --shadow-sm: 0 1px 2px rgb(20 23 29 / 0.05), 0 1px 1px rgb(20 23 29 / 0.03);
-  --shadow-md: 0 6px 16px -4px rgb(20 23 29 / 0.07), 0 2px 4px -2px rgb(20 23 29 / 0.04);
-  --shadow-lg: 0 14px 28px -6px rgb(16 24 40 / 0.14), 0 4px 8px -4px rgb(16 24 40 / 0.06);
-  --shadow-xl: 0 24px 48px -12px rgb(16 24 40 / 0.22);
+  --shadow-xs: 0 1px 1px rgb(20 20 24 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(20 20 24 / 0.06);
+  --shadow-md: 0 4px 14px -4px rgb(20 20 24 / 0.1);
+  --shadow-lg: 0 12px 28px -8px rgb(20 20 24 / 0.16);
+  --shadow-xl: 0 24px 48px -12px rgb(20 20 24 / 0.22);
 }
 
 /* ── Semantic colours: dark ─────────────────────────────────────────────── */
@@ -192,23 +198,27 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-bg: var(--gray-950);
+  --color-bg-soft: #111114;
   --color-surface: var(--gray-900);
   --color-surface-raised: var(--gray-850);
-  --color-surface-sunken: #10131a;
+  --color-surface-sunken: #111114;
   --color-surface-hover: var(--gray-850);
+  --color-card: var(--gray-900);
+  --color-card-hover: var(--gray-850);
   --color-overlay: rgb(0 0 0 / 0.6);
-  --color-border: #262b38;
-  --color-border-strong: #353b4b;
+  --color-border: #2a2a31;
+  --color-border-strong: #3a3a43;
 
-  --color-text: #eef0f4;
-  --color-text-muted: #a9b0bf;
-  --color-text-subtle: #848c9d;
+  --color-text: #f2f2f4;
+  --color-text-muted: #a8a8b2;
+  --color-text-subtle: #85858f;
+  --color-link: var(--blue-300);
   --color-text-inverse: var(--gray-950);
 
   --color-primary: var(--blue-400);
   --color-primary-hover: var(--blue-300);
-  --color-primary-soft: rgb(76 102 239 / 0.16);
-  --color-primary-soft-border: rgb(111 139 248 / 0.4);
+  --color-primary-soft: rgb(79 147 245 / 0.14);
+  --color-primary-soft-border: rgb(79 147 245 / 0.4);
   --color-primary-text: var(--blue-300);
   --color-on-primary: var(--gray-950);
 
@@ -228,7 +238,7 @@
   --color-danger-hover: #f58b9a;
   --color-danger-soft: rgb(229 56 79 / 0.16);
   --color-danger-text: #f58b9a;
-  --color-info-soft: rgb(76 102 239 / 0.16);
+  --color-info-soft: rgb(79 147 245 / 0.14);
   --color-info-text: var(--blue-300);
   --color-violet-soft: rgb(109 74 216 / 0.2);
   --color-violet-text: #b9a5f7;
@@ -236,7 +246,7 @@
   --color-teal-text: #5fd5c8;
 
   --color-focus: var(--blue-400);
-  --focus-ring: 0 0 0 3px rgb(111 139 248 / 0.45);
+  --focus-ring: 0 0 0 3px rgb(79 147 245 / 0.45);
 
   --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
@@ -249,23 +259,27 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --color-bg: var(--gray-950);
+    --color-bg-soft: #111114;
     --color-surface: var(--gray-900);
     --color-surface-raised: var(--gray-850);
-    --color-surface-sunken: #10131a;
+    --color-surface-sunken: #111114;
     --color-surface-hover: var(--gray-850);
+    --color-card: var(--gray-900);
+    --color-card-hover: var(--gray-850);
     --color-overlay: rgb(0 0 0 / 0.6);
-    --color-border: #262b38;
-    --color-border-strong: #353b4b;
+    --color-border: #2a2a31;
+    --color-border-strong: #3a3a43;
 
-    --color-text: #eef0f4;
-    --color-text-muted: #a9b0bf;
-    --color-text-subtle: #848c9d;
+    --color-text: #f2f2f4;
+    --color-text-muted: #a8a8b2;
+    --color-text-subtle: #85858f;
+    --color-link: var(--blue-300);
     --color-text-inverse: var(--gray-950);
 
     --color-primary: var(--blue-400);
     --color-primary-hover: var(--blue-300);
-    --color-primary-soft: rgb(76 102 239 / 0.16);
-    --color-primary-soft-border: rgb(111 139 248 / 0.4);
+    --color-primary-soft: rgb(79 147 245 / 0.14);
+    --color-primary-soft-border: rgb(79 147 245 / 0.4);
     --color-primary-text: var(--blue-300);
     --color-on-primary: var(--gray-950);
 
@@ -285,7 +299,7 @@
     --color-danger-hover: #f58b9a;
     --color-danger-soft: rgb(229 56 79 / 0.16);
     --color-danger-text: #f58b9a;
-    --color-info-soft: rgb(76 102 239 / 0.16);
+    --color-info-soft: rgb(79 147 245 / 0.14);
     --color-info-text: var(--blue-300);
     --color-violet-soft: rgb(109 74 216 / 0.2);
     --color-violet-text: #b9a5f7;
@@ -293,7 +307,7 @@
     --color-teal-text: #5fd5c8;
 
     --color-focus: var(--blue-400);
-    --focus-ring: 0 0 0 3px rgb(111 139 248 / 0.45);
+    --focus-ring: 0 0 0 3px rgb(79 147 245 / 0.45);
 
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);

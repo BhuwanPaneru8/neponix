@@ -1,46 +1,90 @@
 {
-  "name": "Neponix · नेपालको निःशुल्क सिकाइ केन्द्र",
+  "name": "Neponix",
   "short_name": "Neponix",
-  "description": "नेपालको निःशुल्क सिकाइ केन्द्र: कक्षा १–१२ (BLE, SEE, NEB), लोकसेवा, प्रवेश परीक्षा र व्यावहारिक सीपका पाठ, उदाहरण र नमुना परीक्षा, नेपाली र अंग्रेजीमा।",
-  "lang": "ne",
+  "description": "Free notes, practice questions, model papers and mock tests for Class 10, 11 and 12 in Nepal.",
+  "lang": "en",
   "dir": "ltr",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f7f4",
-  "theme_color": "#2f45c9",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "categories": ["education"],
   "shortcuts": [
     {
-      "name": "Subjects · विषयहरू",
-      "short_name": "Subjects",
-      "url": "/subjects",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "Timed Mocks · नमुना परीक्षा",
-      "short_name": "Mocks",
-      "url": "/exams",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "SEE Grade 10 · कक्षा १०",
-      "short_name": "SEE 10",
+      "name": "Class 10 (SEE)",
+      "short_name": "Class 10",
       "url": "/classes/see-grade-10",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
-      "name": "Loksewa & Entrance · लोकसेवा",
-      "short_name": "Loksewa",
-      "url": "/classes/nepal-entrance-loksewa",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "name": "Class 11",
+      "short_name": "Class 11",
+      "url": "/classes/neb-grade-11",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Class 12",
+      "short_name": "Class 12",
+      "url": "/classes/neb-grade-12",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Mock tests",
+      "short_name": "Mock tests",
+      "url": "/exams",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
