@@ -591,6 +591,7 @@ export const enPages = {
   papersPageDescription:
     "Every SEE and NEB model question paper with full solutions, by class and subject. Read online or download, free.",
   papersPageLead: "Board-style model question papers with full solutions, arranged by class and subject.",
+  papersPageEmpty: "No model question papers have been published yet. Try a timed mock test instead.",
   papersMockLink: "Take a timed mock test",
   papersCount: "{n} model papers with solutions for {name}.",
   testsTitle: "Tests",

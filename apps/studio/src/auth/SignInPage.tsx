@@ -1,6 +1,6 @@
 import type { StudioSignupRole } from "@elearning/contracts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Eye, EyeOff, KeyRound, Lock, Mail, User } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { api } from "../api/studio.js";
@@ -19,7 +19,6 @@ const ROLE_OPTIONS: {
   { role: "reviewer", label: "Reviewer", access: "Review submissions & triage mistake reports" },
   { role: "teacher", label: "Teacher", access: "Manage classrooms, write content & review" },
   { role: "support", label: "Support", access: "View learners, mistake reports & system health" },
-  { role: "academic_admin", label: "Admin", access: "Publish content, manage curriculum & staff" },
 ];
 
 export function SignInPage() {
@@ -31,8 +30,18 @@ export function SignInPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<StudioSignupRole>("author");
+  const [inviteCode, setInviteCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
+
+  const registerOptions = useQuery({
+    queryKey: ["studio-register-options"],
+    queryFn: api.registerOptions,
+    enabled: mode === "signup",
+    staleTime: 60_000,
+    retry: false,
+  });
+  const inviteRequired = registerOptions.data?.inviteRequired ?? false;
 
   const signIn = useMutation({
     mutationFn: () => api.signIn(email.trim(), password),
@@ -45,7 +54,14 @@ export function SignInPage() {
   const signUp = useMutation({
     mutationFn: async () => {
       const cleanEmail = email.trim();
-      await api.register({ name: name.trim(), email: cleanEmail, password, role });
+      const trimmedInvite = inviteCode.trim();
+      await api.register({
+        name: name.trim(),
+        email: cleanEmail,
+        password,
+        role,
+        ...(trimmedInvite ? { inviteCode: trimmedInvite } : {}),
+      });
       await api.signIn(cleanEmail, password);
     },
     onSuccess: async () => {
@@ -191,6 +207,26 @@ export function SignInPage() {
               Studio passwords are reset by a Super Admin from Staff &amp; Roles. Ask an owner to issue a
               temporary reset password.
             </p>
+          ) : null}
+
+          {mode === "signup" && inviteRequired ? (
+            <div className="auth-field">
+              <label htmlFor="auth-invite" className="auth-field__label">
+                Team invite code
+              </label>
+              <div className="auth-input-wrap">
+                <KeyRound size={16} className="auth-input-icon" aria-hidden />
+                <input
+                  id="auth-invite"
+                  type="text"
+                  autoComplete="off"
+                  placeholder="Enter Studio invite code"
+                  required
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                />
+              </div>
+            </div>
           ) : null}
 
           {mode === "signup" ? (

@@ -64,6 +64,8 @@ const EnvSchema = z
         if (trimmed.toLowerCase() === "true") return true;
         return trimmed;
       }),
+    /** Optional invite code required for self-registration in Studio (empty allows open team signup). */
+    STUDIO_SIGNUP_INVITE_CODE: optionalText,
   })
   .superRefine((cfg, ctx) => {
     if (cfg.NODE_ENV !== "production") return;
