@@ -11,7 +11,7 @@ import { BlocksView, InlinesView } from "@elearning/renderer";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, CheckCircle2, Eye, Minus, PencilLine, RotateCcw, X, XCircle } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { ReportButton } from "../components/ReportSheet.js";
 import { Button, EmptyState, ErrorState, ScoreRing } from "../components/ui.js";
@@ -19,6 +19,7 @@ import { api } from "../lib/api.js";
 import { firstParagraph, pick } from "../lib/content.js";
 import { fetchPracticeSetWithOfflineFallback, useNodePage } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
+import { fairOrder } from "../lib/options.js";
 import {
   allResponses,
   finishSession,
@@ -54,7 +55,13 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   const retry = nodeId === "mistakes";
   const revision = nodeId === "revision";
   const today = nodeId === "today";
-  const virtual = retry || revision || today;
+  // "Create your own test" (D-133): chapters, question count and time limit come from the address.
+  const custom = nodeId === "custom";
+  const [params] = useSearchParams();
+  const customNodes = custom ? (params.get("nodes") ?? "").split(",").filter(Boolean) : [];
+  const customCount = Math.min(50, Math.max(5, Number(params.get("count")) || 20));
+  const minutes = custom ? Math.min(180, Math.max(0, Number(params.get("minutes")) || 0)) : 0;
+  const virtual = retry || revision || today || custom;
   // Today's set is chosen once, when its syllabus is known, and then kept for the whole session.
   const live = useTodayPlan();
   const [todayPlan, setTodayPlan] = useState<TodayPlan | null>(null);
@@ -84,13 +91,15 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
     queryKey: [
       "practice",
       nodeId,
-      retry
-        ? retryIds.join(",")
-        : revision
-          ? revisionNodeIds.join(",")
-          : today
-            ? [...(todayPlan?.mistakeIds ?? []), ...(todayPlan?.nodeIds ?? [])].join(",")
-            : "",
+      custom
+        ? `${customNodes.join(",")}:${customCount}`
+        : retry
+          ? retryIds.join(",")
+          : revision
+            ? revisionNodeIds.join(",")
+            : today
+              ? [...(todayPlan?.mistakeIds ?? []), ...(todayPlan?.nodeIds ?? [])].join(",")
+              : "",
     ],
     enabled: !today || todayPlan !== null,
     queryFn: async ({ signal }) => {
@@ -105,6 +114,10 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
         ]);
         return { questions: mergeToday<Question>(mistakes.questions, topics.questions) };
       }
+      if (custom)
+        return customNodes.length > 0
+          ? api.customTest(customNodes, customCount, signal)
+          : Promise.resolve({ questions: [] });
       if (retry)
         return retryIds.length ? api.practiceItems(retryIds, signal) : Promise.resolve({ questions: [] });
       if (revision)
@@ -122,14 +135,34 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   const [finished, setFinished] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const started = useRef(false);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  // The clock starts with the first question on screen and ends the test when it runs out.
+  useEffect(() => {
+    if (minutes > 0 && endsAt === null && questions.length > 0) setEndsAt(Date.now() + minutes * 60_000);
+  }, [minutes, endsAt, questions.length]);
+  useEffect(() => {
+    if (endsAt === null || finished) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [endsAt, finished]);
+  const timeLeft = endsAt === null ? null : Math.max(0, endsAt - now);
+  useEffect(() => {
+    if (timeLeft === 0 && !finished) {
+      if (started.current) finishSession(sessionId);
+      setFinished(true);
+    }
+  }, [timeLeft, finished, sessionId]);
 
-  const title = today
-    ? { ne: "आजको अभ्यास", en: "Today's practice" }
-    : revision
-      ? { ne: "पुनरावृत्ति अभ्यास", en: "Revision session" }
-      : retry
-        ? { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" }
-        : { ne: node.data?.node.titleNe ?? "", en: node.data?.node.titleEn ?? "" };
+  const title = custom
+    ? { ne: "तपाईंको परीक्षा", en: "Your test" }
+    : today
+      ? { ne: "आजको अभ्यास", en: "Today's practice" }
+      : revision
+        ? { ne: "पुनरावृत्ति अभ्यास", en: "Revision session" }
+        : retry
+          ? { ne: "गल्तीहरूको अभ्यास", en: "Mistakes practice" }
+          : { ne: node.data?.node.titleNe ?? "", en: node.data?.node.titleEn ?? "" };
 
   const shownTitle = locale === "ne" ? title.ne : title.en;
   usePageMeta({
@@ -140,7 +173,7 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   // A chapter's practice returns to its chapter page (D-075); a topic's to the topic.
   const kind = node.data?.node.kind;
   const chapterBack = kind === "chapter" || kind === "unit" ? `/chapters/${nodeId}` : null;
-  const backTo = today ? "/" : virtual ? "/practice" : (chapterBack ?? `/learn/${nodeId}`);
+  const backTo = today ? "/" : virtual ? "/tests" : (chapterBack ?? `/learn/${nodeId}`);
   const backLabel = today
     ? t("backToHome")
     : virtual
@@ -207,6 +240,7 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
         onClose={exit}
         title={shownTitle}
         progress={{ done: responses.length, total: questions.length }}
+        timeLeft={timeLeft}
       />
       <div className="focus__body">
         <p className="focus__count">
@@ -220,12 +254,13 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
         <QuestionCard
           key={question.versionId}
           question={question}
+          seed={sessionId}
           onAnswered={(response) => {
             if (!started.current) {
               started.current = true;
               startSession({
                 id: sessionId,
-                kind: today ? "today" : revision ? "revision" : retry ? "retry" : "topic",
+                kind: custom ? "custom" : today ? "today" : revision ? "revision" : retry ? "retry" : "topic",
                 nodeId: virtual ? null : nodeId,
                 title,
                 startedAt: new Date().toISOString(),
@@ -261,14 +296,23 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   );
 }
 
+/** 12:05 from milliseconds. */
+const clock = (ms: number) => {
+  const total = Math.ceil(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
+
 function FocusBar({
   onClose,
   title,
   progress,
+  timeLeft = null,
 }: {
   onClose: () => void;
   title?: string;
   progress?: { done: number; total: number };
+  /** Milliseconds left in a timed test (D-133), or null when untimed. */
+  timeLeft?: number | null;
 }) {
   const { t } = useT();
   return (
@@ -278,6 +322,15 @@ function FocusBar({
           <X size={22} aria-hidden />
         </button>
         {title ? <span className="focus__bar-title">{title}</span> : null}
+        {timeLeft !== null ? (
+          <span
+            className={`focus__timer${timeLeft < 60_000 ? " focus__timer--low" : ""}`}
+            role="timer"
+            aria-label={t("timeLeft", { time: clock(timeLeft) })}
+          >
+            {clock(timeLeft)}
+          </span>
+        ) : null}
       </div>
       {progress ? (
         <div
@@ -306,11 +359,13 @@ type Phase =
 
 function QuestionCard({
   question,
+  seed,
   onAnswered,
   onNext,
   last,
 }: {
   question: Question;
+  seed: string;
   onAnswered: (r: Omit<PracticeResponse, "nodeId">) => void;
   onNext: () => void;
   last: boolean;
@@ -329,6 +384,10 @@ function QuestionCard({
   }, [locale]);
   const hasBoth = (question.body.ne?.length ?? 0) > 0 && (question.body.en?.length ?? 0) > 0;
   const { content, shown } = pick(question.body, readIn);
+  const options = useMemo(
+    () => fairOrder(question.body.options, `${seed}:${question.versionId}`),
+    [question.body.options, question.versionId, seed],
+  );
 
   const studentAnswer = (): StudentAnswer | null => {
     if (written) return { type: "written", reveal: true };
@@ -382,7 +441,7 @@ function QuestionCard({
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (phase.kind === "answering" && question.questionType === "mcq") {
         const idx = Number.parseInt(e.key, 10) - 1;
-        const opt = Number.isInteger(idx) && idx >= 0 ? question.body.options?.[idx] : undefined;
+        const opt = Number.isInteger(idx) && idx >= 0 ? options[idx] : undefined;
         if (opt) {
           e.preventDefault();
           setChoice(opt.id);
@@ -429,7 +488,7 @@ function QuestionCard({
       {question.questionType === "mcq" ? (
         <fieldset className="answers">
           <legend className="visually-hidden">{t("yourAnswer")}</legend>
-          {(question.body.options ?? []).map((o, i) => {
+          {options.map((o, i) => {
             const isChosen = choice === o.id;
             const isCorrect = key?.type === "mcq" && key.correct === o.id;
             const state = !checked

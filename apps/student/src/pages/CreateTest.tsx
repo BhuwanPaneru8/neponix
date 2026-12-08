@@ -1,0 +1,217 @@
+import type { OutlineNode } from "@elearning/contracts";
+import { type FormEvent, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { Breadcrumbs, Skeleton } from "../components/ui.js";
+import { useAllOutlines } from "../lib/data.js";
+import { titleOf, useT } from "../lib/i18n.js";
+import { mainClassesFirst, programInfo, shortName } from "../lib/programs.js";
+import { usePageMeta } from "../lib/title.js";
+
+const COUNTS = [10, 20, 30, 50];
+const MINUTES = [0, 15, 30, 45, 60];
+
+/**
+ * Create your own test (D-133), `/tests/create`: a class, a subject, any of its chapters, how many
+ * questions and an optional time limit. `?subject=<id>` opens it ready for that subject.
+ */
+export function CreateTest() {
+  const { t } = useT();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { entries, isLoading } = useAllOutlines();
+  usePageMeta({ title: t("testsCreateTitle"), noindex: true });
+
+  const classes = mainClassesFirst(entries.map((e) => e.program))
+    .map((program) => ({
+      program,
+      subjects: (entries.find((e) => e.program.code === program.code)?.outline?.subjects ?? []).filter(
+        (s) => s.counts.practice > 0,
+      ),
+    }))
+    .filter((c) => c.subjects.length > 0);
+
+  const [programCode, setProgramCode] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [count, setCount] = useState(20);
+  const [minutes, setMinutes] = useState(30);
+
+  // Open ready for a subject when asked (from a subject's Practice tab), else the first class.
+  const wanted = params.get("subject");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: choose once, when the syllabus arrives.
+  useEffect(() => {
+    if (programCode || classes.length === 0) return;
+    const home = wanted ? classes.find((c) => c.subjects.some((s) => s.id === wanted)) : undefined;
+    const first = home ?? classes[0];
+    if (!first) return;
+    setProgramCode(first.program.code);
+    const subject = first.subjects.find((s) => s.id === wanted) ?? first.subjects[0];
+    if (subject) {
+      setSubjectId(subject.id);
+      setChosen(new Set(chaptersOf(subject).map((c) => c.id)));
+    }
+  }, [classes.length]);
+
+  if (isLoading && classes.length === 0)
+    return (
+      <div className="container page-head">
+        <Skeleton lines={8} />
+      </div>
+    );
+
+  const currentClass = classes.find((c) => c.program.code === programCode) ?? classes[0];
+  const subject = currentClass?.subjects.find((s) => s.id === subjectId) ?? currentClass?.subjects[0];
+  const chapters = subject ? chaptersOf(subject) : [];
+  const available = chapters.filter((c) => chosen.has(c.id)).reduce((n, c) => n + c.counts.practice, 0);
+  const allChosen = chapters.length > 0 && chapters.every((c) => chosen.has(c.id));
+
+  const pickSubject = (s: OutlineNode | undefined) => {
+    if (!s) return;
+    setSubjectId(s.id);
+    setChosen(new Set(chaptersOf(s).map((c) => c.id)));
+  };
+  const start = (e: FormEvent) => {
+    e.preventDefault();
+    const nodes = chapters.filter((c) => chosen.has(c.id)).map((c) => c.id);
+    if (nodes.length === 0) return;
+    const query = new URLSearchParams({
+      nodes: nodes.join(","),
+      count: String(count),
+      minutes: String(minutes),
+    });
+    navigate(`/practice/custom?${query.toString()}`);
+  };
+
+  return (
+    <>
+      <div className="page-band">
+        <div className="container page-head">
+          <Breadcrumbs
+            items={[
+              { label: t("navHome"), to: "/" },
+              { label: t("testsTitle"), to: "/tests" },
+              { label: t("testsCreateTitle") },
+            ]}
+          />
+          <h1 className="page-head__title">{t("testsCreateTitle")}</h1>
+          <p className="page-head__lead">{t("testsCreateLead")}</p>
+        </div>
+      </div>
+      <form className="container page-body builder" onSubmit={start}>
+        <fieldset className="builder__step">
+          <legend className="builder__label">{t("builderClass")}</legend>
+          <div className="pills pills--wrap">
+            {classes.map((c) => (
+              <button
+                key={c.program.id}
+                type="button"
+                className="pill"
+                aria-pressed={c.program.code === currentClass?.program.code}
+                onClick={() => {
+                  setProgramCode(c.program.code);
+                  pickSubject(c.subjects[0]);
+                }}
+              >
+                {programInfo(c.program).name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        {currentClass ? (
+          <fieldset className="builder__step">
+            <legend className="builder__label">{t("builderSubject")}</legend>
+            <div className="pills pills--wrap">
+              {currentClass.subjects.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className="pill"
+                  aria-pressed={s.id === subject?.id}
+                  onClick={() => pickSubject(s)}
+                >
+                  {shortName(titleOf(s))}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+
+        {subject ? (
+          <fieldset className="builder__step">
+            <legend className="builder__label">
+              {t("builderChapters")}
+              <button
+                type="button"
+                className="auth__link"
+                onClick={() => setChosen(allChosen ? new Set() : new Set(chapters.map((c) => c.id)))}
+              >
+                {allChosen ? t("builderClearAll") : t("builderSelectAll")}
+              </button>
+            </legend>
+            <ul className="list builder__chapters">
+              {chapters.map((c, i) => (
+                <li key={c.id}>
+                  <label className="list-row builder__chapter">
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(c.id)}
+                      onChange={(e) => {
+                        const next = new Set(chosen);
+                        if (e.target.checked) next.add(c.id);
+                        else next.delete(c.id);
+                        setChosen(next);
+                      }}
+                    />
+                    <span className="list-row__num">{i + 1}</span>
+                    <span className="list-row__body">
+                      <span className="list-row__title">{titleOf(c)}</span>
+                    </span>
+                    <span className="list-row__end">{t("builderQuestions", { n: c.counts.practice })}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        ) : null}
+
+        <fieldset className="builder__step">
+          <legend className="builder__label">{t("builderCount")}</legend>
+          <div className="lang-switch">
+            {COUNTS.map((n) => (
+              <button key={n} type="button" aria-pressed={count === n} onClick={() => setCount(n)}>
+                {n}
+              </button>
+            ))}
+          </div>
+          {available > 0 && available < count ? (
+            <p className="builder__hint">{t("builderOnly", { n: available })}</p>
+          ) : null}
+        </fieldset>
+
+        <fieldset className="builder__step">
+          <legend className="builder__label">{t("builderTime")}</legend>
+          <div className="lang-switch">
+            {MINUTES.map((m) => (
+              <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>
+                {m === 0 ? t("builderNoLimit") : t("builderMinutes", { n: m })}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="builder__go">
+          <button type="submit" className="button button--primary button--lg" disabled={chosen.size === 0}>
+            {t("builderStart", { n: Math.min(count, available || count) })}
+          </button>
+          <p className="builder__hint">{t("builderHow")}</p>
+        </div>
+      </form>
+    </>
+  );
+}
+
+/** The places questions can come from: a subject's chapters (or its topics when it has no chapters). */
+function chaptersOf(subject: OutlineNode): OutlineNode[] {
+  return subject.children.filter((c) => c.counts.practice > 0);
+}

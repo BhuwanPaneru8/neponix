@@ -480,9 +480,11 @@ export const contentRepo = {
     t
       .select({
         itemId: items.id,
+        versionId: itemVersions.id,
         nodeId: placements.nodeId,
         body: itemVersions.body,
         meta: itemVersions.meta,
+        publishedAt: itemVersions.publishedAt,
       })
       .from(items)
       .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))

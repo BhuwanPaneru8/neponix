@@ -8,6 +8,8 @@ import type {
   ContentReportReason,
   FilePage,
   FileSearch,
+  ModelPapers,
+  NodeFiles,
   NodePage,
   Outline,
   PracticeQuestion,
@@ -66,6 +68,13 @@ export const api = {
   chapter: (chapterId: string, signal?: AbortSignal) =>
     get<ChapterResources>(`/v1/chapters/${chapterId}`, signal),
   file: (itemId: string, signal?: AbortSignal) => get<FilePage>(`/v1/files/${itemId}`, signal),
+  /** Every file under a subject, grouped by chapter (D-130). */
+  nodeFiles: (id: string, signal?: AbortSignal) => get<NodeFiles>(`/v1/nodes/${id}/files`, signal),
+  /** Every model paper by class and subject (D-133). */
+  modelPapers: (signal?: AbortSignal) => get<ModelPapers>("/v1/model-papers", signal),
+  /** A student-built test from chosen chapters (D-133). */
+  customTest: (nodeIds: readonly string[], count: number, signal?: AbortSignal) =>
+    get<PracticeSet>(`/v1/practice/custom?nodes=${nodeIds.join(",")}&count=${count}`, signal),
   searchFiles: (q: string, signal?: AbortSignal) =>
     get<FileSearch>(`/v1/search/files?q=${encodeURIComponent(q)}`, signal),
   chapterPack: (chapterId: string, signal?: AbortSignal) =>

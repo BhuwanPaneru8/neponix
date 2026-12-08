@@ -33,6 +33,17 @@ export function FileRow({ item, context }: { item: PublishedItem; context?: stri
   );
 }
 
+/** A model or past paper, or the solutions to one (D-133); the rest are notes and sheets. */
+export function isPaper(item: PublishedItem): boolean {
+  const type = item.body.document?.type;
+  return (
+    type === "model_paper" ||
+    type === "past_paper" ||
+    (type === "solutions" &&
+      /model (paper|question)|past (paper|question)|प्रश्नपत्र/i.test(item.meta.title ?? ""))
+  );
+}
+
 /** Files in the order students look for them: notes first, then sheets, practice, papers. */
 const ORDER = [
   "notes",

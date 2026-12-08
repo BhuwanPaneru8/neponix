@@ -1,12 +1,13 @@
-import type { OutlineNode } from "@elearning/contracts";
+import type { OutlineNode, PublishedItem } from "@elearning/contracts";
 import { computeTopicMastery, type MasteryStatus, type TopicMastery } from "@elearning/contracts/mastery";
+import { useQuery } from "@tanstack/react-query";
 import { Check, CheckCircle2, Circle, Download } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router";
-import { FileList, sortFiles } from "../components/FileRow.js";
+import { FileList, isPaper, sortFiles } from "../components/FileRow.js";
 import { Breadcrumbs, ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
-import { HttpError } from "../lib/api.js";
-import { useCurriculum, useNodePage, useOfflinePacks, useOutlineOf } from "../lib/data.js";
+import { api, HttpError } from "../lib/api.js";
+import { useCurriculum, useNodeFiles, useNodePage, useOfflinePacks, useOutlineOf } from "../lib/data.js";
 import { type StringKey, titleOf, useT } from "../lib/i18n.js";
 import type { DownloadedPackMeta } from "../lib/offline-packs.js";
 import { hasLearning, topicsInOrder } from "../lib/outline.js";
@@ -14,13 +15,16 @@ import { allResponses, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { classPath, programInfo, shortName, sortPrograms } from "../lib/programs.js";
 import { useDocumentTitle, usePageMeta } from "../lib/title.js";
+import { MockCard } from "./Exams.js";
 
 const MASTERY_LABEL: Record<MasteryStatus, StringKey> = {
   weak: "masteryWeak",
   building: "masteryBuilding",
   strong: "masteryStrong",
 };
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+/** "1 chapter", "12 chapters"; a missing count (older cached data) reads as 0. */
+const plural = (n: number | undefined, one: string, many: string) =>
+  `${(n ?? 0).toLocaleString("en")} ${n === 1 ? one : many}`;
 
 /**
  * All classes (D-130). `/subjects?class=<code>` is an older address for a class page, so it
@@ -75,6 +79,7 @@ export function Subjects() {
 /** One subject (D-130): its chapters, each with topics, notes and practice, then whole-subject files. */
 export function SubjectPage() {
   const { id = "" } = useParams();
+  const [params] = useSearchParams();
   const prefs = usePrefs();
   const { sessions } = usePractice();
   const { t } = useT();
@@ -119,6 +124,9 @@ export function SubjectPage() {
     computeTopicMastery(allResponses(sessions)).map((m) => [m.nodeId, m]),
   );
   const chapters = subject.children.filter((c) => c.kind === "chapter");
+  const wanted = params.get("view");
+  const view: "learn" | "notes" | "practice" | "papers" =
+    wanted === "notes" || wanted === "practice" || wanted === "papers" ? wanted : "learn";
 
   const handleDownload = async (chapterId: string) => {
     setFailedId(null);
@@ -176,36 +184,202 @@ export function SubjectPage() {
       </div>
 
       <div className="container page-body stack-lg">
-        <section aria-labelledby="chapters-title">
-          <h2 id="chapters-title" className="h2">
-            {t("subjectChaptersTitle")}
-          </h2>
-          <ol className="chapter-cards">
-            {subject.children.map((chapter, i) => (
-              <ChapterCard
-                key={chapter.id}
-                chapter={chapter}
-                index={i + 1}
-                done={done}
-                masteryByNode={masteryByNode}
-                downloaded={byChapterId.get(chapter.id)}
-                downloading={downloadingId === chapter.id}
-                downloadFailed={failedId === chapter.id}
-                onDownload={() => void handleDownload(chapter.id)}
-              />
-            ))}
-          </ol>
-        </section>
-        {subjectFiles.length > 0 ? (
-          <section aria-labelledby="subject-files-title">
-            <h2 id="subject-files-title" className="h2">
-              {t("subjectFilesTitle")}
+        <nav className="view-tabs" aria-label={t("subjectViews")}>
+          {(
+            [
+              ["learn", "", t("viewLearn"), plural(topics.length, "topic", "topics")],
+              ["notes", "?view=notes", t("viewNotes"), plural(subject.counts.resources, "PDF", "PDFs")],
+              [
+                "practice",
+                "?view=practice",
+                t("viewPractice"),
+                plural(subject.counts.practice, "question", "questions"),
+              ],
+              ["papers", "?view=papers", t("viewPapers"), t("viewPapersCount")],
+            ] as const
+          ).map(([key, query, name, count]) => (
+            <Link
+              key={key}
+              to={`/subjects/${subject.id}${query}`}
+              replace
+              className="view-tabs__tab"
+              aria-current={view === key ? "page" : undefined}
+            >
+              <span className="view-tabs__name">{name}</span>
+              <span className="view-tabs__count">{count}</span>
+            </Link>
+          ))}
+        </nav>
+
+        {view === "learn" ? (
+          <section aria-labelledby="chapters-title">
+            <h2 id="chapters-title" className="h2">
+              {t("viewLearnTitle")}
             </h2>
-            <FileList files={subjectFiles} />
+            <p className="h2-lead">{t("viewLearnLead")}</p>
+            <ol className="chapter-cards">
+              {subject.children.map((chapter, i) => (
+                <ChapterCard
+                  key={chapter.id}
+                  chapter={chapter}
+                  index={i + 1}
+                  done={done}
+                  masteryByNode={masteryByNode}
+                  downloaded={byChapterId.get(chapter.id)}
+                  downloading={downloadingId === chapter.id}
+                  downloadFailed={failedId === chapter.id}
+                  onDownload={() => void handleDownload(chapter.id)}
+                />
+              ))}
+            </ol>
           </section>
-        ) : null}
+        ) : view === "notes" ? (
+          <SubjectNotes subjectId={subject.id} chapters={subject.children} fallback={subjectFiles} />
+        ) : view === "practice" ? (
+          <SubjectPractice subject={subject} />
+        ) : (
+          <SubjectPapers subjectId={subject.id} />
+        )}
       </div>
     </>
+  );
+}
+
+/**
+ * The subject's PDF notes and papers (D-130): every file, grouped by chapter in syllabus order,
+ * with model papers and key-point sheets for the whole subject at the end.
+ */
+function SubjectNotes({
+  subjectId,
+  chapters,
+  fallback,
+}: {
+  subjectId: string;
+  chapters: OutlineNode[];
+  fallback: { item: PublishedItem }[];
+}) {
+  const { t } = useT();
+  const files = useNodeFiles(subjectId);
+  if (files.error) return <ErrorState onRetry={() => void files.refetch()} />;
+  if (!files.data) return <Skeleton lines={6} />;
+  // Model papers have their own tab (D-133).
+  const groups = files.data.groups
+    .map((g) => ({ ...g, items: g.items.filter((item) => !isPaper(item)) }))
+    .filter((g) => g.items.length > 0);
+  if (groups.length === 0 && fallback.length === 0) return <p className="muted">{t("viewNotesEmpty")}</p>;
+  const numberOf = (id: string) => chapters.findIndex((c) => c.id === id);
+  return (
+    <div className="stack-lg">
+      {groups.map(({ node, items }) => {
+        const n = numberOf(node.id);
+        return (
+          <section key={node.id} aria-labelledby={`notes-${node.id}`}>
+            <h2 id={`notes-${node.id}`} className="h3 notes-group__title">
+              {n >= 0 ? (
+                <>
+                  <span className="notes-group__num">{t("chapterN", { n: n + 1 })}</span>
+                  <Link to={`/chapters/${node.id}`}>{titleOf(node)}</Link>
+                </>
+              ) : (
+                t("subjectFilesTitle")
+              )}
+            </h2>
+            <FileList files={sortFiles(items.map((item) => ({ item })))} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Practice for the whole subject, chapter by chapter, and a test built from it (D-133). */
+function SubjectPractice({ subject }: { subject: OutlineNode }) {
+  const { t } = useT();
+  const chapters = subject.children.filter((c) => c.counts.practice > 0);
+  if (subject.counts.practice === 0) return <p className="muted">{t("viewPracticeEmpty")}</p>;
+  return (
+    <div className="stack-lg">
+      <div className="ways">
+        <Link to={`/practice/${subject.id}`} className="tile tile--outline ways__tile">
+          <span className="tile__kicker">
+            {plural(Math.min(subject.counts.practice, 20), "question", "questions")}
+          </span>
+          <span className="tile__title tile__title--sm">{t("practiceWholeSubject")}</span>
+          <span className="tile__text">{t("practiceWholeSubjectText")}</span>
+          <span className="tile__link">{t("practiceStart")}</span>
+        </Link>
+        <Link to={`/tests/create?subject=${subject.id}`} className="tile tile--outline ways__tile">
+          <span className="tile__kicker">{t("testsCreateKicker")}</span>
+          <span className="tile__title tile__title--sm">{t("testsCreateTitle")}</span>
+          <span className="tile__text">{t("testsCreateFromSubject")}</span>
+          <span className="tile__link">{t("testsCreateLink")}</span>
+        </Link>
+      </div>
+      <section aria-labelledby="practice-chapters-title">
+        <h2 id="practice-chapters-title" className="h3">
+          {t("practiseByChapter")}
+        </h2>
+        <ol className="list">
+          {chapters.map((chapter) => (
+            <li key={chapter.id}>
+              <Link to={`/practice/${chapter.id}`} className="list-row">
+                <span className="list-row__num">{subject.children.indexOf(chapter) + 1}</span>
+                <span className="list-row__body">
+                  <span className="list-row__title">{titleOf(chapter)}</span>
+                </span>
+                <span className="list-row__end">
+                  {plural(chapter.counts.practice, "question", "questions")}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+/** Model papers with their solutions, and timed mock tests, for one subject (D-133). */
+function SubjectPapers({ subjectId }: { subjectId: string }) {
+  const { t } = useT();
+  const files = useNodeFiles(subjectId);
+  const mocks = useQuery({
+    queryKey: ["mocks", subjectId],
+    queryFn: ({ signal }) => api.mocks(subjectId, signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  if (files.error) return <ErrorState onRetry={() => void files.refetch()} />;
+  if (!files.data) return <Skeleton lines={6} />;
+  const papers = files.data.groups
+    .flatMap((g) => g.items)
+    .filter(isPaper)
+    .sort((a, b) => (a.meta.title ?? "").localeCompare(b.meta.title ?? "", "en", { numeric: true }));
+  const tests = mocks.data ?? [];
+  if (papers.length === 0 && tests.length === 0) return <p className="muted">{t("viewPapersEmpty")}</p>;
+  return (
+    <div className="stack-lg">
+      {papers.length > 0 ? (
+        <section aria-labelledby="papers-list-title">
+          <h2 id="papers-list-title" className="h3">
+            {t("hubPapersTitle")}
+          </h2>
+          <FileList files={papers.map((item) => ({ item }))} />
+        </section>
+      ) : null}
+      {tests.length > 0 ? (
+        <section aria-labelledby="papers-mocks-title">
+          <h2 id="papers-mocks-title" className="h3">
+            {t("navExams")}
+          </h2>
+          <div className="card-grid card-grid--3">
+            {tests.map((mock) => (
+              <MockCard key={mock.id} mock={mock} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
   );
 }
 

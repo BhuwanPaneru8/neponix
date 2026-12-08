@@ -46,6 +46,22 @@ export const RevisionQuery = z.object({
     .pipe(z.array(z.uuid()).min(1).max(10)),
 });
 
+/** Most questions a student-built test can hold (D-133). */
+export const CUSTOM_TEST_MAX = 50;
+
+/**
+ * "Create your own test" (D-133): chapters or whole subjects to draw from (one class at a time) and
+ * how many questions. Questions are mixed across the chosen places, never more than exist.
+ */
+export const CustomTestQuery = z.object({
+  nodes: z
+    .string()
+    .transform((s) => Array.from(new Set(s.split(",").filter(Boolean))))
+    .pipe(z.array(z.uuid()).min(1).max(40)),
+  count: z.coerce.number().int().min(5).max(CUSTOM_TEST_MAX).default(20),
+});
+export type CustomTestQuery = z.infer<typeof CustomTestQuery>;
+
 /** What the student answered. Written items are self-marked, so they only ask to reveal. */
 export const StudentAnswer = z.discriminatedUnion("type", [
   z.object({ type: z.literal("mcq"), choice: z.string().trim().min(1).max(8) }),

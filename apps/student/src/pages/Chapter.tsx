@@ -17,7 +17,9 @@ import { usePageMeta } from "../lib/title.js";
 
 const hasLearning = (t: { counts: { lessons: number; notes: number; examples: number } }) =>
   t.counts.lessons + t.counts.notes + t.counts.examples > 0;
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+/** "1 chapter", "12 chapters"; a missing count (older cached data) reads as 0. */
+const plural = (n: number | undefined, one: string, many: string) =>
+  `${(n ?? 0).toLocaleString("en")} ${n === 1 ? one : many}`;
 
 /** Keeps entries together under the topic they belong to, in syllabus order. */
 function byTopic(entries: readonly ChapterResourceEntry[]) {

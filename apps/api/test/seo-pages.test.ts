@@ -133,6 +133,39 @@ describe("rendered pages (D-084)", () => {
       catalog: async () => ({
         programs: [programObj],
       }),
+      modelPapers: async () => ({
+        programs: [
+          {
+            program: programObj,
+            subjects: [
+              {
+                subject: subjectNode,
+                items: [
+                  {
+                    itemId: "00000000-0000-4000-8000-00000000a001",
+                    versionId: "00000000-0000-4000-8000-00000000b001",
+                    kind: "document" as const,
+                    questionType: null,
+                    role: "resource" as const,
+                    body: {
+                      document: {
+                        assetId: "00000000-0000-4000-8000-00000000c001",
+                        type: "model_paper" as const,
+                        language: "en" as const,
+                        pages: 8,
+                        bytes: 400000,
+                      },
+                    },
+                    meta: { title: "SEE Maths model paper 2082" },
+                    answer: null,
+                    publishedAt: "2026-11-27T00:00:00.000Z",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
       outline: async () => ({
         program: programObj,
         subjects: [
@@ -232,6 +265,20 @@ describe("rendered pages (D-084)", () => {
     expect(exams.noindex).toBe(false);
     expect(exams.title).toBe("Mock tests for SEE and NEB");
     expect(exams.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "CollectionPage"]);
+
+    // The Tests hub and the model papers section are real pages (D-133); the builder is private.
+    const tests = await renderPage(mockLearn, "/tests", "https://neponix.example");
+    expect(tests.status).toBe(200);
+    expect(tests.noindex).toBe(false);
+    expect(tests.body).toContain('href="/tests/create"');
+    expect(tests.body).toContain('href="/classes/see-grade-10"');
+    expect(tests.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "CollectionPage"]);
+    const papers = await renderPage(mockLearn, "/model-papers", "https://neponix.example");
+    expect(papers.status).toBe(200);
+    expect(papers.noindex).toBe(false);
+    expect(papers.body).toContain("SEE Maths model paper 2082");
+    expect(papers.body).toContain("Compulsory Mathematics");
+    expect((await renderPage(mockLearn, "/tests/create", "https://neponix.example")).noindex).toBe(true);
 
     const about = await renderPage(mockLearn, "/about", "https://neponix.example");
     expect(about.status).toBe(200);

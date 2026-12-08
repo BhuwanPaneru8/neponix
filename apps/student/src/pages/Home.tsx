@@ -1,6 +1,6 @@
 import type { CatalogProgram, OutlineNode } from "@elearning/contracts";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { type KeyboardEvent, lazy, Suspense, useRef, useState } from "react";
 import { Link } from "react-router";
 import { SearchBox } from "../components/Shell.js";
 import { TodayCard } from "../components/TodayCard.js";
@@ -29,9 +29,9 @@ const POPULAR: { program: string; subject: string; label: string }[] = [
 ];
 
 const chaptersOf = (s: OutlineNode) => s.children.filter((c) => c.kind === "chapter").length;
-const sum = (nodes: OutlineNode[], key: keyof OutlineNode["counts"]) =>
-  nodes.reduce((n, s) => n + s.counts[key], 0);
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+/** "1 chapter", "12 chapters"; a missing count (older cached data) reads as 0. */
+const plural = (n: number | undefined, one: string, many: string) =>
+  `${(n ?? 0).toLocaleString("en")} ${n === 1 ? one : many}`;
 
 /** The home page for everyone (D-130): pick a class, open a popular subject, or search. */
 export function Home() {
@@ -66,35 +66,42 @@ export function Home() {
   return (
     <>
       <section className="hero">
-        <div className="container">
-          <p className="hero__eyebrow">{t("homeEyebrow")}</p>
-          <h1 className="hero__title">{t("homeTitle")}</h1>
-          <p className="hero__lead">{t("homeLead")}</p>
-          <SearchBox className="hero__search" large />
-          {main.length > 0 ? (
-            <div className="hero__classes">
-              <span className="hero__classes-label">{t("homeChooseClass")}</span>
-              <div className="hero__class-buttons">
-                {[...main]
-                  .sort((a, b) =>
-                    programInfo(a).name.localeCompare(programInfo(b).name, "en", { numeric: true }),
-                  )
-                  .map((p) => (
-                    <Link key={p.id} to={classPath(p.code)} className="button button--secondary hero__class">
-                      {programInfo(p).name}
-                      <span className="hero__class-board">{programInfo(p).board}</span>
-                    </Link>
-                  ))}
+        <div className="container hero__grid">
+          <div className="hero__text">
+            <p className="hero__eyebrow">{t("homeEyebrow")}</p>
+            <h1 className="hero__title">{t("homeTitle")}</h1>
+            <p className="hero__lead">{t("homeLead")}</p>
+            <SearchBox className="hero__search" large />
+            {main.length > 0 ? (
+              <div className="hero__classes">
+                <span className="hero__classes-label">{t("homeChooseClass")}</span>
+                <div className="hero__class-buttons">
+                  {[...main]
+                    .sort((a, b) =>
+                      programInfo(a).name.localeCompare(programInfo(b).name, "en", { numeric: true }),
+                    )
+                    .map((p) => (
+                      <Link
+                        key={p.id}
+                        to={classPath(p.code)}
+                        className="button button--secondary hero__class"
+                      >
+                        {programInfo(p).name}
+                        <span className="hero__class-board">{programInfo(p).board}</span>
+                      </Link>
+                    ))}
+                </div>
               </div>
-            </div>
-          ) : null}
-          {lastTopic ? (
-            <Link to={`/learn/${lastTopic.id}`} className="hero__continue">
-              <span className="hero__continue-label">{t("homeContinue")}</span>
-              <span className="hero__continue-title">{titleOf(lastTopic)}</span>
-              <ArrowRight size={18} aria-hidden />
-            </Link>
-          ) : null}
+            ) : null}
+            {lastTopic ? (
+              <Link to={`/learn/${lastTopic.id}`} className="hero__continue">
+                <span className="hero__continue-label">{t("homeContinue")}</span>
+                <span className="hero__continue-title">{titleOf(lastTopic)}</span>
+                <ArrowRight size={18} aria-hidden />
+              </Link>
+            ) : null}
+          </div>
+          <HeroShots />
         </div>
       </section>
 
@@ -127,20 +134,13 @@ export function Home() {
         </section>
       ) : null}
 
-      <section className="block" aria-labelledby="classes-title">
-        <div className="container">
-          <header className="block__head block__head--center">
-            <h2 id="classes-title" className="block__title">
-              {t("homeClassesTitle")}
-            </h2>
-          </header>
-          <div className="card-grid card-grid--3">
-            {main.map((p) => (
-              <ClassTile key={p.id} program={p} subjects={outlineOf(p.code)?.subjects} />
-            ))}
-          </div>
-        </div>
-      </section>
+      <ClassDirectory
+        programs={[...main]
+          .sort((a, b) => programInfo(a).name.localeCompare(programInfo(b).name, "en", { numeric: true }))
+          .concat(more)}
+        outlineOf={outlineOf}
+        preferred={prefs.curriculumId}
+      />
 
       {popular.length > 0 ? (
         <section className="block block--soft" aria-labelledby="popular-title">
@@ -186,13 +186,13 @@ export function Home() {
             <ResourceTile
               title={t("homeResPapers")}
               text={t("homeResPapersText")}
-              to={main[0] ? `${classPath(main[0].code)}#model-papers` : "/subjects"}
+              to="/model-papers"
               link={t("homeResPapersLink")}
             />
             <ResourceTile
               title={t("homeResPractice")}
               text={t("homeResPracticeText")}
-              to="/practice"
+              to="/tests"
               link={t("homeResPracticeLink")}
             />
             <ResourceTile
@@ -254,27 +254,159 @@ export function Home() {
   );
 }
 
-function ClassTile({ program, subjects }: { program: CatalogProgram; subjects: OutlineNode[] | undefined }) {
-  const { t } = useT();
-  const info = programInfo(program);
+/** A 1×1 clear GIF: phones keep this instead of downloading the screenshots. */
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+/**
+ * Real screens of Neponix beside the hero on wide screens only (D-130): a chapter page in a plain
+ * browser frame, with a page of the notes over its corner. Phones never download them.
+ */
+function HeroShots() {
   return (
-    <Link to={classPath(program.code)} className="tile">
-      <span className="tile__kicker">{info.board}</span>
-      <span className="tile__title">{info.name}</span>
-      <span className="tile__text">{info.blurb}</span>
-      {subjects ? (
-        <span className="tile__meta">
-          <span>{plural(subjects.length, "subject", "subjects")}</span>
-          {sum(subjects, "resources") > 0 ? (
-            <span>{plural(sum(subjects, "resources"), "PDF", "PDFs")}</span>
-          ) : null}
-          {sum(subjects, "practice") > 0 ? (
-            <span>{plural(sum(subjects, "practice"), "question", "questions")}</span>
-          ) : null}
+    <div className="hero__shots" aria-hidden>
+      <figure className="shot shot--main">
+        <span className="shot__bar">
+          <span />
+          <span />
+          <span />
         </span>
-      ) : null}
-      <span className="tile__link">{t("homeOpenClass", { name: info.name })}</span>
-    </Link>
+        <picture>
+          <source media="(min-width: 1100px)" srcSet="/showcase/hero-chapter.webp" />
+          <img src={BLANK} alt="" width={1200} height={750} decoding="async" />
+        </picture>
+      </figure>
+      <figure className="shot shot--note">
+        <picture>
+          <source media="(min-width: 1100px)" srcSet="/showcase/hero-note.webp" />
+          <img src={BLANK} alt="" width={720} height={372} decoding="async" />
+        </picture>
+      </figure>
+    </div>
+  );
+}
+
+/**
+ * "Choose your class" (kept from the first home page, D-130): one tab per class, and every subject of
+ * the chosen class with its chapters and topics, each a step away from its own page.
+ */
+function ClassDirectory({
+  programs,
+  outlineOf,
+  preferred,
+}: {
+  programs: CatalogProgram[];
+  outlineOf: (code: string) => { subjects: OutlineNode[] } | undefined;
+  preferred: string | null;
+}) {
+  const { t } = useT();
+  const initial = programs.find((p) => p.curriculumId === preferred) ?? programs[0];
+  const [code, setCode] = useState<string | undefined>(initial?.code);
+  const tabs = useRef<HTMLDivElement>(null);
+  const current = programs.find((p) => p.code === code) ?? programs[0];
+  if (!current) return null;
+  const info = programInfo(current);
+  const subjects = outlineOf(current.code)?.subjects;
+  const topicsOf = (s: OutlineNode) =>
+    s.children.reduce((n, c) => n + (c.kind === "chapter" ? c.children.length : 1), 0);
+
+  // Arrow keys move between tabs, as screen-reader users expect of a tab list.
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const i = programs.findIndex((p) => p.code === current.code);
+    const next = programs[(i + (e.key === "ArrowRight" ? 1 : -1) + programs.length) % programs.length];
+    if (!next) return;
+    setCode(next.code);
+    tabs.current?.querySelector<HTMLButtonElement>(`[data-code="${next.code}"]`)?.focus();
+  };
+
+  return (
+    <section className="block" aria-labelledby="directory-title">
+      <div className="container">
+        <header className="block__head">
+          <h2 id="directory-title" className="block__title">
+            {t("homeClassesTitle")}
+          </h2>
+          <p className="block__lead">{t("homeDirectoryLead")}</p>
+        </header>
+        <div
+          className="directory-tabs"
+          role="tablist"
+          aria-label={t("homeClassesTitle")}
+          ref={tabs}
+          onKeyDown={onKey}
+        >
+          {programs.map((p) => {
+            const selected = p.code === current.code;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="tab"
+                id={`tab-${p.code}`}
+                data-code={p.code}
+                aria-selected={selected}
+                aria-controls="directory-panel"
+                tabIndex={selected ? 0 : -1}
+                className="directory-tabs__tab"
+                onClick={() => setCode(p.code)}
+              >
+                {programInfo(p).name}
+              </button>
+            );
+          })}
+        </div>
+        <div
+          id="directory-panel"
+          role="tabpanel"
+          aria-labelledby={`tab-${current.code}`}
+          className="directory"
+        >
+          {subjects ? (
+            <ul className="directory__grid">
+              {subjects.map((s) => (
+                <li key={s.id}>
+                  <Link to={`/subjects/${s.id}`} className="directory__row">
+                    <span className="directory__name">{shortName(titleOf(s))}</span>
+                    {s.titleNe ? (
+                      <span className="directory__ne" lang="ne">
+                        {shortName(s.titleNe)}
+                      </span>
+                    ) : null}
+                    <span className="directory__meta">
+                      {chaptersOf(s) + topicsOf(s) > 0
+                        ? [
+                            plural(chaptersOf(s), "chapter", "chapters"),
+                            plural(topicsOf(s), "topic", "topics"),
+                            ...(s.counts.resources > 0 ? [plural(s.counts.resources, "PDF", "PDFs")] : []),
+                          ].join(" · ")
+                        : t("comingSoon")}
+                    </span>
+                    <ArrowRight size={18} aria-hidden className="directory__go" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="skeleton-group">
+              <div className="skeleton" />
+              <div className="skeleton" />
+            </div>
+          )}
+          <p className="directory__all directory__links">
+            <Link to={classPath(current.code)} className="text-link">
+              {t("homeOpenClass", { name: info.name })} →
+            </Link>
+            <Link to={`/model-papers?class=${encodeURIComponent(current.code)}`} className="text-link">
+              {t("homeClassPapers", { name: info.name })} →
+            </Link>
+            <Link to={`/tests?class=${encodeURIComponent(current.code)}`} className="text-link">
+              {t("homeClassTests", { name: info.name })} →
+            </Link>
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -48,6 +48,16 @@ export function useChapter(id: string) {
   });
 }
 
+/** Every file under a subject, grouped by chapter, for its "PDF notes & papers" tab (D-130). */
+export function useNodeFiles(id: string, enabled = true) {
+  return useQuery({
+    queryKey: ["node-files", id],
+    queryFn: ({ signal }) => api.nodeFiles(id, signal),
+    staleTime: 5 * 60_000,
+    enabled: enabled && id !== "",
+  });
+}
+
 /** One file's own page (D-083). */
 export function useFilePage(id: string) {
   return useQuery({

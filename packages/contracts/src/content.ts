@@ -179,6 +179,9 @@ export function submitProblems(
     const ids = (body.options ?? []).map((o) => o.id);
     if (ids.length < 2) problems.push("Add at least two options");
     if (new Set(ids).size !== ids.length) problems.push("Option ids must be unique");
+    // The published shape only allows these (D-133); anything else would fail when served.
+    if (ids.some((id) => !/^[a-z0-9]{1,8}$/.test(id)))
+      problems.push("Option ids must be lowercase letters or digits (a, b, c, d)");
     if (!ids.includes(answer.correct)) problems.push("Mark one of the options as correct");
     if (
       (body.options ?? []).some((o) => ![...(o.ne ?? []), ...(o.en ?? [])].some((n) => n.v.trim().length > 0))

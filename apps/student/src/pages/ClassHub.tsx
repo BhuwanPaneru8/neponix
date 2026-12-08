@@ -1,5 +1,6 @@
 import type { OutlineNode } from "@elearning/contracts";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { ArrowRight } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
 import { Breadcrumbs, ErrorState, NotFound, Skeleton } from "../components/ui.js";
@@ -12,7 +13,9 @@ import { usePageMeta } from "../lib/title.js";
 import { MockCard } from "./Exams.js";
 import { SubjectCard } from "./Home.js";
 
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+/** "1 chapter", "12 chapters"; a missing count (older cached data) reads as 0. */
+const plural = (n: number | undefined, one: string, many: string) =>
+  `${(n ?? 0).toLocaleString("en")} ${n === 1 ? one : many}`;
 const sum = (nodes: OutlineNode[], key: keyof OutlineNode["counts"]) =>
   nodes.reduce((n, s) => n + s.counts[key], 0);
 
@@ -92,6 +95,10 @@ export function ClassHub() {
     .map((subject) => ({ subject, chapters: subject.children.filter((c) => c.counts.practice > 0) }))
     .filter((g) => g.chapters.length > 0);
   const isMine = prefs.curriculumId === program.curriculumId;
+  const topicsTotal = subjects.reduce(
+    (n, s) => n + s.children.reduce((m, c) => m + (c.kind === "chapter" ? c.children.length : 1), 0),
+    0,
+  );
 
   return (
     <>
@@ -141,16 +148,66 @@ export function ClassHub() {
       </div>
 
       <div className="container stack-lg page-body">
-        <section aria-labelledby="subjects-title">
+        <div className="ways">
+          <a href="#learn" className="tile tile--outline ways__tile">
+            <span className="tile__kicker">{plural(topicsTotal, "topic", "topics")}</span>
+            <span className="tile__title tile__title--sm">{t("waysLearnTitle")}</span>
+            <span className="tile__text">{t("waysLearnText")}</span>
+            <span className="tile__link">{t("waysLearnLink")}</span>
+          </a>
+          <a href="#notes" className="tile tile--outline ways__tile">
+            <span className="tile__kicker">{plural(sum(subjects, "resources"), "PDF", "PDFs")}</span>
+            <span className="tile__title tile__title--sm">{t("waysNotesTitle")}</span>
+            <span className="tile__text">{t("waysNotesText")}</span>
+            <span className="tile__link">{t("waysNotesLink")}</span>
+          </a>
+        </div>
+
+        <section id="learn" aria-labelledby="subjects-title">
           <h2 id="subjects-title" className="h2">
-            {t("navSubjects")}
+            {t("waysLearnTitle")}
           </h2>
+          <p className="h2-lead">{t("viewLearnLead")}</p>
           <div className="card-grid card-grid--3">
             {subjects.map((subject) => (
               <SubjectCard key={subject.id} subject={subject} done={done} />
             ))}
           </div>
         </section>
+
+        {sum(subjects, "resources") > 0 ? (
+          <section id="notes" aria-labelledby="notes-title">
+            <h2 id="notes-title" className="h2">
+              {t("waysNotesTitle")}
+            </h2>
+            <p className="h2-lead">{t("waysNotesText")}</p>
+            <ul className="list">
+              {subjects
+                .filter((s) => s.counts.resources > 0)
+                .map((s) => (
+                  <li key={s.id}>
+                    <Link to={`/subjects/${s.id}?view=notes`} className="list-row">
+                      <span className="file-row__icon" aria-hidden>
+                        PDF
+                      </span>
+                      <span className="list-row__body">
+                        <span className="list-row__title">{shortName(titleOf(s))}</span>
+                        <span className="list-row__sub">
+                          {plural(s.counts.resources, "PDF", "PDFs")} ·{" "}
+                          {plural(
+                            s.children.filter((c) => c.kind === "chapter").length,
+                            "chapter",
+                            "chapters",
+                          )}
+                        </span>
+                      </span>
+                      <ArrowRight size={18} aria-hidden className="list-row__end" />
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ) : null}
 
         {modelPapers.length > 0 ? (
           <section id="model-papers" aria-labelledby="papers-title">

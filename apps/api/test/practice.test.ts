@@ -208,4 +208,36 @@ describe.skipIf(!testDatabaseUrl)("practice API (P-01–P-04)", () => {
       400,
     );
   });
+
+  it("builds a student's own test from chosen chapters, mixed across them, without keys (D-133)", async () => {
+    const { t1, t2 } = await setup();
+    for (const title of ["A1", "A2", "A3", "A4"]) await published(t1.id, mcq(title));
+    await published(t2.id, mcq("B1"));
+    const res = await app.inject({
+      method: "GET",
+      url: `/v1/practice/custom?nodes=${t1.id},${t2.id}&count=5`,
+    });
+    expect(res.statusCode).toBe(200);
+    const titles: string[] = res.json().questions.map((q: { meta: { title: string } }) => q.meta.title);
+    expect(titles).toHaveLength(5);
+    // The small topic still gets its question, in the first round.
+    expect(titles.slice(0, 2)).toContain("B1");
+    expect(new Set(titles).size).toBe(5);
+    expect(JSON.stringify(res.json())).not.toContain("Count again");
+    // Never more than exist; asking for fewer than 5 or more than 50 is refused.
+    const small = await app.inject({ method: "GET", url: `/v1/practice/custom?nodes=${t2.id}&count=20` });
+    expect(small.json().questions).toHaveLength(1);
+    expect(
+      (await app.inject({ method: "GET", url: `/v1/practice/custom?nodes=${t1.id}&count=51` })).statusCode,
+    ).toBe(400);
+    expect((await app.inject({ method: "GET", url: "/v1/practice/custom?nodes=bad" })).statusCode).toBe(400);
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/v1/practice/custom?nodes=00000000-0000-4000-8000-000000000999",
+        })
+      ).statusCode,
+    ).toBe(404);
+  });
 });

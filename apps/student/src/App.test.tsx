@@ -346,8 +346,8 @@ describe("navigation", () => {
     const user = userEvent.setup();
     render(<App initialPath="/" />);
     await screen.findByRole("heading", { name: "Your learning" });
-    await user.click(screen.getAllByRole("link", { name: "Practice" })[0] as HTMLElement);
-    expect(await screen.findByRole("heading", { level: 1, name: "Practice" })).toBeTruthy();
+    await user.click(screen.getAllByRole("link", { name: "Tests" })[0] as HTMLElement);
+    expect(await screen.findByRole("heading", { level: 1, name: "Tests" })).toBeTruthy();
     await user.click(screen.getAllByRole("link", { name: /Neponix, Home/ })[0] as HTMLElement);
     expect(await screen.findByRole("heading", { name: "Your learning" })).toBeTruthy();
   });
@@ -488,7 +488,11 @@ describe("class hub (D-072)", () => {
     expect(screen.getByText("Syllabus 2078")).toBeTruthy();
     expect(screen.getByText("2 subjects")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make this my class" })).toBeTruthy();
-    const subjects = screen.getByRole("region", { name: "Subjects" });
+    // Two ways to study (D-130): topic-by-topic learning first, PDFs beside it.
+    expect(
+      screen.getByRole("link", { name: /Learn topic by topic.*Start learning/ }).getAttribute("href"),
+    ).toBe("#learn");
+    const subjects = screen.getByRole("region", { name: "Learn topic by topic" });
     expect(
       within(subjects)
         .getByRole("link", { name: /Compulsory Mathematics/ })
@@ -499,6 +503,91 @@ describe("class hub (D-072)", () => {
     expect(sets.getAttribute("href")).toBe(`/practice/${ids.sets}`);
     expect(within(sets).getByText("3 questions")).toBeTruthy();
     expect(document.title).toBe("Class 10 (SEE) notes, model papers and practice · Neponix");
+  });
+
+  it("lists every class's subjects on Home, one tab per class (D-130)", async () => {
+    const user = userEvent.setup();
+    render(<App initialPath="/" />);
+    const tablist = await screen.findByRole("tablist", { name: "Choose your class" });
+    const tab = within(tablist).getByRole("tab", { name: "Class 10" });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    await user.click(tab);
+    const panel = screen.getByRole("tabpanel");
+    expect(
+      within(panel)
+        .getByRole("link", { name: /Compulsory Mathematics/ })
+        .getAttribute("href"),
+    ).toBe(`/subjects/${ids.maths}`);
+    expect(
+      within(panel)
+        .getByRole("link", { name: /Open Class 10/ })
+        .getAttribute("href"),
+    ).toBe("/classes/see-grade-10");
+  });
+
+  it("shows a subject's PDFs by chapter in its own tab (D-130)", async () => {
+    onboard();
+    const base = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === `/v1/nodes/${ids.maths}/files`)
+        return Response.json({
+          groups: [
+            {
+              node: strip(sets),
+              items: [docItem("Sets formula sheet", "formula_sheet", "00000000-0000-4000-8000-0000000000f1")],
+            },
+          ],
+        });
+      return (base as typeof fetch)(input, init);
+    });
+    render(<App initialPath={`/subjects/${ids.maths}?view=notes`} />);
+    const tabs = await screen.findByRole("navigation", { name: "Ways to study this subject" });
+    expect(within(tabs).getByRole("link", { name: /Notes/ }).getAttribute("aria-current")).toBe("page");
+    const group = await screen.findByRole("region", { name: /Chapter 1\s*Sets/ });
+    expect(
+      within(group)
+        .getByRole("link", { name: /Sets formula sheet/ })
+        .getAttribute("href"),
+    ).toMatch(/^\/files\//);
+  });
+
+  it("lists a subject's model papers and timed mock tests in the Papers tab (D-133)", async () => {
+    onboard();
+    const base = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === `/v1/nodes/${ids.maths}/files`)
+        return Response.json({
+          groups: [
+            {
+              node: strip(maths),
+              items: [
+                docItem("SEE Maths model paper 2082", "model_paper", "00000000-0000-4000-8000-0000000000f2"),
+                docItem("Sets formula sheet", "formula_sheet", "00000000-0000-4000-8000-0000000000f1"),
+              ],
+            },
+          ],
+        });
+      return (base as typeof fetch)(input, init);
+    });
+    render(<App initialPath={`/subjects/${ids.maths}?view=papers`} />);
+    const tabs = await screen.findByRole("navigation", { name: "Ways to study this subject" });
+    expect(
+      within(tabs)
+        .getByRole("link", { name: /Model papers/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    expect(await screen.findByRole("link", { name: /SEE Maths model paper 2082/ })).toBeTruthy();
+    // Notes stay in the Notes tab.
+    expect(screen.queryByRole("link", { name: /Sets formula sheet/ })).toBeNull();
+  });
+
+  it("offers whole-subject practice and a custom test in the Practice tab (D-133)", async () => {
+    onboard();
+    render(<App initialPath={`/subjects/${ids.maths}?view=practice`} />);
+    await screen.findByRole("navigation", { name: "Ways to study this subject" });
+    const builds = await screen.findAllByRole("link", { name: /Create your own test/ });
+    expect(builds.map((a) => a.getAttribute("href"))).toContain(`/tests/create?subject=${ids.maths}`);
+    expect((await screen.findAllByRole("link", { name: /Sets/ })).length).toBeGreaterThan(0);
   });
 
   it("shows not found for a class that doesn't exist", async () => {

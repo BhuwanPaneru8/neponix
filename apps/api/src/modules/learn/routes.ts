@@ -6,9 +6,12 @@ import {
   CheckResult,
   ContentReportCreated,
   CreateContentReport,
+  CustomTestQuery,
   FilePage,
   FileSearch,
   FileSearchQuery,
+  ModelPapers,
+  NodeFiles,
   NodePage,
   Outline,
   PracticeItemsQuery,
@@ -60,6 +63,9 @@ export function learnRoutes(
       (req) => service.chapterResources(req.params.id),
     );
 
+    app.get("/nodes/:id/files", { schema: { tags, params: IdParam, response: { 200: NodeFiles } } }, (req) =>
+      service.nodeFiles(req.params.id),
+    );
     app.get("/files/:id", { schema: { tags, params: IdParam, response: { 200: FilePage } } }, (req) =>
       service.filePage(req.params.id),
     );
@@ -78,6 +84,14 @@ export function learnRoutes(
       "/nodes/:id/practice",
       { schema: { tags, params: IdParam, response: { 200: PracticeSet } } },
       (req) => service.practiceSet(req.params.id),
+    );
+    app.get(
+      "/practice/custom",
+      { schema: { tags, querystring: CustomTestQuery, response: { 200: PracticeSet } } },
+      (req) => service.customTest(req.query.nodes, req.query.count),
+    );
+    app.get("/model-papers", { schema: { tags, response: { 200: ModelPapers } } }, () =>
+      service.modelPapers(),
     );
     app.get(
       "/practice/revision",

@@ -708,17 +708,36 @@ export function createContentService(db: Database, deps: ContentDeps) {
 
     /** Every published document, with the nodes it is placed on in placement order (D-085). */
     publishedDocuments: async (): Promise<
-      { itemId: string; body: ItemBody; meta: ItemMeta; nodeIds: string[] }[]
+      {
+        itemId: string;
+        versionId: string;
+        body: ItemBody;
+        meta: ItemMeta;
+        publishedAt: string;
+        nodeIds: string[];
+      }[]
     > => {
-      const byItem = new Map<string, { itemId: string; body: ItemBody; meta: ItemMeta; nodeIds: string[] }>();
+      const byItem = new Map<
+        string,
+        {
+          itemId: string;
+          versionId: string;
+          body: ItemBody;
+          meta: ItemMeta;
+          publishedAt: string;
+          nodeIds: string[];
+        }
+      >();
       for (const row of await repo.publishedDocuments(db.orm)) {
         const doc = byItem.get(row.itemId);
         if (doc) doc.nodeIds.push(row.nodeId);
         else
           byItem.set(row.itemId, {
             itemId: row.itemId,
+            versionId: row.versionId,
             body: row.body as ItemBody,
             meta: row.meta as ItemMeta,
+            publishedAt: (row.publishedAt ?? new Date(0)).toISOString(),
             nodeIds: [row.nodeId],
           });
       }

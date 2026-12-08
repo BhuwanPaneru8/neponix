@@ -34,7 +34,10 @@ export interface RenderedPage {
   image?: { path: string; width: number; height: number; alt: string };
 }
 
-type Learn = Pick<LearnService, "catalog" | "outline" | "nodePage" | "chapterResources" | "filePage">;
+type Learn = Pick<
+  LearnService,
+  "catalog" | "outline" | "nodePage" | "chapterResources" | "filePage" | "modelPapers"
+>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -112,7 +115,7 @@ const section = (heading: string, html: string) =>
  * The site's main menu, the same on every rendered page (D-130), so search engines see one clear
  * structure: the class pages, practice and mock tests. Google builds sitelinks from links like these.
  */
-const SITE_NAV = `<header><nav aria-label="Main menu"><a href="/">Neponix</a> <a href="/classes/see-grade-10">Class 10 (SEE)</a> <a href="/classes/neb-grade-11">Class 11 (NEB)</a> <a href="/classes/neb-grade-12">Class 12 (NEB)</a> <a href="/practice">Practice</a> <a href="/exams">Mock tests</a> <a href="/subjects">All classes</a></nav></header>`;
+const SITE_NAV = `<header><nav aria-label="Main menu"><a href="/">Neponix</a> <a href="/classes/see-grade-10">Class 10 (SEE)</a> <a href="/classes/neb-grade-11">Class 11 (NEB)</a> <a href="/classes/neb-grade-12">Class 12 (NEB)</a> <a href="/model-papers">Model papers</a> <a href="/tests">Tests</a> <a href="/exams">Mock tests</a> <a href="/subjects">All classes</a></nav></header>`;
 
 const article = (crumbs: string, h1: string, sub: string, content: string) =>
   `<div class="ssr">${SITE_NAV}${crumbs}<main><article><h1>${escapeHtml(h1)}</h1>${
@@ -391,6 +394,98 @@ async function examsPage(learn: Learn, siteUrl: string): Promise<RenderedPage> {
       "Mock tests",
       subtitle,
       section("Programs & Exam Tracks · परीक्षा तथा कार्यक्रमहरू", programLinks),
+    ),
+  };
+}
+
+/** `/tests` (D-133): every way to practise, then practice by class. */
+async function testsPage(learn: Learn, siteUrl: string): Promise<RenderedPage> {
+  const { programs } = await learn.catalog();
+  const crumbs = breadcrumbs([{ name: "Tests", href: "/tests" }], siteUrl);
+  const description = clip(
+    "Free practice tests for Class 10 (SEE), Class 11 and Class 12 (NEB): chapter-wise questions with answers checked and explained, timed mock tests, model papers, and tests you build yourself.",
+  );
+  return {
+    status: 200,
+    title: "Practice tests for Class 10, 11 and 12",
+    description,
+    path: "/tests",
+    noindex: false,
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: "Neponix tests",
+        description,
+        url: `${siteUrl}/tests`,
+        inLanguage: ["en", "ne"],
+        isAccessibleForFree: true,
+        provider: { "@type": "EducationalOrganization", name: "Neponix", url: siteUrl },
+      },
+    ],
+    body: article(
+      crumbs.html,
+      "Tests",
+      "Practise by chapter, take a timed mock test, or build a test of your own.",
+      section(
+        "Ways to practise",
+        linkList([
+          { href: "/tests/create", text: "Create your own test: pick chapters, questions and a time limit" },
+          { href: "/exams", text: "Timed mock tests on the board's pattern" },
+          { href: "/model-papers", text: "Model papers with solutions" },
+        ]),
+      ) +
+        section(
+          "Practise by class",
+          linkList(programs.map((p) => ({ href: classHref(p), text: `${p.nameEn} (${p.nameNe})` }))),
+        ),
+    ),
+  };
+}
+
+/** `/model-papers` (D-133): every model paper, by class and subject. */
+async function modelPapersPage(learn: Learn, siteUrl: string): Promise<RenderedPage> {
+  const { programs } = await learn.modelPapers();
+  const crumbs = breadcrumbs([{ name: "Model papers", href: "/model-papers" }], siteUrl);
+  const description = clip(
+    "Model question papers with solutions for SEE Class 10 and NEB Class 11 and 12, arranged by class and subject. Free to read on Neponix.",
+  );
+  const sections = programs.map(({ program, subjects }) =>
+    section(
+      program.nameEn,
+      subjects
+        .map(
+          ({ subject, items }) =>
+            `<h3>${escapeHtml(subject.titleEn ?? subject.titleNe)}</h3>${fileLinks(items)}`,
+        )
+        .join(""),
+    ),
+  );
+  return {
+    status: 200,
+    title: "Model papers for Class 10, 11 and 12",
+    description,
+    path: "/model-papers",
+    noindex: false,
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: "Neponix model papers",
+        description,
+        url: `${siteUrl}/model-papers`,
+        inLanguage: ["en", "ne"],
+        isAccessibleForFree: true,
+        provider: { "@type": "EducationalOrganization", name: "Neponix", url: siteUrl },
+      },
+    ],
+    body: article(
+      crumbs.html,
+      "Model papers",
+      "Board-style model question papers with full solutions, arranged by class and subject.",
+      sections.join(""),
     ),
   };
 }
@@ -705,6 +800,8 @@ export async function renderPage(learn: Learn, rawPath: string, siteUrl: string)
   try {
     if (path === "/" || path === "/subjects") return await classesPage(learn, path, base);
     if (path === "/exams") return await examsPage(learn, base);
+    if (path === "/tests") return await testsPage(learn, base);
+    if (path === "/model-papers") return await modelPapersPage(learn, base);
     const [, section, rawId, extra] = path.split("/");
     if (extra !== undefined || !rawId) return NOT_FOUND;
     let id: string;

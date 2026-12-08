@@ -43,6 +43,7 @@ import {
   saveMockAttempt,
   secondsLeft,
 } from "../lib/mock-attempt.js";
+import { fairOrder } from "../lib/options.js";
 import { topicsInOrder } from "../lib/outline.js";
 import { finishSession, recordResponse, startSession } from "../lib/practice.js";
 import { usePageMeta } from "../lib/title.js";
@@ -86,7 +87,7 @@ export function MockRunner() {
           <button
             type="button"
             className="icon-button"
-            onClick={() => navigate("/practice")}
+            onClick={() => navigate("/tests")}
             aria-label={t("close")}
           >
             <X size={22} aria-hidden />
@@ -103,7 +104,7 @@ export function MockRunner() {
           <button
             type="button"
             className="icon-button"
-            onClick={() => navigate("/practice")}
+            onClick={() => navigate("/tests")}
             aria-label={t("close")}
           >
             <X size={22} aria-hidden />
@@ -124,7 +125,7 @@ export function MockRunner() {
           <button
             type="button"
             className="icon-button"
-            onClick={() => navigate("/practice")}
+            onClick={() => navigate("/tests")}
             aria-label={t("close")}
           >
             <X size={22} aria-hidden />
@@ -299,7 +300,7 @@ function MockExamSession({
           <button
             type="button"
             className="icon-button"
-            onClick={() => navigate("/practice")}
+            onClick={() => navigate("/tests")}
             aria-label={t("close")}
           >
             <X size={22} aria-hidden />
@@ -454,7 +455,7 @@ function MockExamSession({
           {question.questionType === "mcq" ? (
             <fieldset className="answers">
               <legend className="visually-hidden">{t("yourAnswer")}</legend>
-              {(question.body.options ?? []).map((o, i) => {
+              {fairOrder(question.body.options, `${sessionId}:${question.versionId}`).map((o, i) => {
                 const isChosen = mcqChoices[question.versionId] === o.id;
                 const option = pick(o, shown);
                 return (
@@ -561,7 +562,7 @@ function MockExamSession({
           text={`${t("mockAnsweredOf", { n: answeredCount, total: questions.length })} ${t("mockLeaveSaved")}`}
           confirm={t("leave")}
           cancel={t("stay")}
-          onConfirm={() => navigate("/practice")}
+          onConfirm={() => navigate("/tests")}
           onCancel={() => setLeaving(false)}
         />
       ) : null}
@@ -853,7 +854,7 @@ function MockResults({
               <RotateCcw size={18} aria-hidden /> {t("practiceMistakes")}
             </Link>
           ) : null}
-          <Link to="/practice" className="button button--ghost button--block">
+          <Link to="/tests" className="button button--ghost button--block">
             {t("backToPractice")}
           </Link>
         </div>

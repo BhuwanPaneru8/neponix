@@ -27,6 +27,8 @@ describe("sitemap and robots.txt (D-068)", () => {
     expect(paths).toEqual([
       "/",
       "/subjects",
+      "/tests",
+      "/model-papers",
       "/exams",
       "/about",
       "/privacy",

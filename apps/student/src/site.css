@@ -1816,3 +1816,342 @@ select {
   border-radius: var(--radius-xl);
   box-shadow: none;
 }
+
+/* Home hero: real screens of Neponix on wide screens (D-130) */
+.hero__shots {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: var(--space-12);
+    align-items: center;
+  }
+  .hero__title {
+    font-size: clamp(2.75rem, 1.6rem + 2.4vw, 3.75rem);
+  }
+  .hero__shots {
+    display: block;
+    position: relative;
+    padding: 0 0 72px 40px;
+  }
+}
+.shot {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow:
+    0 1px 2px rgb(20 20 24 / 0.04),
+    0 24px 48px -24px rgb(20 20 24 / 0.18);
+}
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.shot__bar {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-soft);
+}
+.shot__bar span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+.shot--main {
+  transform: perspective(1600px) rotateY(-4deg);
+  transform-origin: left center;
+}
+.shot--note {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 58%;
+  border-radius: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot--main {
+    transform: none;
+  }
+}
+
+/* Home: "Choose your class" directory with class tabs (D-130) */
+.directory-tabs {
+  display: flex;
+  gap: var(--space-6);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-2);
+}
+.directory-tabs::-webkit-scrollbar {
+  display: none;
+}
+.directory-tabs__tab {
+  flex: none;
+  padding: var(--space-3) 2px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.directory-tabs__tab:hover {
+  color: var(--color-text);
+}
+.directory-tabs__tab[aria-selected="true"] {
+  border-bottom-color: var(--color-text);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+.directory__grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  column-gap: var(--space-10);
+}
+@media (min-width: 720px) {
+  .directory__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .directory__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.directory__grid > li {
+  border-bottom: 1px solid var(--color-border);
+}
+.directory__row {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-5) var(--space-10) var(--space-5) 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.directory__name {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.015em;
+}
+.directory__ne {
+  color: var(--color-text-muted);
+  font-size: var(--text-md);
+}
+.directory__meta {
+  margin-top: var(--space-2);
+  color: var(--color-text-subtle);
+  font-size: var(--text-sm);
+}
+.directory__go {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--color-text-subtle);
+  transition: translate var(--duration-fast) var(--ease-out);
+}
+.directory__row:hover .directory__name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.directory__row:hover .directory__go {
+  translate: 4px -50%;
+  color: var(--color-text);
+}
+.directory__all {
+  margin-top: var(--space-6);
+}
+
+/* Subject page: two ways to study (D-130) */
+.view-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.view-tabs__tab {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.view-tabs__tab:hover {
+  border-color: var(--color-border-strong);
+}
+.view-tabs__tab[aria-current="page"] {
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
+}
+.view-tabs__name {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+}
+.view-tabs__count {
+  font-size: var(--text-sm);
+  color: var(--color-text-subtle);
+}
+@media (min-width: 768px) {
+  .view-tabs {
+    max-width: 640px;
+  }
+  .view-tabs__name {
+    font-size: var(--text-lg);
+  }
+}
+.stack-lg > .view-tabs + section {
+  margin-top: var(--space-8);
+}
+.notes-group__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.notes-group__num {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-subtle);
+}
+.notes-group__title a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+.notes-group__title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Class page: the two ways to study (D-130) */
+.ways {
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 768px) {
+  .ways {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.ways__tile {
+  min-height: 0;
+}
+
+/* Subject hub: four tabs (D-133) */
+.view-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 768px) {
+  .view-tabs {
+    max-width: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Tests: the test builder and the countdown (D-133) */
+.pills--wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.builder {
+  display: grid;
+  gap: var(--space-8);
+  max-width: 820px;
+}
+.builder__step {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.builder__label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+.builder__chapter {
+  cursor: pointer;
+}
+.builder__chapter input {
+  flex: none;
+}
+.builder__hint {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-subtle);
+}
+.builder__go {
+  padding-top: var(--space-2);
+}
+.focus__timer {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-sunken);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.focus__timer--low {
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}
+.directory__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+}
+
+/* Tests: the learner's mistakes to retry (P-05, D-133) */
+.mistakes {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+}
+.mistakes__title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.mistakes__sub {
+  margin: 0;
+  color: var(--color-text-subtle);
+}
+.mistakes__list {
+  justify-self: stretch;
+}
+.mistakes__list .list-row {
+  min-height: 48px;
+}
+.mistakes__preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

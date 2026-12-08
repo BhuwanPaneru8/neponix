@@ -11,7 +11,16 @@ export interface SitemapEntry {
 }
 
 /** Pages that are personal or have no lasting content; never in search results (charter Part H). */
-export const PRIVATE_PATHS = ["/me", "/account", "/progress", "/practice/", "/mocks/", "/search", "/welcome"];
+export const PRIVATE_PATHS = [
+  "/me",
+  "/account",
+  "/progress",
+  "/practice/",
+  "/mocks/",
+  "/search",
+  "/welcome",
+  "/tests/create",
+];
 
 const hasLearning = (n: OutlineNode) => n.counts.lessons + n.counts.notes + n.counts.examples > 0;
 
@@ -35,6 +44,8 @@ export function sitemapEntries(
   const entries: SitemapEntry[] = [
     { path: "/", priority: 1, changefreq: "weekly" },
     { path: "/subjects", priority: 0.9, changefreq: "weekly" },
+    { path: "/tests", priority: 0.8, changefreq: "weekly" },
+    { path: "/model-papers", priority: 0.8, changefreq: "weekly" },
     { path: "/exams", priority: 0.7, changefreq: "weekly" },
     { path: "/about", priority: 0.4, changefreq: "monthly" },
     { path: "/privacy", priority: 0.3, changefreq: "monthly" },

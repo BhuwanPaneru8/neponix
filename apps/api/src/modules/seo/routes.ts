@@ -30,7 +30,7 @@ export function indexHtmlFromUrl(url: string, ttlMs = 60_000): () => Promise<str
 export function seoRoutes(
   learn: Pick<
     LearnService,
-    "catalog" | "outline" | "nodePage" | "chapterResources" | "filePage" | "publicFiles"
+    "catalog" | "outline" | "nodePage" | "chapterResources" | "filePage" | "publicFiles" | "modelPapers"
   >,
   siteUrl: string,
   options: { loadIndexHtml?: () => Promise<string> } = {},

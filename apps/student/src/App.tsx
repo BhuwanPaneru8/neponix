@@ -1,6 +1,13 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { createBrowserRouter, createMemoryRouter, Link, Outlet, type RouteObject } from "react-router";
+import {
+  createBrowserRouter,
+  createMemoryRouter,
+  Link,
+  Navigate,
+  Outlet,
+  type RouteObject,
+} from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { Shell } from "./components/Shell.js";
 import { ErrorState, NotFound, Skeleton } from "./components/ui.js";
@@ -124,10 +131,23 @@ export const routes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import("./pages/Topic.js")).Topic }),
                 hydrateFallbackElement: <Skeleton lines={8} />,
               },
+              // Practice, mock tests and custom tests live together under Tests (D-133).
+              { path: "/practice", element: <Navigate to="/tests" replace /> },
               {
-                path: "/practice",
-                lazy: async () => ({ Component: (await import("./pages/PracticeHome.js")).PracticeHome }),
-                hydrateFallbackElement: <Skeleton lines={6} />,
+                path: "/tests",
+                lazy: async () => ({ Component: (await import("./pages/Tests.js")).Tests }),
+                hydrateFallbackElement: <Skeleton lines={8} />,
+              },
+              {
+                path: "/tests/create",
+                lazy: async () => ({ Component: (await import("./pages/CreateTest.js")).CreateTest }),
+                hydrateFallbackElement: <Skeleton lines={8} />,
+              },
+              {
+                // Every model paper by class and subject (D-133).
+                path: "/model-papers",
+                lazy: async () => ({ Component: (await import("./pages/ModelPapers.js")).ModelPapers }),
+                hydrateFallbackElement: <Skeleton lines={8} />,
               },
               {
                 path: "/progress",

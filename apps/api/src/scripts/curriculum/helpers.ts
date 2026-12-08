@@ -75,7 +75,8 @@ export const step = (n: number, text: string): Block => ({
 });
 
 export const opt = (id: string, ne: string, en: string) => ({
-  id,
+  // Option ids are lowercase in the published shape (D-133); "A" in a seed file becomes "a".
+  id: id.toLowerCase(),
   ne: parseInlineText(ne),
   en: parseInlineText(en),
 });
@@ -85,7 +86,7 @@ export function whyWrong(
 ): Record<string, { ne: Block[]; en: Block[] }> {
   const out: Record<string, { ne: Block[]; en: Block[] }> = {};
   for (const [id, text] of Object.entries(entries)) {
-    out[id] = { ne: paragraphsToBlocks(text.ne), en: paragraphsToBlocks(text.en) };
+    out[id.toLowerCase()] = { ne: paragraphsToBlocks(text.ne), en: paragraphsToBlocks(text.en) };
   }
   return out;
 }
@@ -188,6 +189,9 @@ export async function publishItemIfMissing(
     }
   }
 
+  // Seed files sometimes write the correct option as "A"; ids are lowercase (D-133).
+  if (item.answer?.type === "mcq")
+    item.answer = { ...item.answer, correct: item.answer.correct.toLowerCase() };
   const problems = submitProblems(item.kind, item.questionType, item.body, item.answer, item.meta);
   if (problems.length > 0) {
     throw new Error(`Item "${title}" failed submit validation: ${problems.join("; ")}`);

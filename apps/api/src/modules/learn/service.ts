@@ -5,6 +5,7 @@ import {
   type ChapterResources,
   type CheckAnswer,
   type CreateContentReport,
+  CUSTOM_TEST_MAX,
   chapterResources,
   type DocumentType,
   extractPackMediaUrls,
@@ -13,9 +14,11 @@ import {
   type FilePage,
   type FileSearch,
   type LocalizedBlocks,
+  type ModelPapers,
   matchScore,
   type Node,
   type NodeCounts,
+  type NodeFiles,
   type NodePage,
   type Outline,
   type OutlineNode,
@@ -309,6 +312,182 @@ export function createLearnService(
         return { item: found.item, program: active.program, path, related: related.slice(0, 12), preview };
       }
       throw notFound("File");
+    },
+
+    /**
+     * Every published file under a node, grouped by the node's direct children (a subject's
+     * chapters) in syllabus order, then the files on the node itself (D-130). One query for all
+     * documents, so a subject's "PDF notes & papers" tab costs one request.
+     */
+    nodeFiles: async (nodeId: string): Promise<NodeFiles> => {
+      const curriculumId = await academics.curriculumOfNode(nodeId);
+      if (!curriculumId) throw notFound("Node");
+      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const root = byId.get(nodeId);
+      if (!root) throw notFound("Node");
+      const children = new Map<string, Node[]>();
+      for (const n of nodes) {
+        if (!n.parentId) continue;
+        children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
+      }
+      // Each node under the root belongs to the group of its top-level child (or the root itself).
+      const groupOf = new Map<string, string>([[root.id, root.id]]);
+      const order: Node[] = [];
+      for (const top of (children.get(root.id) ?? []).sort(byPosition)) {
+        order.push(top);
+        const stack = [top];
+        while (stack.length > 0) {
+          const n = stack.pop() as Node;
+          groupOf.set(n.id, top.id);
+          stack.push(...(children.get(n.id) ?? []));
+        }
+      }
+      order.push(root);
+      const grouped = new Map<string, NodeFiles["groups"][number]["items"]>();
+      for (const doc of await content.publishedDocuments()) {
+        const at = doc.nodeIds.find((id) => groupOf.has(id));
+        if (!at) continue;
+        const key = groupOf.get(at) as string;
+        const list = grouped.get(key) ?? [];
+        list.push({
+          itemId: doc.itemId,
+          versionId: doc.versionId,
+          kind: "document",
+          questionType: null,
+          role: "resource",
+          body: doc.body,
+          meta: doc.meta,
+          answer: null,
+          publishedAt: doc.publishedAt,
+        });
+        grouped.set(key, list);
+      }
+      return {
+        groups: order.flatMap((n) => {
+          const items = grouped.get(n.id);
+          return items && items.length > 0 ? [{ node: pathNode(n), items }] : [];
+        }),
+      };
+    },
+
+    /**
+     * Every model paper and its solutions, by class and subject, in catalog and syllabus order
+     * (D-133). A file counts when it is a model or past paper, or solutions whose title names a
+     * paper; each is listed once, under the subject it is placed in.
+     */
+    modelPapers: async (): Promise<ModelPapers> => {
+      const docs = await content.publishedDocuments();
+      const isPaper = (d: (typeof docs)[number]) => {
+        const type = d.body.document?.type;
+        return (
+          type === "model_paper" ||
+          type === "past_paper" ||
+          (type === "solutions" &&
+            /model (paper|question)|past (paper|question)|प्रश्नपत्र/i.test(d.meta.title ?? ""))
+        );
+      };
+      const papers = docs.filter(isPaper);
+      const programs: ModelPapers["programs"] = [];
+      const used = new Set<string>();
+      for (const program of await academics.catalog()) {
+        let active: Awaited<ReturnType<AcademicsService["activeCurriculumNodes"]>>;
+        try {
+          active = await academics.activeCurriculumNodes(program.curriculumId);
+        } catch {
+          continue;
+        }
+        const byId = new Map(active.nodes.map((n) => [n.id, n]));
+        const subjectOf = (id: string): Node | undefined => {
+          let n = byId.get(id);
+          while (n?.parentId) n = byId.get(n.parentId);
+          return n;
+        };
+        const bySubject = new Map<string, ModelPapers["programs"][number]["subjects"][number]["items"]>();
+        for (const d of papers) {
+          if (used.has(d.itemId)) continue;
+          const at = d.nodeIds.find((id) => byId.has(id));
+          const subject = at ? subjectOf(at) : undefined;
+          if (!subject) continue;
+          used.add(d.itemId);
+          const list = bySubject.get(subject.id) ?? [];
+          list.push({
+            itemId: d.itemId,
+            versionId: d.versionId,
+            kind: "document",
+            questionType: null,
+            role: "resource",
+            body: d.body,
+            meta: d.meta,
+            answer: null,
+            publishedAt: d.publishedAt,
+          });
+          bySubject.set(subject.id, list);
+        }
+        const subjects = active.nodes
+          .filter((n) => n.parentId === null && bySubject.has(n.id))
+          .sort(byPosition)
+          .map((n) => ({
+            subject: pathNode(n),
+            items: (bySubject.get(n.id) ?? []).sort((a, b) =>
+              (a.meta.title ?? "").localeCompare(b.meta.title ?? "", "en", { numeric: true }),
+            ),
+          }));
+        if (subjects.length > 0) programs.push({ program: active.program, subjects });
+      }
+      return { programs };
+    },
+
+    /**
+     * "Create your own test" (D-133): questions from the chosen chapters or subjects and everything
+     * under them, mixed so each place gets its share, shuffled within each place, at most `count`.
+     */
+    customTest: async (nodeIds: readonly string[], count: number): Promise<PracticeSet> => {
+      const limit = Math.min(count, CUSTOM_TEST_MAX);
+      const curriculumId = nodeIds[0] ? await academics.curriculumOfNode(nodeIds[0]) : null;
+      if (!curriculumId) throw notFound("Topic");
+      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+      const children = new Map<string, Node[]>();
+      for (const n of nodes)
+        if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
+      const known = new Set(nodes.map((n) => n.id));
+      // Every node under each chosen place, labelled with the place it belongs to.
+      const placeOf = new Map<string, string>();
+      for (const root of nodeIds) {
+        if (!known.has(root)) continue;
+        const stack = [root];
+        while (stack.length > 0) {
+          const id = stack.pop() as string;
+          if (!placeOf.has(id)) placeOf.set(id, root);
+          stack.push(...(children.get(id) ?? []).map((c) => c.id));
+        }
+      }
+      if (placeOf.size === 0) throw notFound("Topic");
+      const questions = await content.practiceOnNodes([...placeOf.keys()]);
+      const buckets = new Map<string, PracticeQuestion[]>();
+      const seen = new Set<string>();
+      for (const q of questions) {
+        if (seen.has(q.itemId)) continue;
+        seen.add(q.itemId);
+        const place = placeOf.get(q.nodeId) as string;
+        buckets.set(place, [...(buckets.get(place) ?? []), q]);
+      }
+      for (const list of buckets.values()) {
+        for (let i = list.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [list[i], list[j]] = [list[j] as PracticeQuestion, list[i] as PracticeQuestion];
+        }
+      }
+      // Round-robin across the chosen places, so a large chapter does not crowd out a small one.
+      const lists = [...buckets.values()];
+      const picked: PracticeQuestion[] = [];
+      for (let round = 0; picked.length < limit && lists.some((l) => l.length > round); round++) {
+        for (const list of lists) {
+          const q = list[round];
+          if (q && picked.length < limit) picked.push(q);
+        }
+      }
+      return { questions: picked };
     },
 
     /** Every published file reachable by students, for the sitemap: its id and node (D-083). */

@@ -82,6 +82,7 @@ function SiteHeader() {
   const user = useSessionUser();
   const { main, more } = usePrograms();
   const active = useActiveClass();
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const initial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
@@ -112,11 +113,16 @@ function SiteHeader() {
               active={more.some((p) => p.code === active)}
             />
           ) : null}
-          <NavLink to="/practice" className={link}>
-            {t("navPractice")}
+          <NavLink to="/model-papers" className={link}>
+            {t("navPapers")}
           </NavLink>
-          <NavLink to="/exams" className={link}>
-            {t("navExams")}
+          <NavLink
+            to="/tests"
+            className={({ isActive }) =>
+              link({ isActive: isActive || pathname === "/exams" || pathname.startsWith("/tests") })
+            }
+          >
+            {t("navTests")}
           </NavLink>
         </nav>
 
@@ -273,7 +279,13 @@ function MobileMenu({ signedIn, onClose }: { signedIn: boolean; onClose: () => v
           <p className="mobile-menu__label">{t("footerLearn")}</p>
           <ul className="mobile-menu__list">
             <li>
-              <Link to="/practice">{t("navPractice")}</Link>
+              <Link to="/model-papers">{t("navPapers")}</Link>
+            </li>
+            <li>
+              <Link to="/tests">{t("navTests")}</Link>
+            </li>
+            <li>
+              <Link to="/tests/create">{t("testsCreateTitle")}</Link>
             </li>
             <li>
               <Link to="/exams">{t("navExams")}</Link>
@@ -413,7 +425,13 @@ function SiteFooter() {
           <h2 id="footer-learn">{t("footerLearn")}</h2>
           <ul>
             <li>
-              <Link to="/practice">{t("navPractice")}</Link>
+              <Link to="/model-papers">{t("navPapers")}</Link>
+            </li>
+            <li>
+              <Link to="/tests">{t("navTests")}</Link>
+            </li>
+            <li>
+              <Link to="/tests/create">{t("testsCreateTitle")}</Link>
             </li>
             <li>
               <Link to="/exams">{t("navExams")}</Link>

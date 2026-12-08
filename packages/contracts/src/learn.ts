@@ -124,6 +124,29 @@ export const FilePage = z.object({
 });
 export type FilePage = z.infer<typeof FilePage>;
 
+/**
+ * Every published file under a node (usually a subject), grouped by the chapter it sits in, in
+ * syllabus order; files on the node itself come last (D-130: the "PDF notes & papers" tab).
+ */
+export const NodeFiles = z.object({
+  groups: z.array(z.object({ node: PathNode, items: z.array(PublishedItem) })),
+});
+export type NodeFiles = z.infer<typeof NodeFiles>;
+
+/**
+ * Every model paper (with its solutions) in one place, by class and subject (D-133). A paper and
+ * its solutions sit next to each other because their titles sort together ("…: Model Paper 1").
+ */
+export const ModelPapers = z.object({
+  programs: z.array(
+    z.object({
+      program: CatalogProgram,
+      subjects: z.array(z.object({ subject: PathNode, items: z.array(PublishedItem) })),
+    }),
+  ),
+});
+export type ModelPapers = z.infer<typeof ModelPapers>;
+
 /** File search (D-085): one query, at most `FILE_SEARCH_MAX` results, each small enough for 2G. */
 export const FILE_SEARCH_MAX = 20;
 export const FileSearchQuery = z.object({ q: z.string().trim().min(1).max(100) });

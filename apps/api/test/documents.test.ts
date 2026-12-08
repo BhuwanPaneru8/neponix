@@ -304,6 +304,25 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
     expect(await search("page 2")).toHaveLength(1);
     expect((await app.inject({ method: "GET", url: "/v1/search/files?q=%20" })).statusCode).toBe(400);
 
+    // The subject's "PDF notes & papers" tab lists it under its chapter, in one request (D-130).
+    const subjectFiles = await app.inject({ method: "GET", url: `/v1/nodes/${maths.id}/files` });
+    expect(subjectFiles.statusCode).toBe(200);
+    expect(subjectFiles.json().groups).toEqual([
+      {
+        node: expect.objectContaining({ id: sets.id, code: "sets" }),
+        items: [expect.objectContaining({ itemId: version.itemId, versionId: version.id, role: "resource" })],
+      },
+    ]);
+    expect(
+      (await app.inject({ method: "GET", url: "/v1/nodes/00000000-0000-4000-8000-000000000999/files" }))
+        .statusCode,
+    ).toBe(404);
+
+    // A formula sheet is not a model paper, so the model papers page leaves it out (D-133).
+    const papers = await app.inject({ method: "GET", url: "/v1/model-papers" });
+    expect(papers.statusCode).toBe(200);
+    expect(papers.json()).toEqual({ programs: [] });
+
     // Search engines find it: in the sitemap, and as a rendered page with its own title (D-084).
     const sitemap = await app.inject({ method: "GET", url: "/v1/seo/sitemap.xml" });
     expect(sitemap.body).toContain(`/files/${version.itemId}</loc>`);

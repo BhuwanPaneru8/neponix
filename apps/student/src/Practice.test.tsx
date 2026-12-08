@@ -198,10 +198,9 @@ describe("practice session", () => {
     );
     reloadPractice();
     const user = userEvent.setup();
-    render(<App initialPath="/practice" />);
+    render(<App initialPath="/tests" />);
     expect(await screen.findByText("1 question to try again")).toBeTruthy();
     expect(screen.getByText("2 + 2 = ?")).toBeTruthy();
-    expect(screen.getByText("Venn diagrams")).toBeTruthy();
     await user.click(screen.getByRole("link", { name: /Try my mistakes again/ }));
     expect(await screen.findByText("Question 1 of 1")).toBeTruthy();
   });

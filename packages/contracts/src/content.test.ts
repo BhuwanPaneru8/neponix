@@ -52,6 +52,19 @@ describe("submitProblems and hasContent", () => {
     );
   });
 
+  it("refuses uppercase option ids, which the published shape cannot serve (D-133)", () => {
+    const body = {
+      en: p("2 + 2 = ?"),
+      options: [
+        { id: "A", en: [{ t: "text" as const, v: "4" }] },
+        { id: "B", en: [{ t: "text" as const, v: "5" }] },
+      ],
+    };
+    expect(submitProblems("question", "mcq", body, { type: "mcq", correct: "A" }, { marks: 1 })).toContain(
+      "Option ids must be lowercase letters or digits (a, b, c, d)",
+    );
+  });
+
   it("requires the marking scheme to add up to the question's marks", () => {
     const answer = {
       type: "written_saq" as const,
