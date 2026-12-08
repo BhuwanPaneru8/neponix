@@ -199,3 +199,25 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] The number is not verified (no SMS gateway yet). Do not use it to identify a learner, reset access or contact guardians until it is.
 - [ ] Before launch: set `RESEND_API_KEY` and verify the sending domain (SPF/DKIM) so codes do not land in spam; set the Google OAuth client with only `https://neponix.com/v1/auth/callback/google` as the redirect.
 - [ ] Nepal's privacy law (Individual Privacy Act 2075) review for collecting minors' phone numbers is still owed (D-057).
+
+## SR-16: the learner's own profile: read and edit name, mobile, school and district (D-136)
+
+**Senior human review required** (personal data of minors; account security).
+
+- New routes `GET /v1/me/profile` and `PATCH /v1/me/profile`, behind sign-in (`requireUser`; 401 without a session, tested). The user id always comes from the session, never from the body, so a learner reads and changes only their own row (tested with two learners).
+- The PATCH body is a strict contract: only `name` (1–80 characters), `phoneNumber`, `schoolName` (up to 120) and `districtCode` (lower-case words and hyphens). Anything else, including `email` and `birthYear`, is refused with 400 (tested). The email stays fixed because it is the sign-in and recovery address. The birth year stays fixed because it decides guardian consent (D-057); the GET does not return it.
+- The mobile number goes through the same `normalizeNepalMobile` check as sign-up (D-131) and is stored as `+977XXXXXXXXXX` (tested, including rejects). A changed number is marked unverified.
+- Every change is audited as `account.profile_updated` with the **names** of the fields changed, never their values, so the audit log holds no contact details (D-035; tested).
+- Rate limit: 10 changes a minute per learner. The state-changing request is covered by the existing origin check for POST/PUT/PATCH/DELETE.
+- Password change in the app uses Better Auth's `/change-password`, which already forces `revokeOtherSessions` on the server and audits the change (SR-1). A Google-only learner sets a password through the existing emailed-code reset (SR-15), which creates the password account when there is none; no new auth path was added.
+- Fixed with this change: the data export (D-066) now includes the mobile number (`account.phoneNumber`), which SR-15 said it covered but did not (tested).
+- [ ] The school name is free text written by the learner and shown only to them. If it is ever shown to teachers or used in reports, review it for personal details first.
+
+## SR-17: smart tests and difficulty calibration (D-138)
+
+**Senior human review required** (learners' and minors' answers used in aggregate).
+
+- `POST /v1/practice/build` is public, like the other practice routes, and accepts the learner's question history from their phone (item ids, counts, last result and time; no names or answers). It is used to choose questions and then discarded: nothing from the request is stored or logged. Strict contract (unknown fields refused), at most 5,000 histories and 600 KB, 30 requests a minute per address (tested).
+- Difficulty is calibrated from `learner_responses` of signed-in learners: only `count(*)` and the count of fully correct auto-marked answers per question leave the query, never a user id. Results are cached per question for ten minutes. A question needs 5 answers before the counts count at all, and 30 before they weigh as much as the author's level, so one learner cannot move a rating.
+- New index `learner_responses_item_idx` (migration 0016) keeps the count fast; it holds no new data.
+- [ ] The privacy page should say that answers are counted, without names, to rate how hard questions are. Founder to approve the wording.

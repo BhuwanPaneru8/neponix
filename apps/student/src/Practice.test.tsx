@@ -6,6 +6,10 @@ import { mistakesOf, reloadPractice } from "./lib/practice.js";
 import { reloadPrefs } from "./lib/prefs.js";
 import { uuidv7 } from "./lib/uuid.js";
 
+/** A readable address for a page (D-137): "/learn/venn-diagrams-<id>"; old id-only links still open. */
+const readable = (kind: string, id: string, rest = "") =>
+  new RegExp(`^/${kind}/(?:[a-z0-9-]+-)?${id}${rest.replace(/[?]/g, "\\?")}$`);
+
 const topic = "00000000-0000-4000-8000-000000000012";
 const para = (v: string) => [{ type: "paragraph", inlines: [{ t: "text", v }] }];
 const q = (n: number, questionType: string, body: object, marks = 1) => ({
@@ -243,7 +247,7 @@ describe("practice session", () => {
     await user.click(screen.getByRole("button", { name: "Check" }));
     await user.click(await screen.findByRole("button", { name: /See results/ }));
     const back = (await screen.findByRole("link", { name: "Back to chapter" })) as HTMLAnchorElement;
-    expect(back.getAttribute("href")).toBe(`/chapters/${chapter}`);
+    expect(back.getAttribute("href")).toMatch(readable("chapters", chapter));
   });
 
   it("serves spaced revision for due topics and renders /progress and subject mastery badges", async () => {

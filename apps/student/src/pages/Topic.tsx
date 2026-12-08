@@ -1,8 +1,11 @@
+import "../lib/strings/load-pages.js";
+import { chapterPath, subjectPath, topicPath } from "@elearning/contracts/paths";
+import { useCanonicalAddress, usePageId } from "../lib/address.js";
 import "katex/dist/katex.min.css";
 import type { Locale } from "@elearning/contracts";
 import { CheckCircle2, Clock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
 import { ContentSection, LangSwitch, WorkedExample } from "../components/LearnCards.js";
 import { SaveButton } from "../components/SaveButton.js";
@@ -18,10 +21,11 @@ import { useJsonLd, usePageMeta } from "../lib/title.js";
 
 /** Topic / lesson (screen 5): lessons, worked examples and key points, then the next topic. */
 export function Topic() {
-  const { id = "" } = useParams();
+  const id = usePageId();
   const { t, locale } = useT();
   const prefs = usePrefs();
   const page = useNodePage(id);
+  useCanonicalAddress(page.data ? topicPath(page.data.node) : null);
   // Previous/next and the chapter list come from the topic's own class, so any link works (D-067).
   const outline = useOutlineOf(page.data?.node.curriculumId ?? null);
   const { catalog } = useCurriculum();
@@ -130,9 +134,9 @@ export function Topic() {
           items={[
             { label: t("navHome"), to: "/" },
             ...(program && info ? [{ label: info.name, to: classPath(program.code) }] : []),
-            { label: shortName(titleOf(subject)), to: `/subjects/${subject.id}` },
+            { label: shortName(titleOf(subject)), to: subjectPath(subject) },
             ...(chapter && chapter.id !== subject.id
-              ? [{ label: titleOf(chapter), to: `/chapters/${chapter.id}` }]
+              ? [{ label: titleOf(chapter), to: chapterPath(chapter) }]
               : []),
             { label: titleOf(node) },
           ]}
@@ -159,7 +163,7 @@ export function Topic() {
           <ol className="list">
             {children.map((c, i) => (
               <li key={c.id}>
-                <Link to={`/learn/${c.id}`} className="list-row">
+                <Link to={topicPath(c)} className="list-row">
                   <span className="list-row__num">{i + 1}</span>
                   <span className="list-row__body">
                     <span className="list-row__title">{titleOf(c)}</span>
@@ -232,8 +236,8 @@ export function Topic() {
         ) : null}
 
         <Pager
-          prev={prev ? { to: `/learn/${prev.id}`, label: titleOf(prev) } : undefined}
-          next={next ? { to: `/learn/${next.id}`, label: titleOf(next) } : undefined}
+          prev={prev ? { to: topicPath(prev), label: titleOf(prev) } : undefined}
+          next={next ? { to: topicPath(next), label: titleOf(next) } : undefined}
         />
       </article>
     </div>

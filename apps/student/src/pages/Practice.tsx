@@ -1,14 +1,16 @@
+import "../lib/strings/load-pages.js";
 import "katex/dist/katex.min.css";
 import type {
   CheckResult,
   DifficultyBand,
   Locale,
+  PickReason,
+  PracticeFocus,
   PracticeQuestion,
-  PracticeStatusFilter,
   QuestionAnswer,
   StudentAnswer,
 } from "@elearning/contracts";
-import { computeTopicMastery, difficultyBandOf, dueTopics } from "@elearning/contracts/mastery";
+import { computeTopicMastery, dueTopics } from "@elearning/contracts/mastery";
 import { BlocksView, InlinesView } from "@elearning/renderer";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, CheckCircle2, Eye, Minus, PencilLine, RotateCcw, X, XCircle } from "lucide-react";
@@ -21,11 +23,12 @@ import { api } from "../lib/api.js";
 import { firstParagraph, pick } from "../lib/content.js";
 import { fetchPracticeSetWithOfflineFallback, useNodePage } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
+import { currentLedger, historyOf } from "../lib/ledger.js";
 import { fairOrder } from "../lib/options.js";
 import {
   allResponses,
-  buildItemHistory,
   finishSession,
+  getPracticeSessions,
   mistakesOf,
   type PracticeResponse,
   recordResponse,
@@ -37,7 +40,15 @@ import { usePageMeta } from "../lib/title.js";
 import { mergeToday, type TodayPlan, useTodayPlan } from "../lib/today.js";
 import { uuidv7 } from "../lib/uuid.js";
 
-type Question = Omit<PracticeQuestion, "nodeId"> & { nodeId?: string };
+/** Smart tests (D-138) also say how hard each question is and why it was chosen. */
+type Question = Omit<PracticeQuestion, "nodeId"> & {
+  nodeId?: string;
+  difficulty?: DifficultyBand;
+  reason?: PickReason;
+};
+
+const BANDS: readonly DifficultyBand[] = ["easy", "medium", "hard"];
+const FOCUSES: readonly PracticeFocus[] = ["smart", "new", "practised", "mistakes", "all"];
 const LETTERS: Record<Locale, string[]> = {
   ne: ["क", "ख", "ग", "घ", "ङ", "च", "छ", "ज"],
   en: ["A", "B", "C", "D", "E", "F", "G", "H"],
@@ -58,19 +69,16 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   const retry = nodeId === "mistakes";
   const revision = nodeId === "revision";
   const today = nodeId === "today";
-  // "Create your own test" (D-133, smart filters D-135): chapters, count, filters and time limit.
+  // "Create your own test" (D-133): chapters, question count and time limit come from the address.
   const custom = nodeId === "custom";
   const [params] = useSearchParams();
   const customNodes = custom ? (params.get("nodes") ?? "").split(",").filter(Boolean) : [];
   const customCount = Math.min(100, Math.max(5, Number(params.get("count")) || 20));
-  const rawDifficulty = params.get("difficulty");
-  const customDifficulty: DifficultyBand =
-    rawDifficulty === "easy" || rawDifficulty === "medium" || rawDifficulty === "hard"
-      ? rawDifficulty
-      : "all";
-  const rawStatus = params.get("status");
-  const customStatus: PracticeStatusFilter =
-    rawStatus === "unseen" || rawStatus === "practiced" || rawStatus === "mistakes" ? rawStatus : "all";
+  const customBands = (params.get("difficulty") ?? "")
+    .split(",")
+    .filter((b): b is DifficultyBand => BANDS.includes(b as DifficultyBand));
+  const focusParam = params.get("focus") as PracticeFocus | null;
+  const customFocus: PracticeFocus = focusParam && FOCUSES.includes(focusParam) ? focusParam : "smart";
   const minutes = custom ? Math.min(180, Math.max(0, Number(params.get("minutes")) || 0)) : 0;
   const virtual = retry || revision || today || custom;
   // Today's set is chosen once, when its syllabus is known, and then kept for the whole session.
@@ -97,14 +105,15 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
           .map((m) => m.nodeId)
       : [],
   );
-  const [customHistory] = useState(() => (custom ? buildItemHistory(practice.sessions) : []));
+  // What this learner has answered, frozen at the start so answering does not reshuffle the test.
+  const [history] = useState(() => (custom ? historyOf(currentLedger(getPracticeSessions())) : []));
   const node = useNodePage(virtual ? "" : nodeId);
   const set = useQuery({
     queryKey: [
       "practice",
       nodeId,
       custom
-        ? `${customNodes.join(",")}:${customCount}:${customDifficulty}:${customStatus}`
+        ? `${customNodes.join(",")}:${customCount}:${customBands.join(",")}:${customFocus}`
         : retry
           ? retryIds.join(",")
           : revision
@@ -128,13 +137,13 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
       }
       if (custom)
         return customNodes.length > 0
-          ? api.customTestSmart(
+          ? api.buildTest(
               {
                 nodes: customNodes,
                 count: customCount,
-                difficulty: customDifficulty,
-                status: customStatus,
-                history: customHistory,
+                difficulty: customBands,
+                focus: customFocus,
+                history,
               },
               signal,
             )
@@ -271,18 +280,15 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
               {t(question.meta.marks === 1 ? "mark1" : "marks", { n: question.meta.marks })}
             </span>
           ) : null}
-          {question.meta.difficulty !== undefined ? (
-            <span className={`diff-pill diff-pill--${difficultyBandOf(question.meta.difficulty)}`}>
-              {t(
-                difficultyBandOf(question.meta.difficulty) === "easy"
-                  ? "diffEasy"
-                  : difficultyBandOf(question.meta.difficulty) === "hard"
-                    ? "diffHard"
-                    : "diffMedium",
-              )}
+          {question.difficulty ? (
+            <span className={`level-pill level-pill--${question.difficulty}`}>
+              {t(`level_${question.difficulty}`)}
             </span>
           ) : null}
         </p>
+        {question.reason && question.reason !== "practice" ? (
+          <p className="pick-reason">{t(`reason_${question.reason}`)}</p>
+        ) : null}
         <QuestionCard
           key={question.versionId}
           question={question}
@@ -298,10 +304,10 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
                 startedAt: new Date().toISOString(),
               });
             }
-            const full: PracticeResponse = {
+            const full = {
               ...response,
               nodeId: question.nodeId ?? null,
-              ...(question.meta.difficulty !== undefined ? { difficulty: question.meta.difficulty } : {}),
+              ...(question.difficulty ? { difficulty: question.difficulty } : {}),
             };
             recordResponse(sessionId, full);
             setResponses((rs) => [...rs.filter((r) => r.itemId !== full.itemId), full]);
@@ -739,6 +745,49 @@ function Feedback({
   );
 }
 
+/** Smart tests (D-138): how the learner did at each difficulty, and how many mistakes they fixed. */
+function LevelBreakdown({ questions, responses }: { questions: Question[]; responses: PracticeResponse[] }) {
+  const { t } = useT();
+  const byItem = new Map(responses.map((r) => [r.itemId, r]));
+  const rows = BANDS.map((band) => {
+    const answered = questions.filter((q) => q.difficulty === band && byItem.has(q.itemId));
+    const right = answered.filter((q) => {
+      const r = byItem.get(q.itemId);
+      return r ? r.score >= r.maxScore : false;
+    }).length;
+    return { band, right, total: answered.length };
+  }).filter((r) => r.total > 0);
+  const mistakes = questions.filter((q) => q.reason === "mistake" && byItem.has(q.itemId));
+  const fixed = mistakes.filter((q) => {
+    const r = byItem.get(q.itemId);
+    return r ? r.score >= r.maxScore : false;
+  }).length;
+  if (rows.length === 0) return null;
+  return (
+    <section className="level-breakdown" aria-labelledby="by-level">
+      <h2 id="by-level" className="section__title">
+        {t("resultsByLevel")}
+      </h2>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.band}>
+            <span className={`level-pill level-pill--${r.band}`}>{t(`level_${r.band}`)}</span>
+            <span className="level-breakdown__bar" aria-hidden>
+              <span style={{ width: `${Math.round((100 * r.right) / r.total)}%` }} />
+            </span>
+            <span className="level-breakdown__text">
+              {t("resultsLevelLine", { right: r.right, total: r.total })}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {mistakes.length > 0 ? (
+        <p className="subtle">{t("resultsFixed", { n: fixed, total: mistakes.length })}</p>
+      ) : null}
+    </section>
+  );
+}
+
 function Results({
   title,
   questions,
@@ -792,6 +841,7 @@ function Results({
           </div>
         </div>
         <p className="results__message">{message}</p>
+        <LevelBreakdown questions={questions} responses={responses} />
 
         <h2 className="section__title">{t("reviewAnswers")}</h2>
         <ol className="review-list">

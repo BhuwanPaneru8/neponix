@@ -37,7 +37,7 @@ import type { MediaStorage } from "./modules/media/storage.js";
 import { opsRoutes, publicOpsRoutes } from "./modules/ops/routes.js";
 import { indexHtmlFromUrl, seoRoutes } from "./modules/seo/routes.js";
 import { syncRoutes } from "./modules/sync/routes.js";
-import { createSyncService } from "./modules/sync/service.js";
+import { createCrowdStats, createSyncService } from "./modules/sync/service.js";
 
 export interface AppDeps {
   config: Pick<AppConfig, "LOG_LEVEL" | "CORS_ORIGINS" | "APP_VERSION" | "NODE_ENV"> & {
@@ -45,6 +45,7 @@ export interface AppDeps {
     RATE_LIMIT_STORE?: "memory" | "postgres";
     PUBLIC_SITE_URL?: string | undefined;
     SPA_INDEX_URL?: string | undefined;
+    INDEXNOW_KEY?: string | undefined;
     BETTER_AUTH_URL?: string | undefined;
   };
   db: Database;
@@ -55,6 +56,18 @@ export interface AppDeps {
   authRoutes?: FastifyPluginAsync;
   /** Reads the student app's index.html for rendered pages (D-084); tests pass a fixed one. */
   loadIndexHtml?: () => Promise<string>;
+}
+
+/**
+ * API answers are data for the app, never search results (D-137): search engines may fetch the
+ * public ones to show pages (robots.txt), but only the pages themselves are indexed. A PDF's one
+ * indexed address is its file page, so the raw PDF is kept out too. Pictures stay indexable, and
+ * the rendered pages, sitemap and robots.txt under /v1/seo are not touched.
+ */
+export function apiNotForResults(url: string): boolean {
+  if (!url.startsWith("/v1/") || url.startsWith("/v1/seo/")) return false;
+  if (url.startsWith("/v1/media/images/")) return false;
+  return !/^\/v1\/media\/documents\/[^/]+\/preview-/.test(url);
 }
 
 export async function buildApp({
@@ -83,6 +96,8 @@ export async function buildApp({
   registerRequestMetrics(app, metrics);
   app.addHook("onSend", async (request, reply, payload) => {
     reply.header("x-request-id", request.id);
+    if (!reply.hasHeader("x-robots-tag") && apiNotForResults(request.url))
+      reply.header("x-robots-tag", "noindex");
     return payload;
   });
 
@@ -164,10 +179,12 @@ export async function buildApp({
       registerIdempotency(app, db);
       await v1.register(mediaPublicRoutes(media));
       await v1.register(publicOpsRoutes(db));
-      const learn = createLearnService(academics, content, media);
+      // Difficulty is calibrated by how all learners answer each question (D-138).
+      const learn = createLearnService(academics, content, media, createCrowdStats(db));
       await v1.register(learnRoutes(learn, rateLimitStore));
       await v1.register(
         seoRoutes(learn, config.PUBLIC_SITE_URL ?? config.BETTER_AUTH_URL ?? "http://localhost:5183", {
+          ...(config.INDEXNOW_KEY ? { indexNowKey: config.INDEXNOW_KEY } : {}),
           ...(loadIndexHtml
             ? { loadIndexHtml }
             : config.SPA_INDEX_URL
@@ -209,7 +226,7 @@ export async function buildApp({
             if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
             return payload;
           });
-          await studio.register(identityRoutes(identity, auth));
+          await studio.register(identityRoutes(identity, auth, rateLimitStore));
           await studio.register(academicsRoutes(academics, auth));
           await studio.register(assessmentStudioRoutes(assessment, auth));
           await studio.register(classroomStudioRoutes(classrooms, auth));

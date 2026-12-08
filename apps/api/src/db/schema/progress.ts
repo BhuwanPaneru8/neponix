@@ -47,6 +47,8 @@ export const learnerResponses = pgTable(
   (t) => [
     index("learner_responses_user_answered_idx").on(t.userId, t.answeredAt.desc()),
     index("learner_responses_session_idx").on(t.sessionId),
+    // Difficulty calibration counts answers per question across learners (D-138).
+    index("learner_responses_item_idx").on(t.itemId),
   ],
 );
 

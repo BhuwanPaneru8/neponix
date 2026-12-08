@@ -17,7 +17,8 @@
     "seed:curriculum": "tsx --env-file-if-exists=.env src/scripts/seed-curriculum.ts",
     "documents:plan": "tsx --env-file-if-exists=.env src/scripts/plan-documents.ts",
     "documents:import": "tsx --env-file-if-exists=.env src/scripts/import-documents.ts",
-    "documents:read": "tsx --env-file-if-exists=.env src/scripts/read-documents.ts"
+    "documents:read": "tsx --env-file-if-exists=.env src/scripts/read-documents.ts",
+    "seo:indexnow": "tsx --env-file-if-exists=.env src/scripts/indexnow.ts"
   },
   "dependencies": {
     "@elearning/contracts": "0.0.0",

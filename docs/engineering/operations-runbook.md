@@ -82,6 +82,17 @@ Add to `deploy/.env.production` on the server (mode 600), then `bash deploy/dc.s
 | `MAIL_FROM` | `Neponix <no-reply@neponix.com>`; the domain must be verified in Resend (DNS records at Namecheap). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud → APIs & Services → Credentials → OAuth client (Web). Authorised redirect URI: `https://neponix.com/v1/auth/callback/google`. |
 
+## Search engines (D-137)
+
+Do these once after deploying D-137. They need the founder's accounts, so the code cannot do them.
+
+1. **Redeploy the web container as well as the API**: the Caddyfile changed (sitemap files, `/llms.txt`, `/indexnow.txt`, and the page query passed to the renderer for redirects).
+2. **Check the result**: `https://neponix.com/robots.txt` allows `/v1/catalog` and the other public API paths; `https://neponix.com/sitemap.xml` is an index of `sitemap-pages.xml`, `sitemap-topics.xml` and `sitemap-files.xml`; an old address such as `/learn/<id>` answers 301 to `/learn/<words>-<id>`.
+3. **Google Search Console**: add a **Domain property** for `neponix.com` and verify it with the DNS TXT record Google gives (Namecheap → Advanced DNS → TXT, host `@`). Submit `https://neponix.com/sitemap.xml`. Then use **URL Inspection → Test live URL** on one lesson and one PDF page: the rendered screenshot must show the lesson, not an error (this is what D-137 fixed).
+4. **Bing Webmaster Tools**: import the site from Search Console (one click) and submit the same sitemap. Bing also feeds DuckDuckGo, Yahoo and several AI assistants.
+5. **IndexNow** (optional, for Bing and others to see new pages within hours): pick a random key (`openssl rand -hex 16`), set `INDEXNOW_KEY` in `deploy/.env.production`, redeploy, check `https://neponix.com/indexnow.txt` shows it, then after each content import run `INDEXNOW_KEY=<key> npm run seo:indexnow -w apps/api -- --since <YYYY-MM-DD>`.
+6. **Watch weekly in Search Console**: Pages (indexed vs. "crawled, not indexed"), Core Web Vitals, and the queries that bring students. A chapter that gets impressions but few clicks needs a clearer title or description.
+
 ## Everyday operations (on the VM, in `~/neponix`)
 
 | Task | Command |

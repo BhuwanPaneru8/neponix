@@ -1,6 +1,7 @@
 import type { SyncPullResponse, SyncPushRequest, SyncPushResponse } from "@elearning/contracts";
 import type { Database } from "../../db/client.js";
 import {
+  crowdStats,
   pullUserState,
   upsertProfilePrefs,
   upsertSaved,
@@ -61,3 +62,33 @@ export function createSyncService(db: Database, deps: SyncDeps) {
 }
 
 export type SyncService = ReturnType<typeof createSyncService>;
+
+/**
+ * Answer counts per question across all learners, for calibrating difficulty (D-138). Kept for
+ * ten minutes per question: counts change slowly, and tests are built often.
+ */
+export function createCrowdStats(db: Database, ttlMs = 10 * 60_000) {
+  const cache = new Map<string, { value: { attempts: number; correct: number } | null; at: number }>();
+  return async (itemIds: readonly string[]): Promise<Map<string, { attempts: number; correct: number }>> => {
+    const now = Date.now();
+    const out = new Map<string, { attempts: number; correct: number }>();
+    const missing: string[] = [];
+    for (const id of itemIds) {
+      const hit = cache.get(id);
+      if (hit && now - hit.at < ttlMs) {
+        if (hit.value) out.set(id, hit.value);
+      } else missing.push(id);
+    }
+    if (missing.length > 0) {
+      const fresh = await crowdStats(db.orm, missing);
+      for (const id of missing) {
+        const value = fresh.get(id) ?? null;
+        cache.set(id, { value, at: now });
+        if (value) out.set(id, value);
+      }
+      // Keep the cache to a bounded size on a small server.
+      if (cache.size > 50_000) cache.clear();
+    }
+    return out;
+  };
+}

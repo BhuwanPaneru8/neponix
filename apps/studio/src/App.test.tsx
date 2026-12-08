@@ -32,21 +32,33 @@ const ZERO = { draft: 0, in_review: 0, changes_requested: 0, approved: 0, publis
 type Handler = (init: RequestInit | undefined) => Response;
 let routes: Record<string, Handler>;
 let signedIn: boolean;
+let activeMe: { id: string; name: string; email: string; roles: string[] };
 
 beforeEach(() => {
   localStorage.clear();
   signedIn = false;
+  activeMe = { ...ME };
   routes = {
     "GET /v1/studio/me": () =>
       signedIn
-        ? Response.json(ME)
+        ? Response.json(activeMe)
         : Response.json(
             { type: "about:blank", title: "Sign-in required", status: 401, code: "unauthorized" },
             { status: 401 },
           ),
+    "POST /v1/studio/register": (init) => {
+      const body = JSON.parse(String(init?.body));
+      activeMe = {
+        id: "99999999-9999-4999-8999-999999999999",
+        name: body.name,
+        email: body.email.toLowerCase(),
+        roles: [body.role],
+      };
+      return Response.json(activeMe, { status: 201 });
+    },
     "POST /v1/auth/sign-in/email": (init) => {
       const body = JSON.parse(String(init?.body));
-      if (body.password !== "correct-password")
+      if (body.password !== "correct-password" && body.password !== "strong-password-123")
         return Response.json(
           { message: "Invalid email or password", code: "INVALID_EMAIL_OR_PASSWORD" },
           { status: 401 },
@@ -61,6 +73,7 @@ beforeEach(() => {
         mine: { ...ZERO, draft: 1 },
         reviewQueue: 0,
       }),
+    "GET /v1/studio/reports/content/counts": () => Response.json({ open: 2, resolved: 1, dismissed: 0 }),
     "GET /v1/studio/staff": () => Response.json([{ id: ME.id, name: "Asha", roles: ["author"] }]),
     "GET /v1/studio/programs": () => Response.json([]),
   };
@@ -84,20 +97,21 @@ describe("Studio", () => {
   it("sends signed-out users to sign-in and shows auth errors", async () => {
     const user = userEvent.setup();
     render(<App initialPath="/" />);
-    expect(await screen.findByRole("heading", { name: "Sign in to Studio" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Neponix Studio" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: /Mobile/i })).toBeNull();
 
-    await user.type(screen.getByLabelText("Email"), "asha@example.com");
+    await user.type(screen.getByLabelText("Email address"), "asha@example.com");
     await user.type(screen.getByLabelText("Password"), "wrong-password");
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(screen.getByRole("button", { name: "Log In" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Invalid email or password");
   });
 
   it("signs in and lands on home with counts and work to continue", async () => {
     const user = userEvent.setup();
     render(<App initialPath="/sign-in" />);
-    await user.type(await screen.findByLabelText("Email"), "asha@example.com");
+    await user.type(await screen.findByLabelText("Email address"), "asha@example.com");
     await user.type(screen.getByLabelText("Password"), "correct-password");
-    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(screen.getByRole("button", { name: "Log In" }));
 
     expect(await screen.findByRole("heading", { name: /Asha$/ })).toBeTruthy();
     expect(await screen.findByText("Continue where you left off")).toBeTruthy();
@@ -107,6 +121,24 @@ describe("Studio", () => {
     expect(within(nav).queryByText("Review")).toBeNull();
     expect(within(nav).queryByText("Contributions")).toBeNull();
     expect(within(nav).getByText("Import")).toBeTruthy();
+  });
+
+  it("lets a new user sign up quickly with a chosen role and enter Studio with matching access", async () => {
+    const user = userEvent.setup();
+    render(<App initialPath="/sign-in" />);
+    await user.click(await screen.findByRole("tab", { name: "Sign Up" }));
+
+    await user.type(screen.getByLabelText("Full name"), "Sita Reviewer");
+    await user.type(screen.getByLabelText("Email address"), "sita@example.com");
+    await user.type(screen.getByLabelText("Password"), "strong-password-123");
+    await user.click(screen.getByRole("button", { name: /Reviewer/ }));
+    await user.click(screen.getByRole("button", { name: "Create Account & Enter" }));
+
+    expect(await screen.findByRole("heading", { name: /Sita$/ })).toBeTruthy();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getByText("Review")).toBeTruthy();
+    expect(within(nav).getByText("Mistake reports")).toBeTruthy();
+    expect(within(nav).queryByText("Staff & Roles")).toBeNull();
   });
 
   it("lists content with type, state and author, and filters through the URL", async () => {

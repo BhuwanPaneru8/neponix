@@ -1,13 +1,17 @@
+import "../lib/strings/load-pages.js";
 import type { CatalogProgram, FileHit, OutlineNode } from "@elearning/contracts";
+import { chapterPath, filePath, subjectPath, topicPath } from "@elearning/contracts/paths";
 import { matchScore } from "@elearning/contracts/search";
 import { BookOpen, ChevronRight, Files, FileText, Layers, SearchX } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
+import { FileThumb } from "../components/FileRow.js";
 import { SearchBox } from "../components/Shell.js";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui.js";
 import { useAllOutlines, useFileSearch } from "../lib/data.js";
 import { useFileSize } from "../lib/file-size.js";
 import { otherTitleOf, type StringKey, titleOf, useT } from "../lib/i18n.js";
 import { hasLearning } from "../lib/outline.js";
+import { programInfo } from "../lib/programs.js";
 import { useOpenFile } from "../lib/reader.js";
 import { useDocumentTitle } from "../lib/title.js";
 
@@ -137,12 +141,8 @@ function ResultRow({ hit }: { hit: Hit }) {
   const { t, locale } = useT();
   const { node, group, program, subject, trail } = hit;
   const to =
-    group === "topics"
-      ? `/learn/${node.id}`
-      : group === "chapters"
-        ? `/chapters/${node.id}`
-        : `/subjects/${subject.id}`;
-  const where = [locale === "ne" ? program.nameNe : program.nameEn, ...trail.map((n) => titleOf(n, locale))];
+    group === "topics" ? topicPath(node) : group === "chapters" ? chapterPath(node) : subjectPath(subject);
+  const where = [programInfo(program).name, ...trail.map((n) => titleOf(n, locale))];
   const soon = group === "topics" && !hasLearning(node);
   return (
     <Link to={to} className="result-row">
@@ -165,12 +165,14 @@ function FileResultRow({ hit }: { hit: FileHit }) {
   const size = useFileSize();
   const openFile = useOpenFile();
   const type = t(`docType_${hit.type}` as StringKey);
-  const where = [
-    locale === "ne" ? hit.program.nameNe : hit.program.nameEn,
-    ...hit.path.map((n) => titleOf(n, locale)),
-  ];
+  const where = [programInfo(hit.program).name, ...hit.path.map((n) => titleOf(n, locale))];
   return (
-    <Link to={`/files/${hit.itemId}`} onClick={openFile(hit.itemId)} className="result-row">
+    <Link
+      to={filePath({ itemId: hit.itemId, title: hit.title })}
+      onClick={openFile(hit.itemId)}
+      className="result-row"
+    >
+      <FileThumb assetId={hit.assetId} type={hit.type} />
       <span className="result-row__text">
         <span className="result-row__title">{hit.title || type}</span>
         <span className="result-row__other">

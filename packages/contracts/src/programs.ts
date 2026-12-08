@@ -106,3 +106,14 @@ export function programLabel(program: { code: string; nameEn: string }): string 
   const info = programInfo(program);
   return info.main && info.board ? `${info.name} (${info.board})` : info.name;
 }
+
+/**
+ * The syllabus line on a class page: "CDC 2078 syllabus" for the board's curricula; nothing for
+ * Neponix's own courses ("Open-2082"), whose label is an internal version, not a syllabus.
+ */
+export function syllabusLabel(versionLabel: string): string | null {
+  const label = versionLabel.trim();
+  if (!/^CDC\b/i.test(label)) return null;
+  const year = label.match(/(\d{4})/)?.[1];
+  return year ? `CDC ${year} syllabus` : `${label} syllabus`;
+}

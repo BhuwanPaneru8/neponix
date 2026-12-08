@@ -251,12 +251,67 @@ describe("rendered pages (D-084)", () => {
 
     const cls = await renderPage(mockLearn, "/classes/see-grade-10", "https://neponix.example");
     expect(cls.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "ItemList"]);
+    // Search engines see the same names as students: "CDC 2081 syllabus", "Class 10 (SEE)".
+    expect(cls.body).toContain("CDC 2081 syllabus");
 
     const subj = await renderPage(mockLearn, `/subjects/${subId}`, "https://neponix.example");
     expect(subj.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "Course"]);
     expect(subj.jsonLd[1]?.isAccessibleForFree).toBe(true);
 
-    const chap = await renderPage(mockLearn, `/chapters/${chId}`, "https://neponix.example");
+    // Old id-only addresses move permanently to the readable one (D-137).
+    expect(subj.status).toBe(301);
+    expect(subj.redirect).toBe(`/subjects/compulsory-mathematics-${subId}`);
+    const readable = await renderPage(
+      mockLearn,
+      `/subjects/compulsory-mathematics-${subId}`,
+      "https://neponix.example",
+    );
+    expect(readable.status).toBe(200);
+    expect(readable.body).toContain(`href="/chapters/sets-${chId}"`);
+    // A renamed or mistyped title still finds the page and moves to the right words.
+    expect(
+      (await renderPage(mockLearn, `/subjects/old-name-${subId}`, "https://neponix.example")).redirect,
+    ).toBe(`/subjects/compulsory-mathematics-${subId}`);
+    expect((await renderPage(mockLearn, "/subjects/no-id-here", "https://neponix.example")).status).toBe(404);
+
+    // A topic with nothing to read yet is kept out of results, and names no canonical address.
+    const soon = await renderPage(
+      {
+        ...mockLearn,
+        nodePage: async () => ({
+          node: {
+            id: topicId,
+            curriculumId: curId,
+            parentId: chId,
+            kind: "topic" as const,
+            code: "venn",
+            titleNe: "भेन चित्र",
+            titleEn: "Venn Diagrams",
+            position: 0,
+            status: "published" as const,
+            counts,
+          },
+          path: [],
+          children: [],
+          items: [],
+        }),
+      } as unknown as typeof mockLearn,
+      `/learn/venn-diagrams-${topicId}`,
+      "https://neponix.example",
+    );
+    expect(soon.status).toBe(200);
+    expect(soon.noindex).toBe(true);
+    const html = injectPage(
+      '<html><head><link rel="canonical" href="https://neponix.example/" /></head><body><div id="root"></div></body></html>',
+      soon,
+      "https://neponix.example",
+      `/learn/venn-diagrams-${topicId}`,
+    );
+    expect(html).not.toContain('rel="canonical"');
+    expect(html).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(html).toContain(`<meta name="neponix:rendered" content="/learn/venn-diagrams-${topicId}" />`);
+
+    const chap = await renderPage(mockLearn, `/chapters/sets-${chId}`, "https://neponix.example");
     expect(chap.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "LearningResource"]);
     expect(chap.jsonLd[1]?.learningResourceType).toBe("Chapter");
 
@@ -272,6 +327,8 @@ describe("rendered pages (D-084)", () => {
     expect(tests.noindex).toBe(false);
     expect(tests.body).toContain('href="/tests/create"');
     expect(tests.body).toContain('href="/classes/see-grade-10"');
+    expect(tests.body).toContain("Class 10 (SEE)");
+    expect(tests.body).not.toContain("SEE Grade 10");
     expect(tests.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "CollectionPage"]);
     const papers = await renderPage(mockLearn, "/model-papers", "https://neponix.example");
     expect(papers.status).toBe(200);
@@ -285,23 +342,36 @@ describe("rendered pages (D-084)", () => {
     expect(about.noindex).toBe(false);
     expect(about.title).toContain("About");
     expect(about.description).toContain("Neponix");
-    expect(about.body).toContain("/subjects");
+    expect(about.body).toContain("/classes/see-grade-10");
     expect(about.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "AboutPage"]);
 
     const help = await renderPage(mockLearn, "/help", "https://neponix.example");
+    // Nothing the site does not offer (D-137).
+    expect(help.body).not.toMatch(/Driving|NRB|RBB|CTEVT|switch languages/i);
     expect(help.status).toBe(200);
     expect(help.noindex).toBe(false);
-    expect(help.title).toContain("FAQ");
+    expect(help.title).toBe("Help");
     expect(help.body).toContain("<dl>");
     expect(help.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "FAQPage"]);
     expect(Array.isArray(help.jsonLd[1]?.mainEntity)).toBe(true);
     expect((help.jsonLd[1]?.mainEntity as unknown[] | undefined)?.length).toBeGreaterThanOrEqual(5);
 
+    // Contact (D-140): the address on the page and in the organisation's structured data.
+    const contact = await renderPage(mockLearn, "/contact", "https://neponix.example");
+    expect(contact.status).toBe(200);
+    expect(contact.title).toBe("Contact us");
+    expect(contact.body).toContain('<a href="mailto:contact.neponix@gmail.com">');
+    expect(contact.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "ContactPage"]);
+    expect(contact.jsonLd[1]?.mainEntity).toMatchObject({
+      email: "contact.neponix@gmail.com",
+      contactPoint: { "@type": "ContactPoint", email: "contact.neponix@gmail.com" },
+    });
+
     const privacy = await renderPage(mockLearn, "/privacy", "https://neponix.example");
     expect(privacy.status).toBe(200);
     expect(privacy.noindex).toBe(false);
     expect(privacy.title).toContain("Privacy");
-    expect(privacy.description).toContain("privacy");
+    expect(privacy.description).toContain("your data");
     expect(privacy.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "WebPage"]);
   });
 });

@@ -40,6 +40,12 @@ const EnvSchema = z
      * engines and link previews (D-084). Unset: page rendering is off (development).
      */
     SPA_INDEX_URL: z.url().optional(),
+    /** IndexNow key (8–128 letters, digits or dashes): served at /indexnow.txt; empty turns it off (D-137). */
+    INDEXNOW_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9-]{8,128}$/)
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
     /** Maximum PostgreSQL connections per API worker. */
     DB_POOL_MAX: z.coerce.number().int().min(2).max(100).default(20),
     /** Hard per-query timeout in milliseconds so slow queries never exhaust the pool. */

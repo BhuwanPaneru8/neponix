@@ -1,3 +1,5 @@
+import "../lib/strings/load-pages.js";
+import { chapterPath, topicPath } from "@elearning/contracts/paths";
 import { Bookmark } from "lucide-react";
 import { Link } from "react-router";
 import { useAllOutlines } from "../lib/data.js";
@@ -34,7 +36,7 @@ export function SavedList() {
           {items.map(({ nodeId, kind, node, subject }) => (
             <li key={nodeId} className="offline-row">
               <Link
-                to={kind === "chapter" ? `/chapters/${nodeId}` : `/learn/${nodeId}`}
+                to={kind === "chapter" ? chapterPath(node) : topicPath(node)}
                 className="offline-row__link"
               >
                 <span className="offline-row__title">{titleOf(node, locale)}</span>

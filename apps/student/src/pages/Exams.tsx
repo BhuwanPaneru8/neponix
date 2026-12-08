@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, Skeleton } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
+import { mainClassesFirst, programLabel } from "../lib/programs.js";
 import { useDocumentTitle } from "../lib/title.js";
 
 /** Mock exams (P-08), grouped by class and subject so a learner finds their paper quickly (D-067). */
@@ -30,6 +31,9 @@ export function Exams() {
       return { program, subjects };
     })
     .filter((g) => g.subjects.length > 0);
+  // Class 10, 11, 12 first, then the other courses (D-133).
+  const order = mainClassesFirst(groups.map((g) => g.program)).map((p) => p.id);
+  groups.sort((a, b) => order.indexOf(a.program.id) - order.indexOf(b.program.id));
 
   return (
     <div className="page page--wide">
@@ -49,7 +53,7 @@ export function Exams() {
         groups.map(({ program, subjects }) => (
           <section key={program.id} className="section" aria-labelledby={`exams-${program.id}`}>
             <h2 id={`exams-${program.id}`} className="section__title">
-              {locale === "ne" ? program.nameNe : program.nameEn}
+              {programLabel(program)}
             </h2>
             <div className="card-grid">
               {subjects.flatMap(({ subject, papers }) =>

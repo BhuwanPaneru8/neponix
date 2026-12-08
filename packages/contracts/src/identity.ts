@@ -4,6 +4,25 @@ import { Locale } from "./common.js";
 export const StaffRole = z.enum(["author", "reviewer", "teacher", "academic_admin", "support", "owner"]);
 export type StaffRole = z.infer<typeof StaffRole>;
 
+export const StudioSignupRole = z.enum(["author", "reviewer", "teacher", "support", "academic_admin"]);
+export type StudioSignupRole = z.infer<typeof StudioSignupRole>;
+
+export const StudioRegisterRequest = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(255),
+  password: z.string().min(12).max(128),
+  role: StudioSignupRole,
+});
+export type StudioRegisterRequest = z.infer<typeof StudioRegisterRequest>;
+
+export const StudioRegisterResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  roles: z.array(StaffRole),
+});
+export type StudioRegisterResponse = z.infer<typeof StudioRegisterResponse>;
+
 /** The signed-in staff member, as shown in the Studio. */
 export const StaffMe = z.object({
   id: z.uuid(),

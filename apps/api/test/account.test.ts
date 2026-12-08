@@ -134,7 +134,8 @@ describe.skipIf(!testDatabaseUrl)("learner data export and account deletion", ()
     expect(data).toMatchObject({
       format: "neponix-account-export",
       version: 1,
-      account: { name: "Asha Thapa", email: "asha@example.com" },
+      // The mobile number is the learner's data too (D-131, D-136).
+      account: { name: "Asha Thapa", email: "asha@example.com", phoneNumber: "+9779800000001" },
       profile: { birthYear: 2005, schoolName: "Shree Janata Secondary School" },
       consents: [{ kind: "terms", grantedBy: "self" }],
       classrooms: [],

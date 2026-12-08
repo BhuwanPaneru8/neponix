@@ -1,4 +1,6 @@
+import "../lib/strings/load-pages.js";
 import { documentSrc } from "@elearning/contracts/media-urls";
+import { filePath } from "@elearning/contracts/paths";
 import { Info, X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -79,7 +81,7 @@ export function ReaderPanel({ itemId }: { itemId: string }) {
       </div>
       {data ? (
         <Link
-          to={`/files/${itemId}`}
+          to={filePath({ itemId, title: data.item.meta.title })}
           state={{ details: true } satisfies ReaderState}
           className="icon-button"
           aria-label={t("readerDetails")}

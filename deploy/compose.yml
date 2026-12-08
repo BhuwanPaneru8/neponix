@@ -40,6 +40,8 @@ services:
       PUBLIC_SITE_URL: https://${APP_DOMAIN}
       # The built app's index.html, read from the web server's internal port (D-084).
       SPA_INDEX_URL: http://web:8081/index.html
+      # IndexNow key for Bing and others (D-137); empty turns it off.
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       CORS_ORIGINS: https://${APP_DOMAIN},https://${STUDIO_DOMAIN}
       MEDIA_DIR: /data/media
       TRUST_PROXY: 172.30.0.0/24

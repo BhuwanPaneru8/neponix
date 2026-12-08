@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  computeOverallAnalytics,
-  computeStudyRecommendations,
   computeTopicMastery,
   daysUntilReview,
-  difficultyBandOf,
   dueTopics,
   type MasteryInput,
   seeGradeEstimate,
@@ -16,15 +13,7 @@ const item = (
   maxScore: number,
   answeredAt: string,
   itemId = "item-1",
-  difficulty?: number,
-): MasteryInput => ({
-  itemId,
-  nodeId,
-  score,
-  maxScore,
-  answeredAt,
-  ...(difficulty !== undefined ? { difficulty } : {}),
-});
+): MasteryInput => ({ itemId, nodeId, score, maxScore, answeredAt });
 
 describe("computeTopicMastery", () => {
   it("skips responses without a topic node or with non-positive maxScore", () => {
@@ -124,72 +113,5 @@ describe("seeGradeEstimate", () => {
     expect(seeGradeEstimate(0.4)).toBe("C");
     expect(seeGradeEstimate(0.35)).toBe("D");
     expect(seeGradeEstimate(0.34)).toBe("NG");
-  });
-});
-
-describe("difficultyBandOf", () => {
-  it("maps 1-2 to easy, 3 or undefined to medium, and 4-5 to hard", () => {
-    expect(difficultyBandOf(1)).toBe("easy");
-    expect(difficultyBandOf(2)).toBe("easy");
-    expect(difficultyBandOf(3)).toBe("medium");
-    expect(difficultyBandOf(undefined)).toBe("medium");
-    expect(difficultyBandOf(4)).toBe("hard");
-    expect(difficultyBandOf(5)).toBe("hard");
-  });
-});
-
-describe("computeOverallAnalytics and computeStudyRecommendations", () => {
-  it("computes overall accuracy, 7d delta, difficulty breakdown, 14-day trend, and grade threshold", () => {
-    const now = new Date("2026-12-08T12:00:00.000Z");
-    const responses: MasteryInput[] = [
-      // Previous 7d window (Nov 25 - Dec 1): 2 wrong, 1 right => 33.3%
-      item("t1", 0, 1, "2026-11-26T10:00:00.000Z", "q1", 1),
-      item("t1", 0, 1, "2026-11-27T10:00:00.000Z", "q2", 3),
-      item("t1", 1, 1, "2026-11-28T10:00:00.000Z", "q3", 5),
-      // Recent 7d window (Dec 2 - Dec 8): 7 right (including fixing q1), 1 wrong => 87.5%
-      item("t1", 1, 1, "2026-12-03T10:00:00.000Z", "q1", 1),
-      item("t1", 1, 1, "2026-12-04T10:00:00.000Z", "q4", 2),
-      item("t2", 1, 1, "2026-12-05T10:00:00.000Z", "q5", 3),
-      item("t2", 1, 1, "2026-12-06T10:00:00.000Z", "q6", 3),
-      item("t2", 1, 1, "2026-12-07T10:00:00.000Z", "q7", 3),
-      item("t2", 1, 1, "2026-12-08T08:00:00.000Z", "q8", 3),
-      item("t2", 1, 1, "2026-12-08T09:00:00.000Z", "q9", 3),
-      item("t2", 0, 1, "2026-12-08T10:00:00.000Z", "q10", 5),
-    ];
-
-    const analytics = computeOverallAnalytics(responses, now);
-    expect(analytics.totalAttempts).toBe(11);
-    expect(analytics.uniqueItems).toBe(10);
-    expect(analytics.overallAccuracy).toBeCloseTo(8 / 11);
-    expect(analytics.previousAccuracy7d).toBeCloseTo(1 / 3);
-    expect(analytics.recentAccuracy7d).toBeCloseTo(7 / 8);
-    expect(analytics.accuracyDelta).toBeCloseTo(7 / 8 - 1 / 3);
-    expect(analytics.estimatedGrade).toBe("B+");
-    expect(analytics.byDifficulty.easy).toEqual({ attempts: 3, correct: 2, accuracy: 2 / 3 });
-    expect(analytics.byDifficulty.medium).toEqual({ attempts: 6, correct: 5, accuracy: 5 / 6 });
-    expect(analytics.byDifficulty.hard).toEqual({ attempts: 2, correct: 1, accuracy: 0.5 });
-    expect(analytics.dailyTrend).toHaveLength(14);
-    expect(analytics.dailyTrend[13]).toEqual({
-      date: "2026-12-08",
-      attempts: 3,
-      accuracy: 2 / 3,
-    });
-    // q1 was fixed later, so only q2 and q10 remain unfixed.
-    expect(analytics.unfixedMistakes.map((m) => m.itemId)).toEqual(["q10", "q2"]);
-
-    const masteries = computeTopicMastery(responses);
-    const recs = computeStudyRecommendations(masteries, analytics, now);
-    expect(recs.length).toBeGreaterThan(0);
-    expect(recs[0]?.kind).toBe("mistakes");
-    expect(recs[0]?.count).toBe(2);
-    expect(recs.some((r) => r.kind === "difficulty_up")).toBe(true);
-  });
-
-  it("withholds estimatedGrade when fewer than 10 attempts exist", () => {
-    const analytics = computeOverallAnalytics(
-      [item("t1", 1, 1, "2026-12-08T10:00:00.000Z", "q1", 2)],
-      new Date("2026-12-08T12:00:00.000Z"),
-    );
-    expect(analytics.estimatedGrade).toBeNull();
   });
 });

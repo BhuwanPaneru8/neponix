@@ -154,6 +154,7 @@ export type FileSearchQuery = z.infer<typeof FileSearchQuery>;
 
 export const FileHit = z.object({
   itemId: z.uuid(),
+  assetId: z.uuid(),
   /** Empty when the file has no title; the app then shows its type. */
   title: z.string(),
   type: DocumentType,

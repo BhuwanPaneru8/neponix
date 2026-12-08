@@ -1,29 +1,85 @@
-import type { PublishedItem } from "@elearning/contracts";
+import type { DocumentType, PublishedItem } from "@elearning/contracts";
+import { documentPreviewSrc } from "@elearning/contracts/media-urls";
+import { filePath } from "@elearning/contracts/paths";
 import { ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { useFileSize } from "../lib/file-size.js";
 import { type StringKey, useT } from "../lib/i18n.js";
 import { useOpenFile } from "../lib/reader.js";
 
+/** Data Saver on (Android Chrome "Lite mode", D-086): skip preview images until the reader opens. */
+export function saveDataOn(): boolean {
+  return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+}
+
+/**
+ * First-page thumbnail for a PDF document (D-086), falling back cleanly to a colour-coded PDF badge
+ * if no preview exists, image loading fails, or the learner has Data Saver enabled.
+ */
+export function FileThumb({
+  assetId,
+  type,
+}: {
+  assetId?: string | undefined;
+  type?: DocumentType | undefined;
+}) {
+  const [failedId, setFailedId] = useState<string | null>(null);
+  if (!assetId || saveDataOn() || failedId === assetId) {
+    return (
+      <span className={`file-row__icon${type ? ` file-row__icon--${type}` : ""}`} aria-hidden>
+        PDF
+      </span>
+    );
+  }
+  return (
+    <span className={`file-row__thumb${type ? ` file-row__icon--${type}` : ""}`} aria-hidden="true">
+      <img
+        src={documentPreviewSrc(assetId, 320)}
+        alt=""
+        width={44}
+        height={58}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedId(assetId)}
+      />
+    </span>
+  );
+}
+
 /**
  * One file in a list (D-130): what it is, its title, pages and size. A tap opens it in the reader
  * panel over this page (D-134); the link itself is the file's own page, for new tabs and sharing.
  */
-export function FileRow({ item, context }: { item: PublishedItem; context?: string | undefined }) {
+export function FileRow({
+  item,
+  context,
+  shortTitle,
+}: {
+  item: PublishedItem;
+  context?: string | undefined;
+  /** Under a subject heading, drop the subject from the title ("Maths: Model Paper 1" → "Model Paper 1"). */
+  shortTitle?: boolean | undefined;
+}) {
   const { t } = useT();
   const size = useFileSize();
   const openFile = useOpenFile();
   const file = item.body.document;
   if (!file) return null;
   const type = t(`docType_${file.type}` as StringKey);
-  const title = item.meta.title?.trim() || type;
+  const full = item.meta.title?.trim() || type;
+  const title = shortTitle ? withoutLeadIn(full) : full;
   return (
-    <Link to={`/files/${item.itemId}`} onClick={openFile(item.itemId)} className="list-row file-row">
-      <span className={`file-row__icon file-row__icon--${file.type}`} aria-hidden>
-        PDF
-      </span>
+    <Link
+      to={filePath({ itemId: item.itemId, title: item.meta.title })}
+      onClick={openFile(item.itemId)}
+      className="list-row file-row"
+    >
+      <FileThumb assetId={file.assetId} type={file.type} />
       <span className="list-row__body">
-        <span className="list-row__title">{title}</span>
+        <span className="list-row__title" title={title === full ? undefined : full}>
+          {title}
+        </span>
         <span className="list-row__sub">
           {type}
           {context ? ` · ${context}` : ""} ·{" "}
@@ -66,20 +122,33 @@ export function sortFiles<T extends { item: PublishedItem }>(files: T[]): T[] {
   );
 }
 
+/**
+ * A title without its lead-in, for lists that already name the subject: "अनिवार्य गणित (Compulsory
+ * Mathematics): Model Paper 1" → "Model Paper 1". Titles with no lead-in are kept as they are.
+ */
+export function withoutLeadIn(title: string): string {
+  const i = title.indexOf(": ");
+  if (i <= 0) return title;
+  const rest = title.slice(i + 2).trim();
+  return rest ? rest.charAt(0).toLocaleUpperCase("en") + rest.slice(1) : title;
+}
+
 /** A titled list of files; nothing when there are none. */
 export function FileList({
   files,
   className,
+  shortTitles,
 }: {
   files: { item: PublishedItem; context?: string | undefined }[];
   className?: string;
+  shortTitles?: boolean;
 }) {
   if (files.length === 0) return null;
   return (
     <ul className={`list ${className ?? ""}`}>
       {files.map(({ item, context }) => (
         <li key={item.versionId}>
-          <FileRow item={item} context={context} />
+          <FileRow item={item} context={context} shortTitle={shortTitles} />
         </li>
       ))}
     </ul>

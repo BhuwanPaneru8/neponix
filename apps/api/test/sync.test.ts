@@ -5,6 +5,7 @@ import { buildApp } from "../src/app.js";
 import { createAcademicsService } from "../src/modules/academics/service.js";
 import { createAuth } from "../src/modules/identity/auth.js";
 import { createOrUpdateStaff } from "../src/modules/identity/staff.js";
+import { createCrowdStats } from "../src/modules/sync/service.js";
 import { tempMediaStorage } from "./support/app.js";
 import { testDatabaseUrl, useTestDatabase } from "./support/db.js";
 
@@ -104,6 +105,40 @@ describe.skipIf(!testDatabaseUrl)("learner sync", () => {
     expect(pulled.json().sessions.map((s: { id: string; kind: string }) => [s.id, s.kind])).toEqual([
       [id, "today"],
     ]);
+  });
+
+  it("counts how learners answer each question, for difficulty, without saying who (D-138)", async () => {
+    const itemId = randomUUID();
+    const versionId = randomUUID();
+    const answer = (score: number, marking: "auto" | "self") => ({
+      id: randomUUID(),
+      itemId,
+      versionId,
+      questionType: marking === "auto" ? "mcq" : "written_saq",
+      score,
+      maxScore: 1,
+      marking,
+      answeredAt: "2026-11-30T08:01:00.000Z",
+      nodeId: null,
+    });
+    const res = await push({
+      sessions: [
+        {
+          id: randomUUID(),
+          kind: "custom",
+          nodeId: null,
+          titleNe: "",
+          titleEn: "Your test",
+          startedAt: "2026-11-30T08:00:00.000Z",
+          finishedAt: "2026-11-30T08:09:00.000Z",
+          responses: [answer(1, "auto"), answer(1, "auto"), answer(0, "auto"), answer(0, "self")],
+        },
+      ],
+    });
+    expect(res.statusCode).toBe(200);
+    const stats = await createCrowdStats(ctx.db)([itemId, randomUUID()]);
+    // Self-marked answers do not count; an unanswered question has no entry.
+    expect([...stats]).toEqual([[itemId, { attempts: 3, correct: 2 }]]);
   });
 
   it("keeps saved topics and chapters, and the newest save or un-save wins (D-080)", async () => {

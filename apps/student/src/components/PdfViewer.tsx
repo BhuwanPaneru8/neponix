@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import { Download, Maximize, Minimize, Minus, Plus, RotateCcw } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";

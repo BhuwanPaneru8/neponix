@@ -1,0 +1,1 @@
+CREATE INDEX "learner_responses_item_idx" ON "learner_responses" USING btree ("item_id");

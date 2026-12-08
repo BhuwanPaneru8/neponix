@@ -6,6 +6,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchPar
 import { api } from "../lib/api.js";
 import { useCurriculum, useOnline } from "../lib/data.js";
 import { useT } from "../lib/i18n.js";
+import { initialsOf } from "../lib/people.js";
 import { classPath, programInfo, sortPrograms } from "../lib/programs.js";
 import { READ_PARAM } from "../lib/reader.js";
 import { Logo } from "./Logo.js";
@@ -101,7 +102,7 @@ function SiteHeader() {
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const initial = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
+  const initial = initialsOf(user?.name || user?.email || "");
   const link = ({ isActive }: { isActive: boolean }) => `nav-link${isActive ? " is-active" : ""}`;
 
   return (
@@ -312,6 +313,9 @@ function MobileMenu({ signedIn, onClose }: { signedIn: boolean; onClose: () => v
             <li>
               <Link to="/help">{t("help")}</Link>
             </li>
+            <li>
+              <Link to="/contact">{t("footerContact")}</Link>
+            </li>
           </ul>
         </nav>
       </div>
@@ -471,6 +475,9 @@ function SiteFooter() {
             </li>
             <li>
               <Link to="/privacy">{t("footerPrivacy")}</Link>
+            </li>
+            <li>
+              <Link to="/contact">{t("footerContact")}</Link>
             </li>
           </ul>
         </nav>

@@ -57,6 +57,8 @@ import {
   StaffMe,
   StaffMember,
   type StaffRole,
+  type StudioRegisterRequest,
+  StudioRegisterResponse,
   type SubmitReview,
   type UpdateMockPaper,
   type UpdatePlatformNotice,
@@ -77,6 +79,7 @@ export const api = {
   // Auth (Better Auth endpoints)
   signIn: (email: string, password: string) =>
     request("POST", "/v1/auth/sign-in/email", null, { email, password }),
+  register: (body: StudioRegisterRequest) => request("POST", `${S}/register`, StudioRegisterResponse, body),
   signOut: () => request("POST", "/v1/auth/sign-out", null, {}),
   me: () => request("GET", `${S}/me`, StaffMe),
 

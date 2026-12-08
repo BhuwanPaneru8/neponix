@@ -46,7 +46,12 @@
 	import headers
 	# Search-engine files are generated live by the API from published content (D-068).
 	rewrite /sitemap.xml /v1/seo/sitemap.xml
+	# The sitemap index points to one file per kind of page (D-137).
+	@sitemaps path_regexp sitemaps ^/(sitemap-[a-z]+(?:-[0-9]+)?\.xml)$
+	rewrite @sitemaps /v1/seo/{re.sitemaps.1}
 	rewrite /robots.txt /v1/seo/robots.txt
+	rewrite /llms.txt /v1/seo/llms.txt
+	rewrite /indexnow.txt /v1/seo/indexnow.txt
 	import api
 	handle {
 		import csp
@@ -60,9 +65,10 @@
 			file_server
 		}
 		# Every page address gets the app with that page's title, description and readable content
-		# already in it, for search engines and link previews (D-084).
+		# already in it, for search engines and link previews (D-084). The page's own query follows
+		# `path`, so a permanent redirect to a page's readable address keeps it (D-137).
 		handle {
-			rewrite * /v1/seo/page?path={path}
+			rewrite * /v1/seo/page?path={path}&{query}
 			reverse_proxy api:4010
 		}
 	}

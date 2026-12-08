@@ -172,6 +172,11 @@ export const routes: RouteObject[] = [
                 hydrateFallbackElement: <Skeleton lines={6} />,
               },
               {
+                path: "/contact",
+                lazy: async () => ({ Component: (await import("./pages/Info.js")).Contact }),
+                hydrateFallbackElement: <Skeleton lines={4} />,
+              },
+              {
                 path: "/help",
                 lazy: async () => ({ Component: (await import("./pages/Me.js")).Help }),
                 hydrateFallbackElement: <Skeleton lines={4} />,

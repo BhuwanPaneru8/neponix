@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import type { ContentReportReason } from "@elearning/contracts";
 import { Flag } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

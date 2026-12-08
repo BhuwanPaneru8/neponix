@@ -1,4 +1,6 @@
 import {
+  BuildTestRequest,
+  BuildTestResponse,
   Catalog,
   ChapterPack,
   ChapterResources,
@@ -6,10 +8,7 @@ import {
   CheckResult,
   ContentReportCreated,
   CreateContentReport,
-  CustomTestPoolSummary,
-  CustomTestPreviewRequest,
   CustomTestQuery,
-  CustomTestRequest,
   FilePage,
   FileSearch,
   FileSearchQuery,
@@ -93,15 +92,16 @@ export function learnRoutes(
       { schema: { tags, querystring: CustomTestQuery, response: { 200: PracticeSet } } },
       (req) => service.customTest(req.query.nodes, req.query.count),
     );
+    // A smart test for this learner (D-138). POST because it carries the learner's history; the
+    // history is used to choose and then forgotten: nothing about the learner is stored.
     app.post(
-      "/practice/custom",
-      { schema: { tags, body: CustomTestRequest, response: { 200: PracticeSet } } },
-      (req) => service.customTestSmart(req.body),
-    );
-    app.post(
-      "/practice/custom/preview",
-      { schema: { tags, body: CustomTestPreviewRequest, response: { 200: CustomTestPoolSummary } } },
-      (req) => service.customTestPreview(req.body),
+      "/practice/build",
+      {
+        bodyLimit: 600_000,
+        config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+        schema: { tags, body: BuildTestRequest, response: { 200: BuildTestResponse } },
+      },
+      (req) => service.buildTest(req.body),
     );
     app.get("/model-papers", { schema: { tags, response: { 200: ModelPapers } } }, () =>
       service.modelPapers(),

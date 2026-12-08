@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -7,6 +8,7 @@ import { useOutline } from "../lib/data.js";
 import { PROVINCES } from "../lib/districts.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { updatePrefs, usePrefs } from "../lib/prefs.js";
+import { mainClassesFirst, programLabel } from "../lib/programs.js";
 import { usePageMeta } from "../lib/title.js";
 
 /** Onboarding in two steps (S-05, D-130): class and subjects → optional school and district. */
@@ -54,7 +56,7 @@ export function Onboarding() {
               <p className="muted">{t("programHint")}</p>
               <fieldset className="lang-switch lang-switch--wide">
                 <legend className="visually-hidden">{t("program")}</legend>
-                {catalog.data?.programs.map((p) => (
+                {mainClassesFirst(catalog.data?.programs ?? []).map((p) => (
                   <button
                     key={p.id}
                     type="button"
@@ -64,7 +66,7 @@ export function Onboarding() {
                       updatePrefs({ curriculumId: p.curriculumId, subjects: [], lastTopic: null });
                     }}
                   >
-                    {locale === "ne" ? p.nameNe : p.nameEn}
+                    {programLabel(p)}
                   </button>
                 ))}
               </fieldset>

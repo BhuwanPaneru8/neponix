@@ -7,6 +7,7 @@ export {
   programLabel,
   shortName,
   sortPrograms,
+  syllabusLabel,
 } from "@elearning/contracts/programs";
 
 export const classPath = (code: string) => `/classes/${encodeURIComponent(code)}`;

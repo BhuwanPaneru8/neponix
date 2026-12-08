@@ -1,5 +1,7 @@
+import "../lib/strings/load-pages.js";
 import type { StudentClassroom, StudentClassroomAssignment } from "@elearning/contracts";
 import { formatBsDate, formatBsDateTime } from "@elearning/contracts/calendar";
+import { nodePath } from "@elearning/contracts/paths";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Clock, School } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -24,7 +26,7 @@ function useAssignmentLink() {
     if (!a.nodeId) return null;
     for (const { outline } of entries) {
       const hit = outline ? locateNode(outline.subjects, a.nodeId) : null;
-      if (hit) return hit.node.kind === "topic" ? `/learn/${a.nodeId}` : `/chapters/${a.nodeId}`;
+      if (hit) return nodePath(hit.node);
     }
     return `/learn/${a.nodeId}`;
   };

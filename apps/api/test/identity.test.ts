@@ -232,4 +232,66 @@ describe.skipIf(!testDatabaseUrl)("staff sign-in (Better Auth)", () => {
     expect(result.generatedPassword?.length).toBeGreaterThanOrEqual(20);
     expect((await signIn("g@example.com", result.generatedPassword!)).statusCode).toBe(200);
   });
+
+  it("registers a new Studio user with a chosen operational role and grants matching access", async () => {
+    const register = (payload: Record<string, unknown>) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/studio/register",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        payload,
+      });
+
+    // Owner self-registration must never be permitted.
+    expect(
+      (
+        await register({
+          name: "Sneaky Owner",
+          email: "sneaky@example.com",
+          password: PASSWORD,
+          role: "owner",
+        })
+      ).statusCode,
+    ).toBe(400);
+
+    const ok = await register({
+      name: "Sita Reviewer",
+      email: "Sita@Example.com",
+      password: PASSWORD,
+      role: "reviewer",
+    });
+    expect(ok.statusCode).toBe(201);
+    expect(ok.json()).toMatchObject({
+      name: "Sita Reviewer",
+      email: "sita@example.com",
+      roles: ["reviewer"],
+    });
+
+    // Duplicate email is rejected cleanly.
+    expect(
+      (
+        await register({
+          name: "Duplicate",
+          email: "sita@example.com",
+          password: PASSWORD,
+          role: "author",
+        })
+      ).statusCode,
+    ).toBe(409);
+
+    // Newly registered reviewer can sign in and access their Studio profile with the selected role.
+    const res = await signIn("sita@example.com", PASSWORD);
+    expect(res.statusCode).toBe(200);
+    const cookie = cookieOf(res);
+    const me = await app.inject({ method: "GET", url: "/v1/studio/me", headers: { cookie } });
+    expect(me.statusCode).toBe(200);
+    expect(me.json()).toMatchObject({ email: "sita@example.com", roles: ["reviewer"] });
+    // Reviewer cannot call admin-only endpoints.
+    const adminStaff = await app.inject({
+      method: "GET",
+      url: "/v1/studio/admin/staff",
+      headers: { cookie },
+    });
+    expect(adminStaff.statusCode).toBe(403);
+  });
 });

@@ -1,8 +1,11 @@
+import "../lib/strings/load-pages.js";
+import { chapterPath, subjectPath, topicPath } from "@elearning/contracts/paths";
+import { useCanonicalAddress, usePageId } from "../lib/address.js";
 import "katex/dist/katex.min.css";
 import type { ChapterResourceEntry, Locale, PathNode } from "@elearning/contracts";
 import { CheckCircle2, Circle, Clock, Download, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
 import { ContentSection, LangSwitch, WorkedExample } from "../components/LearnCards.js";
 import { SaveButton } from "../components/SaveButton.js";
@@ -37,10 +40,11 @@ function byTopic(entries: readonly ChapterResourceEntry[]) {
  * practice on one page, with the subject's chapters alongside and Previous/Next at the end.
  */
 export function Chapter() {
-  const { id = "" } = useParams();
+  const id = usePageId();
   const { t, locale } = useT();
   const prefs = usePrefs();
   const chapter = useChapter(id);
+  useCanonicalAddress(chapter.data ? chapterPath(chapter.data.chapter) : null);
   const { byChapterId, downloadPack } = useOfflinePacks();
   const [saving, setSaving] = useState<"idle" | "saving" | "failed">("idle");
   const [readIn, setReadIn] = useState<Locale>(locale);
@@ -121,7 +125,7 @@ export function Chapter() {
           items={[
             { label: t("navHome"), to: "/" },
             ...(program && info ? [{ label: info.name, to: classPath(program.code) }] : []),
-            ...(subjectRef ? [{ label: subjectName, to: `/subjects/${subjectRef.id}` }] : []),
+            ...(subjectRef ? [{ label: subjectName, to: subjectPath(subjectRef) }] : []),
             { label: titleOf(node) },
           ]}
         />
@@ -148,7 +152,7 @@ export function Chapter() {
           </p>
           <div className="doc-head__actions no-print">
             {next ? (
-              <Link to={`/learn/${next.id}`} className="button button--primary">
+              <Link to={topicPath(next)} className="button button--primary">
                 {finished === 0 ? t("chapterStart") : t("chapterContinueShort")}
               </Link>
             ) : null}
@@ -208,7 +212,7 @@ export function Chapter() {
               {topics.map((topic, i) => (
                 <li key={topic.id}>
                   {hasLearning(topic) ? (
-                    <Link to={`/learn/${topic.id}`} className="list-row">
+                    <Link to={topicPath(topic)} className="list-row">
                       <span className="list-row__num">{i + 1}</span>
                       <span className="list-row__body">
                         <span className="list-row__title">{titleOf(topic)}</span>
@@ -264,7 +268,7 @@ export function Chapter() {
               <div key={group.node.id} className="chapter-group">
                 {group.node.id !== node.id ? (
                   <h3 className="chapter-group__title">
-                    <Link to={`/learn/${group.node.id}`}>{titleOf(group.node, readIn)}</Link>
+                    <Link to={topicPath(group.node)}>{titleOf(group.node, readIn)}</Link>
                   </h3>
                 ) : null}
                 {group.entries.map(({ item }) => (
@@ -291,7 +295,7 @@ export function Chapter() {
               <div key={group.node.id} className="chapter-group">
                 {group.node.id !== node.id ? (
                   <h3 className="chapter-group__title">
-                    <Link to={`/learn/${group.node.id}`}>{titleOf(group.node, readIn)}</Link>
+                    <Link to={topicPath(group.node)}>{titleOf(group.node, readIn)}</Link>
                   </h3>
                 ) : null}
                 {group.entries.map(({ item }) => (
@@ -325,8 +329,8 @@ export function Chapter() {
         ) : null}
 
         <Pager
-          prev={prevChapter ? { to: `/chapters/${prevChapter.id}`, label: titleOf(prevChapter) } : undefined}
-          next={nextChapter ? { to: `/chapters/${nextChapter.id}`, label: titleOf(nextChapter) } : undefined}
+          prev={prevChapter ? { to: chapterPath(prevChapter), label: titleOf(prevChapter) } : undefined}
+          next={nextChapter ? { to: chapterPath(nextChapter), label: titleOf(nextChapter) } : undefined}
         />
       </article>
     </div>

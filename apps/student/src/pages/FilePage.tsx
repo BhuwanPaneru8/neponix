@@ -1,10 +1,13 @@
+import "../lib/strings/load-pages.js";
+import { chapterPath, filePath, subjectPath, topicPath } from "@elearning/contracts/paths";
+import { useCanonicalAddress, usePageId } from "../lib/address.js";
 import "katex/dist/katex.min.css";
 import type { PathNode } from "@elearning/contracts";
 import { documentPreviewJpeg, documentPreviewSrc, documentSrc } from "@elearning/contracts/media-urls";
 import { ArrowRight, BookOpen, Download } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { FileList, sortFiles } from "../components/FileRow.js";
+import { Link, useLocation, useNavigate } from "react-router";
+import { FileList, saveDataOn, sortFiles } from "../components/FileRow.js";
 import { DocumentDescription } from "../components/LearnCards.js";
 import { ReportButton } from "../components/ReportSheet.js";
 import { Breadcrumbs, ErrorState, NotFound } from "../components/ui.js";
@@ -17,7 +20,7 @@ import { pdfFileName, READ_PARAM, type ReaderState, readerSearch } from "../lib/
 import { useJsonLd, usePageMeta } from "../lib/title.js";
 
 const placeHref = (n: PathNode) =>
-  n.kind === "subject" ? `/subjects/${n.id}` : n.kind === "topic" ? `/learn/${n.id}` : `/chapters/${n.id}`;
+  n.kind === "subject" ? subjectPath(n) : n.kind === "topic" ? topicPath(n) : chapterPath(n);
 
 /**
  * A file's own page (D-083, D-130), `/files/:id`: what it is, where it belongs and the files beside
@@ -25,11 +28,12 @@ const placeHref = (n: PathNode) =>
  * the reader panel (D-134); closing it shows this page, with its first page and a Read button.
  */
 export function FilePage() {
-  const { id = "" } = useParams();
+  const id = usePageId();
   const { t } = useT();
   const size = useFileSize();
   const query = useFilePage(id);
   const data = query.data;
+  useCanonicalAddress(data ? filePath({ itemId: data.item.itemId, title: data.item.meta.title }) : null);
   const location = useLocation();
   const navigate = useNavigate();
   const details = (location.state as ReaderState)?.details === true;
@@ -201,9 +205,4 @@ export function FilePage() {
       </div>
     </div>
   );
-}
-
-/** Data Saver on (Android Chrome's "Lite mode", D-086): no preview image until the reader opens. */
-function saveDataOn(): boolean {
-  return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 }

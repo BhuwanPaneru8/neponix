@@ -1,21 +1,34 @@
-import type { OutlineNode } from "@elearning/contracts";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import "../lib/strings/load-pages.js";
+import type { OutlineNode, PublishedItem } from "@elearning/contracts";
+import { subjectPath } from "@elearning/contracts/paths";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
-import { Link, useParams } from "react-router";
-import { FileList, sortFiles } from "../components/FileRow.js";
+import { useEffect, useRef } from "react";
+import { Link, useLocation, useParams } from "react-router";
+import { FileThumb } from "../components/FileRow.js";
 import { Breadcrumbs, ErrorState, NotFound, Skeleton } from "../components/ui.js";
 import { api } from "../lib/api.js";
-import { fetchNodePageWithOfflineFallback, useCurriculum, useOutlineOf } from "../lib/data.js";
+import { useCurriculum, useOutlineOf } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { updatePrefs, usePrefs } from "../lib/prefs.js";
-import { classPath, programInfo, shortName, sortPrograms } from "../lib/programs.js";
+import { classPath, mainClassesFirst, programInfo, shortName, syllabusLabel } from "../lib/programs.js";
 import { usePageMeta } from "../lib/title.js";
 import { MockCard } from "./Exams.js";
 import { SubjectCard } from "./Home.js";
 
+/** "2 papers with solutions": solutions belong to a paper, so they are not counted as papers. */
+function paperLine(items: PublishedItem[]): string {
+  const papers = items.filter((i) => i.body.document?.type !== "solutions").length;
+  const solved = items.length > papers;
+  if (papers === 0) return plural(items.length, "solution", "solutions");
+  return `${plural(papers, "paper", "papers")}${solved ? " with solutions" : ""}`;
+}
+/** Enough mock tests to choose from without a long scroll; the rest are on /exams. */
+const MOCKS_SHOWN = 6;
 /** "1 chapter", "12 chapters"; a missing count (older cached data) reads as 0. */
 const plural = (n: number | undefined, one: string, many: string) =>
   `${(n ?? 0).toLocaleString("en")} ${n === 1 ? one : many}`;
+const chaptersOf = (s: OutlineNode) => s.children.filter((c) => c.kind === "chapter").length;
 const sum = (nodes: OutlineNode[], key: keyof OutlineNode["counts"]) =>
   nodes.reduce((n, s) => n + s.counts[key], 0);
 
@@ -28,7 +41,7 @@ export function ClassHub() {
   const { t } = useT();
   const prefs = usePrefs();
   const { catalog } = useCurriculum();
-  const programs = sortPrograms(catalog.data?.programs ?? []);
+  const programs = mainClassesFirst(catalog.data?.programs ?? []);
   const program = programs.find((p) => p.code === code);
   const outline = useOutlineOf(program?.curriculumId ?? null);
   const mocks = useQuery({
@@ -37,16 +50,30 @@ export function ClassHub() {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  // Whole-subject files (model papers, key-point sheets) live on each subject's own page (D-076).
-  const withFiles = (outline.data?.subjects ?? []).filter((s) => s.counts.resources > 0);
-  const subjectPages = useQueries({
-    queries: withFiles.map((s) => ({
-      queryKey: ["node", s.id],
-      queryFn: ({ signal }: { signal: AbortSignal }) => fetchNodePageWithOfflineFallback(s.id, signal),
-      staleTime: 5 * 60_000,
-    })),
+  // One request for every class's model papers, shared with /model-papers (D-133).
+  const paperIndex = useQuery({
+    queryKey: ["model-papers"],
+    queryFn: ({ signal }) => api.modelPapers(signal),
+    staleTime: 10 * 60_000,
+    retry: false,
   });
   const info = program ? programInfo(program) : null;
+  // On a phone the class row scrolls sideways: bring this class's chip into view.
+  const switchRef = useRef<HTMLElement>(null);
+  const ready = Boolean(program && outline.data);
+  useEffect(() => {
+    const row = switchRef.current;
+    const chip = row?.querySelector<HTMLElement>(`a[href="${classPath(code)}"]`);
+    if (!row || !chip || !ready) return;
+    const offset = chip.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    row.scrollLeft += offset - (row.clientWidth - chip.offsetWidth) / 2;
+  }, [code, ready]);
+  // Links such as "Browse notes" (/classes/see-grade-10#notes) land on their section once it exists.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!ready || !hash) return;
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [hash, ready]);
   const name = info ? `${info.name}${info.board && info.main ? ` (${info.board})` : ""}` : null;
   usePageMeta({
     title: name ? `${name} notes, model papers and practice` : null,
@@ -72,25 +99,15 @@ export function ClassHub() {
   const papers = (mocks.data ?? []).filter((m) => subjectIds.has(m.subjectNodeId));
   const chapters = subjects.reduce((n, s) => n + s.children.filter((c) => c.kind === "chapter").length, 0);
   const done = new Set(prefs.doneTopics);
-  const files = sortFiles(
-    subjectPages.flatMap((q, i) =>
-      (q.data?.items ?? [])
-        .filter((item) => item.role === "resource")
-        .map((item) => ({ item, context: withFiles[i] ? shortName(titleOf(withFiles[i])) : undefined })),
-    ),
+  // Model papers by subject: one row each, opening that subject's papers (the full list is at
+  // /model-papers). Notes and sheets live on each subject's Notes tab, so they are not repeated here.
+  const paperSubjects = (
+    paperIndex.data?.programs.find((p) => p.program.code === program.code)?.subjects ?? []
+  ).filter((g) => g.items.length > 0);
+  const papersTotal = paperSubjects.reduce(
+    (n, g) => n + g.items.filter((i) => i.body.document?.type !== "solutions").length,
+    0,
   );
-  const modelPapers = files.filter((f) => {
-    const type = f.item.body.document?.type;
-    return (
-      type === "model_paper" ||
-      type === "past_paper" ||
-      (type === "solutions" && /model|paper|प्रश्नपत्र/i.test(f.item.meta.title ?? ""))
-    );
-  });
-  modelPapers.sort((a, b) =>
-    (a.item.meta.title ?? "").localeCompare(b.item.meta.title ?? "", "en", { numeric: true }),
-  );
-  const otherFiles = files.filter((f) => !modelPapers.includes(f));
   const practiceGroups = subjects
     .map((subject) => ({ subject, chapters: subject.children.filter((c) => c.counts.practice > 0) }))
     .filter((g) => g.chapters.length > 0);
@@ -115,7 +132,7 @@ export function ClassHub() {
               <span>{plural(sum(subjects, "resources"), "PDF", "PDFs")}</span>
             ) : null}
             {papers.length > 0 ? <span>{plural(papers.length, "mock test", "mock tests")}</span> : null}
-            <span>Syllabus {program.versionLabel}</span>
+            {syllabusLabel(program.versionLabel) ? <span>{syllabusLabel(program.versionLabel)}</span> : null}
           </p>
           <div className="page-head__actions">
             {isMine ? (
@@ -132,7 +149,7 @@ export function ClassHub() {
               </button>
             )}
           </div>
-          <nav className="pills class-switch" aria-label={t("navAllClasses")}>
+          <nav className="pills class-switch" aria-label={t("navAllClasses")} ref={switchRef}>
             {programs.map((p) => (
               <Link
                 key={p.id}
@@ -155,12 +172,23 @@ export function ClassHub() {
             <span className="tile__text">{t("waysLearnText")}</span>
             <span className="tile__link">{t("waysLearnLink")}</span>
           </a>
-          <a href="#notes" className="tile tile--outline ways__tile">
-            <span className="tile__kicker">{plural(sum(subjects, "resources"), "PDF", "PDFs")}</span>
-            <span className="tile__title tile__title--sm">{t("waysNotesTitle")}</span>
-            <span className="tile__text">{t("waysNotesText")}</span>
-            <span className="tile__link">{t("waysNotesLink")}</span>
-          </a>
+          {sum(subjects, "resources") > 0 ? (
+            <a href="#notes" className="tile tile--outline ways__tile">
+              <span className="tile__kicker">{plural(sum(subjects, "resources"), "PDF", "PDFs")}</span>
+              <span className="tile__title tile__title--sm">{t("waysNotesTitle")}</span>
+              <span className="tile__text">{t("waysNotesText")}</span>
+              <span className="tile__link">{t("waysNotesLink")}</span>
+            </a>
+          ) : practiceGroups.length > 0 ? (
+            <a href="#practice" className="tile tile--outline ways__tile">
+              <span className="tile__kicker">
+                {plural(sum(subjects, "practice"), "question", "questions")}
+              </span>
+              <span className="tile__title tile__title--sm">{t("practiseByChapter")}</span>
+              <span className="tile__text">{t("hubPracticeIntro")}</span>
+              <span className="tile__link">{t("homeResPracticeLink")}</span>
+            </a>
+          ) : null}
         </div>
 
         <section id="learn" aria-labelledby="subjects-title">
@@ -186,19 +214,17 @@ export function ClassHub() {
                 .filter((s) => s.counts.resources > 0)
                 .map((s) => (
                   <li key={s.id}>
-                    <Link to={`/subjects/${s.id}?view=notes`} className="list-row">
+                    <Link to={`${subjectPath(s)}?view=notes`} className="list-row">
                       <span className="file-row__icon" aria-hidden>
                         PDF
                       </span>
                       <span className="list-row__body">
                         <span className="list-row__title">{shortName(titleOf(s))}</span>
                         <span className="list-row__sub">
-                          {plural(s.counts.resources, "PDF", "PDFs")} ·{" "}
-                          {plural(
-                            s.children.filter((c) => c.kind === "chapter").length,
-                            "chapter",
-                            "chapters",
-                          )}
+                          {[
+                            plural(s.counts.resources, "PDF", "PDFs"),
+                            ...(chaptersOf(s) > 0 ? [plural(chaptersOf(s), "chapter", "chapters")] : []),
+                          ].join(" · ")}
                         </span>
                       </span>
                       <ArrowRight size={18} aria-hidden className="list-row__end" />
@@ -209,22 +235,34 @@ export function ClassHub() {
           </section>
         ) : null}
 
-        {modelPapers.length > 0 ? (
+        {paperSubjects.length > 0 ? (
           <section id="model-papers" aria-labelledby="papers-title">
             <h2 id="papers-title" className="h2">
               {t("hubPapersTitle")}
             </h2>
             <p className="h2-lead">{t("hubPapersLead")}</p>
-            <FileList files={modelPapers} />
-          </section>
-        ) : null}
-
-        {otherFiles.length > 0 ? (
-          <section aria-labelledby="files-title">
-            <h2 id="files-title" className="h2">
-              {t("hubKeyFilesTitle")}
-            </h2>
-            <FileList files={otherFiles} />
+            <ul className="list">
+              {paperSubjects.map(({ subject, items }) => (
+                <li key={subject.id}>
+                  <Link to={`${subjectPath(subject)}?view=papers`} className="list-row">
+                    <FileThumb
+                      assetId={items[0]?.body.document?.assetId}
+                      type={items[0]?.body.document?.type}
+                    />
+                    <span className="list-row__body">
+                      <span className="list-row__title">{shortName(titleOf(subject))}</span>
+                      <span className="list-row__sub">{paperLine(items)}</span>
+                    </span>
+                    <ArrowRight size={18} aria-hidden className="list-row__end" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="section-more">
+              <Link to={`/model-papers?class=${encodeURIComponent(program.code)}`} className="text-link">
+                {t("hubAllPapers", { n: papersTotal, name: info.name })} →
+              </Link>
+            </p>
           </section>
         ) : null}
 
@@ -234,29 +272,26 @@ export function ClassHub() {
               {t("practiseByChapter")}
             </h2>
             <p className="h2-lead">{t("hubPracticeIntro")}</p>
-            <div className="practice-columns">
+            <ul className="list">
               {practiceGroups.map(({ subject, chapters: list }) => (
-                <div key={subject.id}>
-                  <h3 className="practice-columns__subject">
-                    <Link to={`/subjects/${subject.id}`}>{shortName(titleOf(subject))}</Link>
-                  </h3>
-                  <ul className="list">
-                    {list.map((chapter) => (
-                      <li key={chapter.id}>
-                        <Link to={`/practice/${chapter.id}`} className="list-row">
-                          <span className="list-row__body">
-                            <span className="list-row__title">{titleOf(chapter)}</span>
-                          </span>
-                          <span className="list-row__end">
-                            {plural(chapter.counts.practice, "question", "questions")}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <li key={subject.id}>
+                  <Link to={`${subjectPath(subject)}?view=practice`} className="list-row">
+                    <span className="list-row__body">
+                      <span className="list-row__title">{shortName(titleOf(subject))}</span>
+                      <span className="list-row__sub">
+                        {plural(
+                          list.reduce((n, c) => n + c.counts.practice, 0),
+                          "question",
+                          "questions",
+                        )}{" "}
+                        · {plural(list.length, "chapter", "chapters")}
+                      </span>
+                    </span>
+                    <ArrowRight size={18} aria-hidden className="list-row__end" />
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         ) : null}
 
@@ -267,7 +302,7 @@ export function ClassHub() {
             </h2>
             <p className="h2-lead">{t("hubExamsIntro")}</p>
             <div className="card-grid card-grid--3">
-              {papers.map((mock) => {
+              {papers.slice(0, MOCKS_SHOWN).map((mock) => {
                 const subject = subjects.find((s) => s.id === mock.subjectNodeId);
                 return (
                   <MockCard
@@ -278,6 +313,13 @@ export function ClassHub() {
                 );
               })}
             </div>
+            {papers.length > MOCKS_SHOWN ? (
+              <p className="section-more">
+                <Link to="/exams" className="text-link">
+                  {t("hubAllMocks", { n: papers.length })} →
+                </Link>
+              </p>
+            ) : null}
           </section>
         ) : null}
       </div>

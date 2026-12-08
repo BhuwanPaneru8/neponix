@@ -1,3 +1,5 @@
+import "../lib/strings/load-pages.js";
+import { subjectPath } from "@elearning/contracts/paths";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { FileList } from "../components/FileRow.js";
@@ -23,7 +25,9 @@ export function ModelPapers() {
 
   const programs = papers.data?.programs ?? [];
   const current = programs.find((p) => p.program.code === params.get("class")) ?? programs[0];
-  const count = (p: (typeof programs)[number]) => p.subjects.reduce((n, s) => n + s.items.length, 0);
+  // Solutions belong to a paper, so only the papers are counted.
+  const count = (p: (typeof programs)[number]) =>
+    p.subjects.reduce((n, s) => n + s.items.filter((i) => i.body.document?.type !== "solutions").length, 0);
 
   return (
     <>
@@ -83,9 +87,9 @@ export function ModelPapers() {
               {current.subjects.map(({ subject, items }) => (
                 <section key={subject.id} aria-labelledby={`papers-${subject.id}`}>
                   <h2 id={`papers-${subject.id}`} className="h3 notes-group__title">
-                    <Link to={`/subjects/${subject.id}?view=papers`}>{shortName(titleOf(subject))}</Link>
+                    <Link to={`${subjectPath(subject)}?view=papers`}>{shortName(titleOf(subject))}</Link>
                   </h2>
-                  <FileList files={items.map((item) => ({ item }))} />
+                  <FileList files={items.map((item) => ({ item }))} shortTitles />
                 </section>
               ))}
             </div>
