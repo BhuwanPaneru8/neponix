@@ -1,12 +1,11 @@
 import "katex/dist/katex.min.css";
 import type { PathNode } from "@elearning/contracts";
-import { documentPreviewJpeg, documentSrc } from "@elearning/contracts/media-urls";
-import { ArrowRight, Download } from "lucide-react";
-import { Link, useParams } from "react-router";
-import { FilePreview } from "../components/FilePreview.js";
+import { documentPreviewJpeg, documentPreviewSrc, documentSrc } from "@elearning/contracts/media-urls";
+import { ArrowRight, BookOpen, Download } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
 import { DocumentDescription } from "../components/LearnCards.js";
-import { PdfViewer } from "../components/PdfViewer.js";
 import { ReportButton } from "../components/ReportSheet.js";
 import { Breadcrumbs, ErrorState, NotFound } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
@@ -14,24 +13,16 @@ import { useFilePage } from "../lib/data.js";
 import { useFileSize } from "../lib/file-size.js";
 import { type StringKey, titleOf, useT } from "../lib/i18n.js";
 import { classPath, programInfo, shortName } from "../lib/programs.js";
+import { pdfFileName, READ_PARAM, type ReaderState, readerSearch } from "../lib/reader.js";
 import { useJsonLd, usePageMeta } from "../lib/title.js";
 
 const placeHref = (n: PathNode) =>
   n.kind === "subject" ? `/subjects/${n.id}` : n.kind === "topic" ? `/learn/${n.id}` : `/chapters/${n.id}`;
 
-/** A safe file name for "Download": the title, without characters phones reject. */
-const fileName = (title: string) =>
-  `${
-    title
-      .replace(/[\\/:*?"<>|]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 120) || "Neponix"
-  }.pdf`;
-
 /**
- * A file's own page (D-083, D-130), `/files/:id`: the PDF read right here, with what it is, where it
- * belongs and the files beside it. One address per file, so it can be shared and found by search.
+ * A file's own page (D-083, D-130), `/files/:id`: what it is, where it belongs and the files beside
+ * it. One address per file, so it can be shared and found by search. Arriving here opens the PDF in
+ * the reader panel (D-134); closing it shows this page, with its first page and a Read button.
  */
 export function FilePage() {
   const { id = "" } = useParams();
@@ -39,6 +30,19 @@ export function FilePage() {
   const size = useFileSize();
   const query = useFilePage(id);
   const data = query.data;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const details = (location.state as ReaderState)?.details === true;
+
+  // Open the reader once on arrival, unless the learner asked for the details.
+  const opened = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per file, when it is known to exist.
+  useEffect(() => {
+    if (opened.current || !query.data || details) return;
+    opened.current = true;
+    if (new URLSearchParams(location.search).get(READ_PARAM) !== id)
+      navigate({ search: readerSearch(location.search, id), hash: location.hash }, { replace: true });
+  }, [query.data, id]);
   const file = data?.item.body.document;
   const typeLabel = file ? t(`docType_${file.type}` as StringKey) : "";
   const title = data ? data.item.meta.title?.trim() || typeLabel : null;
@@ -128,30 +132,44 @@ export function FilePage() {
           </p>
         </div>
         <div className="file-head__actions">
-          <a href={src} download={fileName(title)} className="button button--secondary">
+          <a href={src} download={pdfFileName(title)} className="button button--secondary">
             <Download size={16} aria-hidden /> {t("docDownload")}
           </a>
           <ReportButton versionId={data.item.versionId} />
         </div>
       </header>
 
-      <PdfViewer
-        src={src}
-        title={title}
-        pages={file.pages}
-        downloadName={fileName(title)}
-        sizeText={size(file.bytes)}
-        fallback={
-          data.preview ? (
-            <FilePreview
-              assetId={file.assetId}
-              width={data.preview.width}
-              height={data.preview.height}
-              title={title}
+      <div className="file-cover">
+        {data.preview && !saveDataOn() ? (
+          <Link
+            to={{ search: readerSearch(location.search, id) }}
+            state={{ reader: true } satisfies ReaderState}
+            className="file-cover__page"
+            tabIndex={-1}
+            aria-hidden
+          >
+            <img
+              src={documentPreviewSrc(file.assetId, 320)}
+              srcSet={`${documentPreviewSrc(file.assetId, 320)} 320w, ${documentPreviewSrc(file.assetId, 640)} 640w`}
+              sizes="200px"
+              width={320}
+              height={Math.round((320 * data.preview.height) / data.preview.width)}
+              alt=""
+              decoding="async"
             />
-          ) : null
-        }
-      />
+          </Link>
+        ) : null}
+        <div className="file-cover__text">
+          <p>{t("readerLead")}</p>
+          <Link
+            to={{ search: readerSearch(location.search, id) }}
+            state={{ reader: true } satisfies ReaderState}
+            className="button button--primary button--lg"
+          >
+            <BookOpen size={18} aria-hidden /> {t("readerRead")}
+          </Link>
+        </div>
+      </div>
 
       <div className="file-page__desc">
         <DocumentDescription item={data.item} readIn="en" />
@@ -183,4 +201,9 @@ export function FilePage() {
       </div>
     </div>
   );
+}
+
+/** Data Saver on (Android Chrome's "Lite mode", D-086): no preview image until the reader opens. */
+function saveDataOn(): boolean {
+  return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 }

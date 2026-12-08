@@ -1,6 +1,6 @@
 import { Download, Maximize, Minimize, Minus, Plus, RotateCcw } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../lib/i18n.js";
 
 type Status = "loading" | "ready" | "failed";
@@ -26,6 +26,8 @@ export function PdfViewer({
   downloadName,
   sizeText,
   fallback,
+  head,
+  variant = "inline",
 }: {
   src: string;
   title: string;
@@ -34,7 +36,11 @@ export function PdfViewer({
   /** The file's size, shown on the "Open" button when Data Saver is on. */
   sizeText: string;
   /** Shown if the file cannot be drawn here (old browser, network failure). */
-  fallback?: React.ReactNode;
+  fallback?: ReactNode;
+  /** The reader panel's own heading (close, title), shown at the start of the toolbar (D-134). */
+  head?: ReactNode;
+  /** "panel" fills the reader panel edge to edge, with larger pages. */
+  variant?: "inline" | "panel";
 }) {
   const { t } = useT();
   const frame = useRef<HTMLDivElement>(null);
@@ -123,8 +129,10 @@ export function PdfViewer({
       return next ?? z;
     });
 
-  const gutter = 16;
-  const fitWidth = Math.max(240, Math.min(width - gutter * 2, 920));
+  // Pages as wide as the screen allows: a thin margin on phones, a comfortable column on desktops.
+  const panel = variant === "panel";
+  const gutter = width < 640 ? (panel ? 6 : 12) : 24;
+  const fitWidth = Math.max(240, Math.min(width - gutter * 2, panel ? 1040 : 920));
   const pageWidth = Math.round(fitWidth * zoom);
   const pageHeight = Math.round(pageWidth * ratio);
 
@@ -139,16 +147,30 @@ export function PdfViewer({
   return (
     <section
       ref={frame}
-      className={`pdf${full ? " pdf--full" : ""}`}
+      className={`pdf${panel ? " pdf--panel" : ""}${full ? " pdf--full" : ""}`}
       aria-label={t("pdfViewerLabel", { title })}
     >
       <div className="pdf__bar">
+        {head}
         <span className="pdf__pages" aria-live="polite">
-          {status === "ready"
-            ? t("pdfPageOf", { n: current, total: numPages })
-            : wanted
-              ? t("pdfLoading")
-              : t("pdfPages", { n: numPages })}
+          {status === "ready" ? (
+            head ? (
+              <>
+                <span aria-hidden>
+                  {current} / {numPages}
+                </span>
+                <span className="visually-hidden">{t("pdfPageOf", { n: current, total: numPages })}</span>
+              </>
+            ) : (
+              t("pdfPageOf", { n: current, total: numPages })
+            )
+          ) : wanted ? (
+            head ? null : (
+              t("pdfLoading")
+            )
+          ) : (
+            t("pdfPages", { n: numPages })
+          )}
         </span>
         <div className="pdf__tools">
           <button
@@ -256,6 +278,11 @@ function PdfPage({
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    // Old browsers without IntersectionObserver: draw every page rather than none.
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
     const nearObserver = new IntersectionObserver(([e]) => e?.isIntersecting && setNear(true), {
       rootMargin: "800px 0px",
     });

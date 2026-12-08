@@ -3,20 +3,22 @@ import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
 import { useFileSize } from "../lib/file-size.js";
 import { type StringKey, useT } from "../lib/i18n.js";
+import { useOpenFile } from "../lib/reader.js";
 
 /**
- * One file in a list (D-130): what it is, its title, pages and size. The whole row opens the file's
- * own page, where it is read inside Neponix; nothing opens in a new tab.
+ * One file in a list (D-130): what it is, its title, pages and size. A tap opens it in the reader
+ * panel over this page (D-134); the link itself is the file's own page, for new tabs and sharing.
  */
 export function FileRow({ item, context }: { item: PublishedItem; context?: string | undefined }) {
   const { t } = useT();
   const size = useFileSize();
+  const openFile = useOpenFile();
   const file = item.body.document;
   if (!file) return null;
   const type = t(`docType_${file.type}` as StringKey);
   const title = item.meta.title?.trim() || type;
   return (
-    <Link to={`/files/${item.itemId}`} className="list-row file-row">
+    <Link to={`/files/${item.itemId}`} onClick={openFile(item.itemId)} className="list-row file-row">
       <span className={`file-row__icon file-row__icon--${file.type}`} aria-hidden>
         PDF
       </span>

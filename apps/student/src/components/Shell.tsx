@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Menu, Search, WifiOff, X } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../lib/api.js";
 import { useCurriculum, useOnline } from "../lib/data.js";
 import { useT } from "../lib/i18n.js";
 import { classPath, programInfo, sortPrograms } from "../lib/programs.js";
+import { READ_PARAM } from "../lib/reader.js";
 import { Logo } from "./Logo.js";
 
 /** The signed-in learner, if any (shared with the account pages through the same query key). */
@@ -41,6 +42,20 @@ function useActiveClass(): string | null {
  * The website frame for every page except focus mode (practice, mock tests): header, page, footer
  * (D-130). Phones get the same header with a menu button instead of a bottom tab bar.
  */
+/** The PDF reader panel (D-134) loads only when a file is opened. */
+const ReaderPanel = lazy(async () => ({ default: (await import("./ReaderPanel.js")).ReaderPanel }));
+
+function Reader() {
+  const [params] = useSearchParams();
+  const itemId = params.get(READ_PARAM);
+  if (!itemId) return null;
+  return (
+    <Suspense fallback={null}>
+      <ReaderPanel key={itemId} itemId={itemId} />
+    </Suspense>
+  );
+}
+
 export function Shell() {
   const { t } = useT();
   const online = useOnline();
@@ -73,6 +88,7 @@ export function Shell() {
         <Outlet />
       </main>
       <SiteFooter />
+      <Reader />
     </div>
   );
 }

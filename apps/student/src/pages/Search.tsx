@@ -8,6 +8,7 @@ import { useAllOutlines, useFileSearch } from "../lib/data.js";
 import { useFileSize } from "../lib/file-size.js";
 import { otherTitleOf, type StringKey, titleOf, useT } from "../lib/i18n.js";
 import { hasLearning } from "../lib/outline.js";
+import { useOpenFile } from "../lib/reader.js";
 import { useDocumentTitle } from "../lib/title.js";
 
 type Group = "subjects" | "chapters" | "topics" | "files";
@@ -158,17 +159,18 @@ function ResultRow({ hit }: { hit: Hit }) {
   );
 }
 
-/** A file result (D-085): what it is, how big, and where it sits; opens the file's own page. */
+/** A file result (D-085): what it is, how big, and where it sits; opens in the reader (D-134). */
 function FileResultRow({ hit }: { hit: FileHit }) {
   const { t, locale } = useT();
   const size = useFileSize();
+  const openFile = useOpenFile();
   const type = t(`docType_${hit.type}` as StringKey);
   const where = [
     locale === "ne" ? hit.program.nameNe : hit.program.nameEn,
     ...hit.path.map((n) => titleOf(n, locale)),
   ];
   return (
-    <Link to={`/files/${hit.itemId}`} className="result-row">
+    <Link to={`/files/${hit.itemId}`} onClick={openFile(hit.itemId)} className="result-row">
       <span className="result-row__text">
         <span className="result-row__title">{hit.title || type}</span>
         <span className="result-row__other">

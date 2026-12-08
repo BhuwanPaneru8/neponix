@@ -702,7 +702,7 @@ describe("a file's own page (D-083)", () => {
   const sheet = docItem("Sets formula sheet", "formula_sheet", "00000000-0000-4000-8000-0000000000f1");
   const paper = docItem("Sets past questions", "past_paper", "00000000-0000-4000-8000-0000000000f3");
 
-  it("links each file card to its page, which shows where it belongs and the files beside it", async () => {
+  it("opens a file in the reader over the page, with its own page one tap away (D-134)", async () => {
     onboard();
     const base = vi.mocked(fetch).getMockImplementation();
     vi.mocked(fetch).mockImplementation(async (input, init) => {
@@ -727,7 +727,27 @@ describe("a file's own page (D-083)", () => {
     const files = await screen.findByRole("region", { name: "PDF notes and practice sheets" });
     const link = within(files).getByRole("link", { name: /Sets formula sheet/ });
     expect(link.getAttribute("href")).toBe(`/files/${sheet.itemId}`);
-    await userEvent.setup().click(link);
+    const user = userEvent.setup();
+    await user.click(link);
+
+    // The reader opens over the chapter, which stays where it was behind it.
+    const reader = await screen.findByRole("dialog", { name: "Sets formula sheet" }, { timeout: 5000 });
+    expect(within(reader).getByRole("region", { name: "Sets formula sheet, PDF" })).toBeTruthy();
+    expect(within(reader).getByRole("link", { name: "Download" }).getAttribute("download")).toBe(
+      "Sets formula sheet.pdf",
+    );
+    expect(screen.getByRole("region", { name: "PDF notes and practice sheets", hidden: true })).toBeTruthy();
+    await user.click(within(reader).getByRole("button", { name: "Close the PDF" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("region", { name: "PDF notes and practice sheets" })).toBeTruthy();
+
+    // "About this file" leads to the file's own page.
+    await user.click(within(files).getByRole("link", { name: /Sets formula sheet/ }));
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "Sets formula sheet" })).getByRole("link", {
+        name: "About this file",
+      }),
+    );
 
     // The page's code loads on first visit (lazy route), which can take a moment in a full run.
     expect(
@@ -737,8 +757,9 @@ describe("a file's own page (D-083)", () => {
     expect(within(crumbs).getByRole("link", { name: "Class 10" }).getAttribute("href")).toBe(
       "/classes/see-grade-10",
     );
-    // Read here (D-130), and still downloadable.
-    expect(screen.getByRole("region", { name: "Sets formula sheet, PDF" })).toBeTruthy();
+    // Read in the reader from here, and still downloadable.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("link", { name: /Read the PDF/ }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Download" })[0]?.getAttribute("download")).toBe(
       "Sets formula sheet.pdf",
     );
@@ -817,9 +838,12 @@ describe("a file's own page (D-083)", () => {
     ).toBeTruthy();
   });
 
-  it("waits for a tap before loading the first page when Data Saver is on (D-086)", async () => {
+  it("waits for a tap before loading anything when Data Saver is on (D-086)", async () => {
     onboard();
-    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { connection: { saveData: true } }));
+    vi.stubGlobal(
+      "navigator",
+      Object.create(navigator, { connection: { value: { saveData: true } }, onLine: { value: true } }),
+    );
     const base = vi.mocked(fetch).getMockImplementation();
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       if (input === `/v1/files/${sheet.itemId}`)
@@ -840,10 +864,13 @@ describe("a file's own page (D-083)", () => {
       return (base as typeof fetch)(input, init);
     });
     render(<App initialPath={`/files/${sheet.itemId}`} />);
-    const show = await screen.findByRole("button", { name: "Show the first page" }, { timeout: 5000 });
-    expect(screen.queryByRole("img", { name: /First page of/ })).toBeNull();
-    await userEvent.setup().click(show);
-    expect(screen.getByRole("img", { name: "First page of Sets formula sheet" })).toBeTruthy();
+    // The reader opens, but the PDF waits for a tap; so does the first-page picture behind it.
+    const reader = await screen.findByRole("dialog", { name: "Sets formula sheet" }, { timeout: 5000 });
+    expect(within(reader).getByRole("button", { name: /Open the PDF · 1\.4 MB/ })).toBeTruthy();
+    expect(document.querySelector(".file-cover img")).toBeNull();
+    await userEvent.setup().click(within(reader).getByRole("button", { name: "Close the PDF" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Sets formula sheet" })).toBeTruthy();
+    expect(document.querySelector(".file-cover img")).toBeNull();
   });
 
   it("says not found for a file that is not published", async () => {
