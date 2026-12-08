@@ -31,6 +31,10 @@
     "./programs": {
       "types": "./dist/programs.d.ts",
       "default": "./dist/programs.js"
+    },
+    "./paths": {
+      "types": "./dist/paths.d.ts",
+      "default": "./dist/paths.js"
     }
   },
   "files": [

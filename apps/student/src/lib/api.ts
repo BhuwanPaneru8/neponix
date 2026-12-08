@@ -1,4 +1,6 @@
 import type {
+  BuildTestInput,
+  BuildTestResponse,
   Catalog,
   ChapterPack,
   ChapterResources,
@@ -8,6 +10,7 @@ import type {
   ContentReportReason,
   FilePage,
   FileSearch,
+  LearnerProfile,
   ModelPapers,
   NodeFiles,
   NodePage,
@@ -24,6 +27,7 @@ import type {
   SyncPullResponse,
   SyncPushRequest,
   SyncPushResponse,
+  UpdateLearnerProfileInput,
 } from "@elearning/contracts";
 import { uuidv7 } from "./uuid.js";
 
@@ -73,6 +77,17 @@ export const api = {
   /** Every model paper by class and subject (D-133). */
   modelPapers: (signal?: AbortSignal) => get<ModelPapers>("/v1/model-papers", signal),
   /** A student-built test from chosen chapters (D-133). */
+  /** A smart test for this learner, or with `count: 0` only what is available (D-138). */
+  buildTest: async (input: BuildTestInput, signal?: AbortSignal): Promise<BuildTestResponse> => {
+    const res = await fetch("/v1/practice/build", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+      ...(signal ? { signal } : {}),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
+    return (await res.json()) as BuildTestResponse;
+  },
   customTest: (nodeIds: readonly string[], count: number, signal?: AbortSignal) =>
     get<PracticeSet>(`/v1/practice/custom?nodes=${nodeIds.join(",")}&count=${count}`, signal),
   searchFiles: (q: string, signal?: AbortSignal) =>
@@ -138,6 +153,22 @@ export const api = {
       method: "POST",
       credentials: "include",
     });
+  },
+  /** The signed-in learner's profile (D-136). */
+  profile: (signal?: AbortSignal) => get<LearnerProfile>("/v1/me/profile", signal, "include"),
+  /** Saves profile changes; a 400 carries a stable `code` such as `invalid_phone_number`. */
+  updateProfile: async (changes: UpdateLearnerProfileInput): Promise<LearnerProfile> => {
+    const res = await fetch("/v1/me/profile", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(changes),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { code?: string } | null;
+      throw new HttpError(res.status, body?.code ?? `Request failed (${res.status})`);
+    }
+    return (await res.json()) as LearnerProfile;
   },
   /** Everything the server holds about the signed-in learner, as a JSON file to save (D-066). */
   downloadMyData: async (): Promise<{ blob: Blob; filename: string }> => {

@@ -19,6 +19,8 @@ export interface PracticeResponse {
   /** The question's first paragraph, for the mistakes list (maths stays as maths). */
   preview: { ne?: Inline[] | undefined; en?: Inline[] | undefined };
   nodeId: string | null;
+  /** The question's difficulty when answered (smart tests, D-138); kept on this phone only. */
+  difficulty?: "easy" | "medium" | "hard" | undefined;
 }
 
 export interface PracticeSession {

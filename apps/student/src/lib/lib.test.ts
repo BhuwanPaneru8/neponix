@@ -49,3 +49,36 @@ describe("relativeDay", () => {
     expect(relativeDay(new Date(2026, 10, 24).toISOString(), "ne", now)).toBe("३ दिन अघि");
   });
 });
+
+describe("class page labels", () => {
+  it("names the board syllabus plainly and hides Neponix's own version labels", async () => {
+    const { syllabusLabel } = await import("./programs.js");
+    expect(syllabusLabel("CDC-2078")).toBe("CDC 2078 syllabus");
+    expect(syllabusLabel("CDC Basic 1–5 (2081)")).toBe("CDC 2081 syllabus");
+    expect(syllabusLabel("Open-2082")).toBeNull();
+  });
+
+  it("orders classes the way students count: 10, 11, 12, then the other courses", async () => {
+    const { mainClassesFirst } = await import("./programs.js");
+    const codes = mainClassesFirst(
+      ["english-communication", "neb-grade-12", "foundations-school", "see-grade-10", "neb-grade-11"].map(
+        (code) => ({ code, nameEn: code }),
+      ),
+    ).map((p) => p.code);
+    expect(codes).toEqual([
+      "see-grade-10",
+      "neb-grade-11",
+      "neb-grade-12",
+      "foundations-school",
+      "english-communication",
+    ]);
+  });
+
+  it("drops a file title's subject lead-in under a subject heading", async () => {
+    const { withoutLeadIn } = await import("../components/FileRow.js");
+    expect(withoutLeadIn("अनिवार्य गणित (Compulsory Mathematics): Model Paper 1")).toBe("Model Paper 1");
+    expect(withoutLeadIn("अनिवार्य नेपाली: नमुना प्रश्नपत्र १, उत्तरसहित")).toBe("नमुना प्रश्नपत्र १, उत्तरसहित");
+    expect(withoutLeadIn("Compulsory English: model paper 2")).toBe("Model paper 2");
+    expect(withoutLeadIn("Model Paper 3")).toBe("Model Paper 3");
+  });
+});

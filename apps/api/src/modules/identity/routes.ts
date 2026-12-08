@@ -7,6 +7,7 @@ import {
   CreateStaffAccountRequest,
   CreateStaffAccountResponse,
   LearnerListResponse,
+  LearnerProfile,
   LearnerQuery,
   RecordConsentRequest,
   ResetStaffPasswordRequest,
@@ -14,6 +15,7 @@ import {
   StaffMe,
   StaffMember,
   SuspendStaffRequest,
+  UpdateLearnerProfileRequest,
   UpdateStaffRolesRequest,
 } from "@elearning/contracts";
 import rateLimit, { type FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
@@ -164,6 +166,22 @@ export function learnerIdentityRoutes(
       if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
       return payload;
     });
+
+    // The learner's own profile (D-136).
+    app.get(
+      "/me/profile",
+      { ...authed, schema: { tags: ["identity"], response: { 200: LearnerProfile } } },
+      (req) => identity.learnerProfile(actor(req).id),
+    );
+    app.patch(
+      "/me/profile",
+      {
+        ...authed,
+        config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+        schema: { tags: ["identity"], body: UpdateLearnerProfileRequest, response: { 200: LearnerProfile } },
+      },
+      (req) => identity.updateLearnerProfile(actor(req).id, req.body),
+    );
 
     // Download everything the server holds about the signed-in learner (D-066).
     app.get(

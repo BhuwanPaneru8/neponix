@@ -1,8 +1,16 @@
 import type { Outline } from "@elearning/contracts";
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { LearnService } from "../learn/service.js";
-import { injectPage, renderPage } from "./pages.js";
-import { robotsTxt, sitemapEntries, sitemapXml } from "./sitemap.js";
+import { llmsTxt } from "./llms.js";
+import { injectPage, type RenderedPage, renderPage } from "./pages.js";
+import {
+  robotsTxt,
+  type SitemapEntry,
+  sitemapEntries,
+  sitemapFiles,
+  sitemapIndexXml,
+  sitemapXml,
+} from "./sitemap.js";
 
 /**
  * Reads the built app's index.html over HTTP, keeping it for a minute so a new deploy is picked up
@@ -33,18 +41,30 @@ export function seoRoutes(
     "catalog" | "outline" | "nodePage" | "chapterResources" | "filePage" | "publicFiles" | "modelPapers"
   >,
   siteUrl: string,
-  options: { loadIndexHtml?: () => Promise<string> } = {},
+  options: { loadIndexHtml?: () => Promise<string>; indexNowKey?: string; pageCacheSize?: number } = {},
 ): FastifyPluginAsync {
   return async (app) => {
-    app.get("/seo/sitemap.xml", { schema: { hide: true } }, async (_req, reply) => {
+    // Built from every outline, so it is kept for ten minutes: crawlers fetch it often (D-137).
+    let built: { files: Map<string, SitemapEntry[]>; at: number } | undefined;
+    const sitemaps = async () => {
+      if (built && Date.now() - built.at < 10 * 60_000) return built.files;
       const { programs } = await learn.catalog();
       const outlines = new Map<string, Outline>();
       for (const program of programs)
         outlines.set(program.curriculumId, await learn.outline(program.curriculumId));
-      reply
-        .type("application/xml; charset=utf-8")
-        .header("cache-control", "public, max-age=3600")
-        .send(sitemapXml(siteUrl, sitemapEntries(programs, outlines, await learn.publicFiles())));
+      const files = sitemapFiles(sitemapEntries(programs, outlines, await learn.publicFiles()));
+      built = { files, at: Date.now() };
+      return files;
+    };
+    const xml = (reply: FastifyReply, body: string) =>
+      reply.type("application/xml; charset=utf-8").header("cache-control", "public, max-age=3600").send(body);
+    app.get("/seo/sitemap.xml", { schema: { hide: true } }, async (_req, reply) =>
+      xml(reply, sitemapIndexXml(siteUrl, await sitemaps())),
+    );
+    app.get<{ Params: { name: string } }>("/seo/:name", { schema: { hide: true } }, async (req, reply) => {
+      const list = (await sitemaps()).get(req.params.name);
+      if (!list) return reply.callNotFound();
+      return xml(reply, sitemapXml(siteUrl, list));
     });
     app.get("/seo/robots.txt", { schema: { hide: true } }, async (_req, reply) => {
       reply
@@ -53,24 +73,66 @@ export function seoRoutes(
         .send(robotsTxt(siteUrl));
     });
 
+    // A plain-text guide for AI assistants and answer engines (llmstxt.org), built from the catalog.
+    app.get("/seo/llms.txt", { schema: { hide: true } }, async (_req, reply) => {
+      const { programs } = await learn.catalog();
+      const outlines = new Map<string, Outline>();
+      for (const program of programs)
+        outlines.set(program.curriculumId, await learn.outline(program.curriculumId));
+      reply
+        .type("text/plain; charset=utf-8")
+        .header("cache-control", "public, max-age=3600")
+        .send(llmsTxt(siteUrl, programs, outlines));
+    });
+
+    // IndexNow (Bing, Yandex, Seznam, Naver): the key file proves the site owns the key (D-137).
+    if (options.indexNowKey) {
+      const key = options.indexNowKey;
+      app.get("/seo/indexnow.txt", { schema: { hide: true } }, async (_req, reply) =>
+        reply.type("text/plain; charset=utf-8").header("cache-control", "public, max-age=86400").send(key),
+      );
+    }
+
     const { loadIndexHtml } = options;
     if (!loadIndexHtml) return;
+    // Rendered pages are kept for five minutes, so a crawler reading thousands of pages does not
+    // read the database for each one; at most a few hundred, to stay small on a 1 GB server.
+    const cache = new PageCache(options.pageCacheSize ?? 300, 5 * 60_000);
     app.get<{ Querystring: { path?: string } }>(
       "/seo/page",
       { schema: { hide: true } },
       async (req, reply) => {
-        const template = await loadIndexHtml();
         const raw = typeof req.query.path === "string" ? req.query.path : "/";
         const path = raw.startsWith("/") && raw.length <= 300 ? raw.split(/[?#]/)[0] || "/" : "/";
-        let html = template;
-        let status = 200;
+        let page: RenderedPage | null = cache.get(path) ?? null;
         try {
-          const page = await renderPage(learn, path, siteUrl);
-          html = injectPage(template, page, siteUrl);
-          status = page.status;
+          if (!page) {
+            page = await renderPage(learn, path, siteUrl);
+            cache.set(path, page);
+          }
         } catch (error) {
           // Content could not be read (database busy or down): the plain app still works.
           req.log.warn({ err: error, path }, "page render failed; sending the plain app");
+        }
+        if (page?.status === 301 && page.redirect) {
+          // The web server passes the page's own query after `path` (?view=notes, ?read=…); keep it.
+          const query = new URLSearchParams(req.query as Record<string, string>);
+          query.delete("path");
+          const rest = query.toString();
+          return reply
+            .code(301)
+            .header("cache-control", "public, max-age=3600")
+            .redirect(`${page.redirect}${rest ? `?${rest}` : ""}`, 301);
+        }
+        const template = await loadIndexHtml();
+        let html = template;
+        let status = 200;
+        try {
+          if (!page) throw new Error("no page");
+          html = injectPage(template, page, siteUrl, path);
+          status = page.status;
+        } catch {
+          // Already logged above; the plain app fetches its own content.
         }
         reply
           .code(status)
@@ -81,4 +143,30 @@ export function seoRoutes(
       },
     );
   };
+}
+
+/** A small time-limited cache, oldest first out (Map keeps insertion order). */
+export class PageCache<T = RenderedPage> {
+  private readonly entries = new Map<string, { value: T; at: number }>();
+  constructor(
+    private readonly max: number,
+    private readonly ttlMs: number,
+  ) {}
+  get(key: string): T | undefined {
+    const hit = this.entries.get(key);
+    if (!hit) return undefined;
+    if (Date.now() - hit.at > this.ttlMs) {
+      this.entries.delete(key);
+      return undefined;
+    }
+    return hit.value;
+  }
+  set(key: string, value: T): void {
+    this.entries.delete(key);
+    this.entries.set(key, { value, at: Date.now() });
+    if (this.entries.size > this.max) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest !== undefined) this.entries.delete(oldest);
+    }
+  }
 }

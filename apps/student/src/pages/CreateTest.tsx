@@ -1,18 +1,26 @@
-import type { OutlineNode } from "@elearning/contracts";
+import "../lib/strings/load-pages.js";
+import type { DifficultyBand, OutlineNode, PracticeFocus } from "@elearning/contracts";
+import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Breadcrumbs, Skeleton } from "../components/ui.js";
+import { api } from "../lib/api.js";
 import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
+import { historyOf, useLedger } from "../lib/ledger.js";
 import { mainClassesFirst, programInfo, shortName } from "../lib/programs.js";
 import { usePageMeta } from "../lib/title.js";
 
-const COUNTS = [10, 20, 30, 50];
+const COUNTS = [10, 20, 30, 50, 100];
+const BANDS: readonly DifficultyBand[] = ["easy", "medium", "hard"];
+const FOCUSES: readonly PracticeFocus[] = ["smart", "new", "practised", "mistakes", "all"];
 const MINUTES = [0, 15, 30, 45, 60];
 
 /**
- * Create your own test (D-133), `/tests/create`: a class, a subject, any of its chapters, how many
- * questions and an optional time limit. `?subject=<id>` opens it ready for that subject.
+ * Create your own test (D-133, D-138), `/tests/create`: a class or exam, a subject, any of its
+ * chapters, the difficulty, which questions (a smart mix, new, practised before, mistakes), how
+ * many and a time limit, with live counts of what matches. `?subject=<id>` opens it ready for that
+ * subject and `?focus=mistakes` with that focus.
  */
 export function CreateTest() {
   const { t } = useT();
@@ -35,6 +43,10 @@ export function CreateTest() {
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [count, setCount] = useState(20);
   const [minutes, setMinutes] = useState(30);
+  const [levels, setLevels] = useState<Set<DifficultyBand>>(new Set());
+  const asked = params.get("focus") as PracticeFocus | null;
+  const [focus, setFocus] = useState<PracticeFocus>(asked && FOCUSES.includes(asked) ? asked : "smart");
+  const ledger = useLedger();
 
   // Open ready for a subject when asked (from a subject's Practice tab), else the first class.
   const wanted = params.get("subject");
@@ -52,6 +64,35 @@ export function CreateTest() {
     }
   }, [classes.length]);
 
+  const currentNodes = (() => {
+    const cls = classes.find((c) => c.program.code === programCode) ?? classes[0];
+    const subj = cls?.subjects.find((x) => x.id === subjectId) ?? cls?.subjects[0];
+    return subj
+      ? chaptersOf(subj)
+          .filter((c) => chosen.has(c.id))
+          .map((c) => c.id)
+      : [];
+  })();
+  const levelList = BANDS.filter((b) => levels.has(b));
+  // Live counts for these choices (D-138): what matches, how much is new, to fix or due.
+  const [debounced, setDebounced] = useState("");
+  const key = `${currentNodes.join(",")}|${levelList.join(",")}|${focus}`;
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(key), 300);
+    return () => clearTimeout(timer);
+  }, [key]);
+  const pool = useQuery({
+    queryKey: ["pool", debounced, Object.keys(ledger.items).length],
+    enabled: debounced === key && currentNodes.length > 0,
+    queryFn: ({ signal }) =>
+      api.buildTest(
+        { nodes: currentNodes, count: 0, difficulty: levelList, focus, history: historyOf(ledger) },
+        signal,
+      ),
+    staleTime: 60_000,
+    retry: false,
+  });
+
   if (isLoading && classes.length === 0)
     return (
       <div className="container page-head">
@@ -62,7 +103,10 @@ export function CreateTest() {
   const currentClass = classes.find((c) => c.program.code === programCode) ?? classes[0];
   const subject = currentClass?.subjects.find((s) => s.id === subjectId) ?? currentClass?.subjects[0];
   const chapters = subject ? chaptersOf(subject) : [];
-  const available = chapters.filter((c) => chosen.has(c.id)).reduce((n, c) => n + c.counts.practice, 0);
+  const counted = pool.data && debounced === key ? pool.data.pool : null;
+  const available = counted
+    ? counted.matched
+    : chapters.filter((c) => chosen.has(c.id)).reduce((n, c) => n + c.counts.practice, 0);
   const allChosen = chapters.length > 0 && chapters.every((c) => chosen.has(c.id));
 
   const pickSubject = (s: OutlineNode | undefined) => {
@@ -78,6 +122,8 @@ export function CreateTest() {
       nodes: nodes.join(","),
       count: String(count),
       minutes: String(minutes),
+      focus,
+      ...(levelList.length > 0 ? { difficulty: levelList.join(",") } : {}),
     });
     navigate(`/practice/custom?${query.toString()}`);
   };
@@ -176,6 +222,52 @@ export function CreateTest() {
         ) : null}
 
         <fieldset className="builder__step">
+          <legend className="builder__label">{t("builderLevel")}</legend>
+          <div className="pills pills--wrap">
+            {BANDS.map((band) => (
+              <button
+                key={band}
+                type="button"
+                className={`pill pill--level pill--${band}`}
+                aria-pressed={levels.has(band)}
+                disabled={counted?.[band] === 0 && !levels.has(band)}
+                onClick={() => {
+                  const next = new Set(levels);
+                  if (next.has(band)) next.delete(band);
+                  else next.add(band);
+                  setLevels(next);
+                }}
+              >
+                {t(`level_${band}`)}
+                {counted ? <span className="pill__count">{counted[band]}</span> : null}
+              </button>
+            ))}
+          </div>
+          <p className="builder__hint">{t("builderLevelHint")}</p>
+        </fieldset>
+
+        <fieldset className="builder__step">
+          <legend className="builder__label">{t("builderFocus")}</legend>
+          <div className="focus-options">
+            {FOCUSES.map((f) => (
+              <label key={f} className="focus-option">
+                <input
+                  type="radio"
+                  name="focus"
+                  value={f}
+                  checked={focus === f}
+                  onChange={() => setFocus(f)}
+                />
+                <span className="focus-option__body">
+                  <span className="focus-option__title">{t(`focus_${f}`)}</span>
+                  <span className="focus-option__hint">{t(`focus_${f}_hint`)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="builder__step">
           <legend className="builder__label">{t("builderCount")}</legend>
           <div className="lang-switch">
             {COUNTS.map((n) => (
@@ -201,7 +293,35 @@ export function CreateTest() {
         </fieldset>
 
         <div className="builder__go">
-          <button type="submit" className="button button--primary button--lg" disabled={chosen.size === 0}>
+          <p className="builder__pool" role="status" aria-live="polite">
+            {chosen.size === 0 ? null : pool.isError ? (
+              t("builderOffline")
+            ) : !counted ? (
+              t("builderPoolCounting")
+            ) : counted.matched === 0 ? (
+              t("builderPoolNone")
+            ) : (
+              <>
+                <strong>
+                  {counted.matched === 1
+                    ? t("builderPoolMatch1")
+                    : t("builderPoolMatch", { n: counted.matched })}
+                </strong>
+                <span>
+                  {t("builderPoolDetail", {
+                    fresh: counted.fresh,
+                    mistakes: counted.mistakes,
+                    due: counted.due,
+                  })}
+                </span>
+              </>
+            )}
+          </p>
+          <button
+            type="submit"
+            className="button button--primary button--lg"
+            disabled={chosen.size === 0 || counted?.matched === 0}
+          >
             {t("builderStart", { n: Math.min(count, available || count) })}
           </button>
           <p className="builder__hint">{t("builderHow")}</p>

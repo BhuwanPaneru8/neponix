@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import type { Blocks, Locale, PublishedItem } from "@elearning/contracts";
 import { BlocksView, InlinesView } from "@elearning/renderer";
 import { Eye, EyeOff, Printer } from "lucide-react";

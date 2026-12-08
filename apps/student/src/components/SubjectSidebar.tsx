@@ -1,4 +1,6 @@
+import "../lib/strings/load-pages.js";
 import type { CatalogProgram, OutlineNode } from "@elearning/contracts";
+import { chapterPath, subjectPath, topicPath } from "@elearning/contracts/paths";
 import { Link } from "react-router";
 import { useCurriculum, useNodePage, useOutlineOf } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
@@ -43,7 +45,7 @@ export function SubjectSidebar({
   return (
     <nav aria-label={t("sidebarLabel")} className="side-nav">
       <p className="side-nav__title">
-        <Link to={`/subjects/${subject.id}`}>
+        <Link to={subjectPath(subject)}>
           {program ? `${programInfo(program).name} · ` : ""}
           {shortName(titleOf(subject))}
         </Link>
@@ -55,7 +57,7 @@ export function SubjectSidebar({
           return (
             <li key={chapter.id}>
               <Link
-                to={`/chapters/${chapter.id}`}
+                to={chapterPath(chapter)}
                 className="side-nav__link"
                 aria-current={open && !topicId ? "page" : undefined}
               >
@@ -66,7 +68,7 @@ export function SubjectSidebar({
                   {topics.map((topic) => (
                     <li key={topic.id}>
                       <Link
-                        to={`/learn/${topic.id}`}
+                        to={topicPath(topic)}
                         className="side-nav__link side-nav__link--sub"
                         aria-current={topic.id === topicId ? "page" : undefined}
                       >

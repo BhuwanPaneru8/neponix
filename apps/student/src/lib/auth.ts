@@ -68,6 +68,9 @@ export const authApi = {
     if (res.url) window.location.assign(res.url);
   },
   updatePhone: (phoneNumber: string) => call<{ status: boolean }>("/update-user", { phoneNumber }),
+  /** Other devices are signed out by the server whenever a password changes (SR-1). */
+  changePassword: (currentPassword: string, newPassword: string) =>
+    call<{ token?: string }>("/change-password", { currentPassword, newPassword, revokeOtherSessions: true }),
 };
 
 /** A friendly sentence for an auth error code (D-131). */
@@ -89,6 +92,10 @@ export function authErrorMessage(err: unknown): string {
       return "That code has expired. Ask for a new one.";
     case "TOO_MANY_ATTEMPTS":
       return "Too many tries. Ask for a new code.";
+    case "INVALID_PASSWORD":
+      return "Your current password isn't right.";
+    case "CREDENTIAL_ACCOUNT_NOT_FOUND":
+      return "This account has no password yet. Set one with a code from your email.";
     case "PASSWORD_TOO_SHORT":
       return "Use at least 12 characters for your password.";
     case "EMAIL_NOT_VERIFIED":

@@ -270,3 +270,29 @@ export async function pullUserState(
     saved,
   };
 }
+
+/**
+ * How learners have answered each question (D-138): auto-marked answers only, since self-marked
+ * written answers say less about a question's difficulty. Used to calibrate difficulty, never to
+ * identify anyone: only counts leave this function.
+ */
+export async function crowdStats(
+  t: Queryable,
+  itemIds: readonly string[],
+): Promise<Map<string, { attempts: number; correct: number }>> {
+  const out = new Map<string, { attempts: number; correct: number }>();
+  for (let i = 0; i < itemIds.length; i += 5000) {
+    const chunk = itemIds.slice(i, i + 5000);
+    const rows = await t
+      .select({
+        itemId: learnerResponses.itemId,
+        attempts: sql<number>`count(*)::int`,
+        correct: sql<number>`count(*) filter (where ${learnerResponses.scoreX2} = ${learnerResponses.maxScoreX2})::int`,
+      })
+      .from(learnerResponses)
+      .where(and(inArray(learnerResponses.itemId, chunk), eq(learnerResponses.marking, "auto")))
+      .groupBy(learnerResponses.itemId);
+    for (const r of rows) out.set(r.itemId, { attempts: r.attempts, correct: r.correct });
+  }
+  return out;
+}

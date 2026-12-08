@@ -1,4 +1,5 @@
 import type { CatalogProgram, OutlineNode } from "@elearning/contracts";
+import { subjectPath, topicPath } from "@elearning/contracts/paths";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { type KeyboardEvent, lazy, Suspense, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -11,7 +12,7 @@ import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
-import { classPath, programInfo, shortName, sortPrograms } from "../lib/programs.js";
+import { classPath, mainClassesFirst, programInfo, shortName } from "../lib/programs.js";
 import { useDocumentTitle } from "../lib/title.js";
 import { useTodayPlan } from "../lib/today.js";
 
@@ -53,9 +54,12 @@ export function Home() {
     );
   }
 
-  const programs = sortPrograms(catalog.data?.programs ?? []);
+  const programs = mainClassesFirst(catalog.data?.programs ?? []);
+  // Class 10, 11, 12: the order students count in.
   const main = programs.filter((p) => programInfo(p).main);
   const more = programs.filter((p) => !programInfo(p).main);
+  // "Browse notes" opens the learner's own class, else Class 10 (the launch class, D-001).
+  const notesClass = main.find((p) => p.curriculumId === prefs.curriculumId) ?? main[0];
   const outlineOf = (code: string) => entries.find((e) => e.program.code === code)?.outline;
 
   const popular = POPULAR.flatMap((p) => {
@@ -76,25 +80,17 @@ export function Home() {
               <div className="hero__classes">
                 <span className="hero__classes-label">{t("homeChooseClass")}</span>
                 <div className="hero__class-buttons">
-                  {[...main]
-                    .sort((a, b) =>
-                      programInfo(a).name.localeCompare(programInfo(b).name, "en", { numeric: true }),
-                    )
-                    .map((p) => (
-                      <Link
-                        key={p.id}
-                        to={classPath(p.code)}
-                        className="button button--secondary hero__class"
-                      >
-                        {programInfo(p).name}
-                        <span className="hero__class-board">{programInfo(p).board}</span>
-                      </Link>
-                    ))}
+                  {main.map((p) => (
+                    <Link key={p.id} to={classPath(p.code)} className="button button--secondary hero__class">
+                      {programInfo(p).name}
+                      <span className="hero__class-board">{programInfo(p).board}</span>
+                    </Link>
+                  ))}
                 </div>
               </div>
             ) : null}
             {lastTopic ? (
-              <Link to={`/learn/${lastTopic.id}`} className="hero__continue">
+              <Link to={topicPath(lastTopic)} className="hero__continue">
                 <span className="hero__continue-label">{t("homeContinue")}</span>
                 <span className="hero__continue-title">{titleOf(lastTopic)}</span>
                 <ArrowRight size={18} aria-hidden />
@@ -134,13 +130,7 @@ export function Home() {
         </section>
       ) : null}
 
-      <ClassDirectory
-        programs={[...main]
-          .sort((a, b) => programInfo(a).name.localeCompare(programInfo(b).name, "en", { numeric: true }))
-          .concat(more)}
-        outlineOf={outlineOf}
-        preferred={prefs.curriculumId}
-      />
+      <ClassDirectory programs={programs} outlineOf={outlineOf} preferred={prefs.curriculumId} />
 
       {popular.length > 0 ? (
         <section className="block block--soft" aria-labelledby="popular-title">
@@ -152,7 +142,7 @@ export function Home() {
             </header>
             <div className="card-grid card-grid--3">
               {popular.map(({ label, subject }) => (
-                <Link key={subject.id} to={`/subjects/${subject.id}`} className="tile tile--outline">
+                <Link key={subject.id} to={subjectPath(subject)} className="tile tile--outline">
                   <span className="tile__title tile__title--sm">{label}</span>
                   <span className="tile__text">
                     {plural(chaptersOf(subject), "chapter", "chapters")}
@@ -180,7 +170,7 @@ export function Home() {
             <ResourceTile
               title={t("homeResNotes")}
               text={t("homeResNotesText")}
-              to={main[0] ? classPath(main[0].code) : "/subjects"}
+              to={notesClass ? `${classPath(notesClass.code)}#notes` : "/subjects"}
               link={t("homeResNotesLink")}
             />
             <ResourceTile
@@ -366,7 +356,7 @@ function ClassDirectory({
             <ul className="directory__grid">
               {subjects.map((s) => (
                 <li key={s.id}>
-                  <Link to={`/subjects/${s.id}`} className="directory__row">
+                  <Link to={subjectPath(s)} className="directory__row">
                     <span className="directory__name">{shortName(titleOf(s))}</span>
                     {s.titleNe ? (
                       <span className="directory__ne" lang="ne">
@@ -374,10 +364,14 @@ function ClassDirectory({
                       </span>
                     ) : null}
                     <span className="directory__meta">
-                      {chaptersOf(s) + topicsOf(s) > 0
+                      {chaptersOf(s) + s.counts.resources > 0
                         ? [
-                            plural(chaptersOf(s), "chapter", "chapters"),
-                            plural(topicsOf(s), "topic", "topics"),
+                            ...(chaptersOf(s) > 0
+                              ? [
+                                  plural(chaptersOf(s), "chapter", "chapters"),
+                                  plural(topicsOf(s), "topic", "topics"),
+                                ]
+                              : []),
                             ...(s.counts.resources > 0 ? [plural(s.counts.resources, "PDF", "PDFs")] : []),
                           ].join(" · ")
                         : t("comingSoon")}
@@ -425,7 +419,7 @@ export function SubjectCard({ subject, done }: { subject: OutlineNode; done: Set
   const topics = subject.children.flatMap((c) => (c.kind === "chapter" ? c.children : [c]));
   const finished = topics.filter((x) => done.has(x.id)).length;
   return (
-    <Link to={`/subjects/${subject.id}`} className="tile tile--outline subject-tile">
+    <Link to={subjectPath(subject)} className="tile tile--outline subject-tile">
       <span className="tile__title tile__title--sm">{shortName(titleOf(subject))}</span>
       {subject.titleNe && subject.titleNe !== titleOf(subject) ? (
         <span className="subject-tile__ne" lang="ne">
@@ -433,7 +427,7 @@ export function SubjectCard({ subject, done }: { subject: OutlineNode; done: Set
         </span>
       ) : null}
       <span className="tile__meta">
-        <span>{plural(chaptersOf(subject), "chapter", "chapters")}</span>
+        {chaptersOf(subject) > 0 ? <span>{plural(chaptersOf(subject), "chapter", "chapters")}</span> : null}
         {subject.counts.resources > 0 ? <span>{plural(subject.counts.resources, "PDF", "PDFs")}</span> : null}
         {finished > 0 ? (
           <span className="badge badge--done">{`${finished}/${topics.length} done`}</span>

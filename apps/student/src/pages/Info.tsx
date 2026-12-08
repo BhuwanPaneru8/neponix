@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import { Check, Cloud, KeyRound, Smartphone, Users } from "lucide-react";
 import { Link } from "react-router";
 import { Breadcrumbs } from "../components/ui.js";

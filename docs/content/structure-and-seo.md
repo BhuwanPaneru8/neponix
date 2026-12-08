@@ -91,9 +91,9 @@ Every file goes through the same two-person review as lessons: someone else chec
 
 You don't have to do anything for these:
 
-- Every file, lesson, chapter and subject has its own address, title, description and breadcrumb.
+- Every file, lesson, chapter and subject has its own **readable address** with the words students search for (`/learn/venn-diagrams-…`, `/files/sets-formula-sheet-…`), a title, description and breadcrumb. Renaming something is safe: the old address moves permanently to the new one (D-137).
 - Search engines get the full text of lessons and the details of every file, in Nepali and English (D-084).
-- The sitemap lists every public page and file as soon as it is published.
+- The sitemap lists every public page and file as soon as it is published, split into pages, topics and files, each dated by its newest file (D-137). Empty "coming soon" pages are kept out of search results until they have content.
 - Personal pages (progress, account) are never indexed; deleted or unpublished pages answer "not found".
 - Sharing a link on Facebook or Viber shows the page's own title and description.
 - Neponix search finds every published file by its title, type, place and description, in Nepali or English (D-085), and by the words on its first pages (D-086). A good title and description help here too.
@@ -104,5 +104,5 @@ You don't have to do anything for these:
 1. ~~Search inside Neponix that finds files as well as topics.~~ Done (D-085).
 2. ~~A preview image of each PDF's first page on its page~~ Done (D-086).
 3. ~~Text from inside PDFs used for search~~ Done (D-086). Next: convert Preeti text to Unicode, so older Nepali PDFs can be searched too.
-4. **Readable words in addresses** (`/chapters/…/sets`) once titles are stable, with redirects.
-5. **Google Search Console** once the site is live: submit the sitemap and watch which searches bring students.
+4. ~~Readable words in addresses, with redirects.~~ Done (D-137).
+5. **Google Search Console and Bing Webmaster Tools**: steps in the operations runbook ("Search engines"). Watch which searches bring students and which pages get impressions but few clicks.

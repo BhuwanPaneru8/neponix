@@ -186,3 +186,92 @@ export function answerFits(questionType: QuestionType, answer: StudentAnswer): b
   if (questionType.startsWith("written_")) return answer.type === "written";
   return answer.type === questionType;
 }
+
+// ── Smart tests (D-138) ─────────────────────────────────────────────────────────
+
+/** How hard a question is, as students choose it: levels 1–2 easy, 3 medium, 4–5 hard. */
+export const DifficultyBand = z.enum(["easy", "medium", "hard"]);
+export type DifficultyBand = z.infer<typeof DifficultyBand>;
+
+export function bandOf(level: number): DifficultyBand {
+  if (level < 2.5) return "easy";
+  if (level < 3.5) return "medium";
+  return "hard";
+}
+
+/**
+ * Which questions a test draws from (D-138): a smart mix (the default), only questions never
+ * answered, only ones answered before, only the ones answered wrong, or any.
+ */
+export const PracticeFocus = z.enum(["smart", "new", "practised", "mistakes", "all"]);
+export type PracticeFocus = z.infer<typeof PracticeFocus>;
+
+/** Most questions one built test can hold. */
+export const SMART_TEST_MAX = 100;
+/** Most question histories a request may carry (the most recent ones). */
+export const HISTORY_MAX = 5000;
+
+/**
+ * What the learner has done with one question, kept on their phone and sent with a test request
+ * so a test can be built for them without an account (D-138). Short keys keep it small on 2G.
+ */
+export const ItemHistory = z.object({
+  /** Question item id. */
+  i: z.uuid(),
+  /** Times answered. */
+  a: z.number().int().min(1).max(100_000),
+  /** Times fully correct. */
+  c: z.number().int().min(0).max(100_000),
+  /** Correct answers in a row, most recent last (0 after a wrong answer). */
+  s: z.number().int().min(0).max(1000),
+  /** Whether the latest answer was fully correct. */
+  l: z.union([z.literal(0), z.literal(1)]),
+  /** When it was last answered, in seconds since 1970. */
+  t: z.number().int().min(0),
+});
+export type ItemHistory = z.infer<typeof ItemHistory>;
+
+export const BuildTestRequest = z
+  .object({
+    /** Chapters, units or whole subjects, from one class or exam program. */
+    nodes: z.array(z.uuid()).min(1).max(60),
+    /** How many questions; 0 asks only for what is available (the builder's live counts). */
+    count: z.number().int().min(0).max(SMART_TEST_MAX),
+    /** Empty means any difficulty. */
+    difficulty: z.array(DifficultyBand).max(3).default([]),
+    focus: PracticeFocus.default("smart"),
+    history: z.array(ItemHistory).max(HISTORY_MAX).default([]),
+  })
+  .strict();
+export type BuildTestRequest = z.infer<typeof BuildTestRequest>;
+export type BuildTestInput = z.input<typeof BuildTestRequest>;
+
+/** Why a question was chosen, shown to the learner so the test explains itself. */
+export const PickReason = z.enum(["mistake", "review", "new", "weak", "practice"]);
+export type PickReason = z.infer<typeof PickReason>;
+
+export const SmartQuestion = PracticeQuestion.extend({
+  /** Effective difficulty: the author's level, adjusted by how students actually answer it. */
+  difficulty: DifficultyBand,
+  reason: PickReason,
+});
+export type SmartQuestion = z.infer<typeof SmartQuestion>;
+
+/** What the chosen places hold, for the builder's live counts. */
+export const QuestionPool = z.object({
+  total: z.number().int(),
+  easy: z.number().int(),
+  medium: z.number().int(),
+  hard: z.number().int(),
+  /** Within the chosen difficulty: never answered, answered before, last answered wrong, due again. */
+  fresh: z.number().int(),
+  practised: z.number().int(),
+  mistakes: z.number().int(),
+  due: z.number().int(),
+  /** Questions that fit both the difficulty and the focus. */
+  matched: z.number().int(),
+});
+export type QuestionPool = z.infer<typeof QuestionPool>;
+
+export const BuildTestResponse = z.object({ questions: z.array(SmartQuestion), pool: QuestionPool });
+export type BuildTestResponse = z.infer<typeof BuildTestResponse>;

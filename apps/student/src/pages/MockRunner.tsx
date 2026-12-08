@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import "katex/dist/katex.min.css";
 import type {
   Locale,

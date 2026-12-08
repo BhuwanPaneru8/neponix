@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import { formatBsDate } from "@elearning/contracts/calendar";
 import {
   computeTopicMastery,
@@ -5,14 +6,18 @@ import {
   dueTopics,
   type TopicMastery,
 } from "@elearning/contracts/mastery";
+import { subjectPath } from "@elearning/contracts/paths";
 import { ArrowRight, BarChart3, CheckCircle2, RefreshCw } from "lucide-react";
 import { Link } from "react-router";
+import { PerformancePanel } from "../components/PerformancePanel.js";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui.js";
 import { WeeklyGoalCard } from "../components/WeeklyGoalCard.js";
 import { computeWeeklyGoal } from "../lib/activity.js";
 import { useOutline } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
+import { currentLedger } from "../lib/ledger.js";
 import { hasLearning, type TopicRef, topicsInOrder } from "../lib/outline.js";
+import { computePerformance } from "../lib/performance.js";
 import { allResponses, sessionScore, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
 import { useDocumentTitle } from "../lib/title.js";
@@ -41,10 +46,11 @@ export function Progress() {
   }
 
   const masteries = computeTopicMastery(allResponses(sessions));
+  const perf = computePerformance(currentLedger(sessions).items, sessions, outline.data?.subjects ?? []);
   const due = dueTopics(masteries);
   const weeklyGoal = computeWeeklyGoal(sessions, prefs.doneTopicLog, prefs.weeklyGoal);
 
-  if (masteries.length === 0) {
+  if (masteries.length === 0 && perf.answered === 0) {
     return (
       <div className="page">
         <h1 className="page-title">{t("progressTitle")}</h1>
@@ -70,9 +76,11 @@ export function Progress() {
   const strong = masteries.filter((m) => m.status === "strong");
 
   return (
-    <div className="page">
+    <div className="page page--wide">
       <h1 className="page-title">{t("progressTitle")}</h1>
-      <p className="muted page-sub">{t("progressIntro")}</p>
+      <p className="muted page-sub">{t("perfLead")}</p>
+
+      <PerformancePanel perf={perf} sessions={sessions} />
 
       <WeeklyGoalCard summary={weeklyGoal} />
 
@@ -143,7 +151,7 @@ export function Progress() {
               }
               const total = topics.length;
               return (
-                <Link key={subject.id} to={`/subjects/${subject.id}`} className="progress-card">
+                <Link key={subject.id} to={subjectPath(subject)} className="progress-card">
                   <div className="progress-card__head">
                     <span className="progress-card__title">{titleOf(subject, locale)}</span>
                     <span className="progress-card__count">

@@ -495,9 +495,15 @@ export const contentRepo = {
   /** Every published document placement, for the sitemap: (item, node) pairs. */
   publishedDocumentPlacements: (t: Queryable) =>
     t
-      .selectDistinct({ itemId: items.id, nodeId: placements.nodeId })
+      .selectDistinct({
+        itemId: items.id,
+        nodeId: placements.nodeId,
+        title: sql<string | null>`${itemVersions.meta}->>'title'`,
+        publishedAt: itemVersions.publishedAt,
+      })
       .from(items)
       .innerJoin(placements, and(eq(placements.itemId, items.id), eq(placements.role, "resource")))
+      .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
       .where(
         and(
           eq(items.kind, "document"),
@@ -560,6 +566,32 @@ export const contentRepo = {
             meta: itemVersions.meta,
             nodeId: placements.nodeId,
             position: placements.position,
+          })
+          .from(placements)
+          .innerJoin(items, eq(items.id, placements.itemId))
+          .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
+          .where(
+            and(
+              inArray(placements.nodeId, [...nodeIds]),
+              eq(placements.role, "practice"),
+              eq(items.kind, "question"),
+              isNull(items.archivedAt),
+            ),
+          )
+          .orderBy(asc(placements.position), asc(items.id)),
+
+  /**
+   * The question bank under some places, light enough for thousands of questions (D-138): which
+   * question, where it sits and the author's difficulty, without bodies or answers.
+   */
+  practiceCandidates: (t: Queryable, nodeIds: readonly string[]) =>
+    nodeIds.length === 0
+      ? Promise.resolve([])
+      : t
+          .select({
+            itemId: items.id,
+            nodeId: placements.nodeId,
+            difficulty: sql<number | null>`(${itemVersions.meta}->>'difficulty')::int`,
           })
           .from(placements)
           .innerJoin(items, eq(items.id, placements.itemId))

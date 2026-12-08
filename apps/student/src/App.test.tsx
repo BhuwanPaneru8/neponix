@@ -3,6 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
 import { reloadPrefs } from "./lib/prefs.js";
+import { setServerRenderedPath } from "./lib/title.js";
+
+/** A readable address for a page (D-137): "/learn/venn-diagrams-<id>"; old id-only links still open. */
+const readable = (kind: string, id: string, rest = "") =>
+  new RegExp(`^/${kind}/(?:[a-z0-9-]+-)?${id}${rest.replace(/[?]/g, "\\?")}$`);
 
 const ids = {
   curriculum: "00000000-0000-4000-8000-000000000001",
@@ -97,7 +102,8 @@ const noteItem = {
   publishedAt: "2026-11-27T00:00:00.000Z",
 };
 const docItem = (title: string, type: string, versionId: string) => ({
-  itemId: `doc-${versionId}`,
+  // Item ids are UUIDs, like the version's, so readable addresses can find them (D-137).
+  itemId: versionId.replace(/^0{8}/, "11111111"),
   versionId,
   kind: "document",
   questionType: null,
@@ -157,7 +163,7 @@ beforeEach(() => {
               nameNe: "एसईई",
               nameEn: "SEE Grade 10",
               curriculumId: ids.curriculum,
-              versionLabel: "2078",
+              versionLabel: "CDC-2078",
             },
           ],
         });
@@ -223,7 +229,7 @@ describe("student app", () => {
     render(<App initialPath="/search?q=venn" />);
     expect(await screen.findByText(/1 result/)).toBeTruthy();
     const result = screen.getByRole("link", { name: /Venn diagrams/ });
-    expect(result.getAttribute("href")).toBe(`/learn/${ids.venn}`);
+    expect(result.getAttribute("href")).toMatch(readable("learn", ids.venn));
   });
 
   it("onboards in two steps without an account, then shows the learner's own next steps", async () => {
@@ -290,7 +296,7 @@ describe("student app", () => {
   it("shows the interface in English, with lesson content still in both languages (D-130)", async () => {
     onboard({ doneTopics: [ids.venn] });
     render(<App initialPath="/me" />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Me" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Your profile" })).toBeTruthy();
     // No interface language switch any more; lessons keep their own tabs.
     expect(screen.queryByRole("button", { name: "नेपाली" })).toBeNull();
     expect(document.documentElement.lang).toBe("en");
@@ -431,8 +437,8 @@ describe("site navigation (D-067)", () => {
     expect(within(crumbs).getByRole("link", { name: "Class 10" }).getAttribute("href")).toBe(
       "/classes/see-grade-10",
     );
-    expect(within(crumbs).getByRole("link", { name: "Compulsory Mathematics" }).getAttribute("href")).toBe(
-      `/subjects/${ids.maths}`,
+    expect(within(crumbs).getByRole("link", { name: "Compulsory Mathematics" }).getAttribute("href")).toMatch(
+      readable("subjects", ids.maths),
     );
     // The header marks the lesson's class as the current section.
     const main = screen.getByRole("navigation", { name: "Main menu" });
@@ -448,6 +454,30 @@ describe("site navigation (D-067)", () => {
 describe("search-engine metadata (D-068)", () => {
   const meta = (key: string) =>
     document.head.querySelector<HTMLMetaElement>(`meta[name="${key}"], meta[property="${key}"]`)?.content;
+
+  it("keeps the head the server wrote for this address, then writes its own after a move (D-137)", async () => {
+    onboard();
+    document.title = "Venn diagrams · Class 10 Compulsory Mathematics · Neponix";
+    for (const old of document.head.querySelectorAll('meta[name="description"]')) old.remove();
+    const description = document.createElement("meta");
+    description.name = "description";
+    description.content = "Server description";
+    document.head.append(description);
+    // The server answers old addresses with a redirect, so it only ever renders the readable one.
+    setServerRenderedPath(`/learn/venn-diagrams-${ids.venn}`);
+    const user = userEvent.setup();
+    render(<App initialPath={`/learn/venn-diagrams-${ids.venn}`} />);
+    await screen.findByRole("heading", { level: 1, name: "Venn diagrams" });
+    expect(document.title).toBe("Venn diagrams · Class 10 Compulsory Mathematics · Neponix");
+    expect(meta("description")).toBe("Server description");
+    expect(document.getElementById("ld-breadcrumbs")).toBeNull();
+    // Moving to another page: the app writes that page's head itself.
+    const crumbs = screen.getByRole("navigation", { name: "You are here" });
+    await user.click(within(crumbs).getAllByRole("link", { name: "Sets" })[0] as HTMLElement);
+    await screen.findByRole("heading", { level: 1, name: /Sets/ });
+    await waitFor(() => expect(document.title).toMatch(/^Sets/));
+    description.remove();
+  });
 
   it("describes a lesson, gives it one canonical address and marks it as a free lesson", async () => {
     onboard();
@@ -475,7 +505,7 @@ describe("search-engine metadata (D-068)", () => {
   it("keeps personal pages out of search results", async () => {
     onboard();
     render(<App initialPath="/me" />);
-    await screen.findByRole("heading", { name: "Me" });
+    await screen.findByRole("heading", { level: 1, name: "Your profile" });
     expect(meta("robots")).toBe("noindex, follow");
   });
 });
@@ -485,7 +515,7 @@ describe("class hub (D-072)", () => {
     onboard();
     render(<App initialPath="/classes/see-grade-10" />);
     expect(await screen.findByRole("heading", { level: 1, name: "Class 10" })).toBeTruthy();
-    expect(screen.getByText("Syllabus 2078")).toBeTruthy();
+    expect(screen.getByText("CDC 2078 syllabus")).toBeTruthy();
     expect(screen.getByText("2 subjects")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make this my class" })).toBeTruthy();
     // Two ways to study (D-130): topic-by-topic learning first, PDFs beside it.
@@ -497,18 +527,20 @@ describe("class hub (D-072)", () => {
       within(subjects)
         .getByRole("link", { name: /Compulsory Mathematics/ })
         .getAttribute("href"),
-    ).toBe(`/subjects/${ids.maths}`);
+    ).toMatch(readable("subjects", ids.maths));
+    // Practice is one row per subject, leading to its chapters, not every chapter of the class.
     const practice = screen.getByRole("region", { name: "Practise by chapter" });
-    const sets = within(practice).getByRole("link", { name: /Sets/ });
-    expect(sets.getAttribute("href")).toBe(`/practice/${ids.sets}`);
-    expect(within(sets).getByText("3 questions")).toBeTruthy();
+    const mathsPractice = within(practice).getByRole("link", { name: /Compulsory Mathematics/ });
+    expect(mathsPractice.getAttribute("href")).toMatch(readable("subjects", ids.maths, "?view=practice"));
+    expect(within(mathsPractice).getByText(/3 questions/)).toBeTruthy();
+    expect(within(practice).queryByRole("link", { name: /Sets/ })).toBeNull();
     expect(document.title).toBe("Class 10 (SEE) notes, model papers and practice · Neponix");
   });
 
   it("lists every class's subjects on Home, one tab per class (D-130)", async () => {
     const user = userEvent.setup();
     render(<App initialPath="/" />);
-    const tablist = await screen.findByRole("tablist", { name: "Choose your class" });
+    const tablist = await screen.findByRole("tablist", { name: "Browse subjects by class" });
     const tab = within(tablist).getByRole("tab", { name: "Class 10" });
     expect(tab.getAttribute("aria-selected")).toBe("true");
     await user.click(tab);
@@ -517,7 +549,7 @@ describe("class hub (D-072)", () => {
       within(panel)
         .getByRole("link", { name: /Compulsory Mathematics/ })
         .getAttribute("href"),
-    ).toBe(`/subjects/${ids.maths}`);
+    ).toMatch(readable("subjects", ids.maths));
     expect(
       within(panel)
         .getByRole("link", { name: /Open Class 10/ })
@@ -608,14 +640,14 @@ describe("chapter page (D-075)", () => {
     expect(screen.getByText("2 topics")).toBeTruthy();
     expect(screen.getByText("1 worked example")).toBeTruthy();
     expect(screen.getByText("0 of 2 topics done")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Start the chapter/ }).getAttribute("href")).toBe(
-      `/learn/${ids.venn}`,
+    expect(screen.getByRole("link", { name: /Start the chapter/ }).getAttribute("href")).toMatch(
+      readable("learn", ids.venn),
     );
 
     const notes = screen.getByRole("region", { name: "Key points" });
     expect(within(notes).getByText("Venn key points")).toBeTruthy();
-    expect(within(notes).getByRole("link", { name: "Venn diagrams" }).getAttribute("href")).toBe(
-      `/learn/${ids.venn}`,
+    expect(within(notes).getByRole("link", { name: "Venn diagrams" }).getAttribute("href")).toMatch(
+      readable("learn", ids.venn),
     );
     expect(within(notes).getByRole("button", { name: "Print or save as PDF" })).toBeTruthy();
     // The notes exist in both languages, so the sheet can be read in Nepali.
@@ -637,7 +669,7 @@ describe("chapter page (D-075)", () => {
     onboard({ doneTopics: [ids.venn] });
     render(<App initialPath={`/chapters/${ids.sets}`} />);
     const next = await screen.findByRole("link", { name: "Continue reading" });
-    expect(next.getAttribute("href")).toBe(`/learn/${ids.union}`);
+    expect(next.getAttribute("href")).toMatch(readable("learn", ids.union));
     expect(screen.getByText("1 of 2 topics done")).toBeTruthy();
   });
 
@@ -648,12 +680,12 @@ describe("chapter page (D-075)", () => {
     // Both the phone's back link and the full trail lead to the chapter.
     const toChapter = within(crumbs).getAllByRole("link", { name: "Sets" });
     expect(toChapter.map((a) => a.getAttribute("href"))).toEqual(
-      toChapter.map(() => `/chapters/${ids.sets}`),
+      toChapter.map(() => `/chapters/sets-${ids.sets}`),
     );
     cleanup();
     render(<App initialPath="/search?q=sets" />);
     const hit = await screen.findByRole("link", { name: /^Sets/ });
-    expect(hit.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
+    expect(hit.getAttribute("href")).toMatch(readable("chapters", ids.sets));
   });
 
   it("shows not found for a chapter that doesn't exist", async () => {
@@ -675,26 +707,50 @@ describe("document files (D-076)", () => {
     expect(screen.getByText("1 PDF")).toBeTruthy();
   });
 
-  it("gathers whole-subject files, such as model papers, in the class hub", async () => {
+  it("lists a class's model papers by subject, one row each, with the full list a tap away (D-133)", async () => {
     onboard();
-    const withFiles = { ...maths, counts: { ...maths.counts, resources: 1 } };
     const base = vi.mocked(fetch).getMockImplementation();
     vi.mocked(fetch).mockImplementation(async (input, init) => {
-      if (input === `/v1/curricula/${ids.curriculum}/outline`)
-        return Response.json({ program: {}, subjects: [withFiles, science] });
-      if (input === `/v1/nodes/${ids.maths}`)
+      if (input === "/v1/model-papers")
         return Response.json({
-          node: { ...withFiles, children: undefined, curriculumId: ids.curriculum },
-          path: [],
-          children: [],
-          items: [docItem("SEE model paper 2081", "model_paper", "00000000-0000-4000-8000-0000000000f2")],
+          programs: [
+            {
+              program: {
+                id: "p",
+                code: "see-grade-10",
+                nameNe: "एसईई",
+                nameEn: "SEE Grade 10",
+                curriculumId: ids.curriculum,
+                versionLabel: "CDC-2078",
+              },
+              subjects: [
+                {
+                  subject: strip(maths),
+                  items: [
+                    docItem("Maths: Model Paper 1", "model_paper", "00000000-0000-4000-8000-0000000000f2"),
+                    docItem(
+                      "Maths: Model Paper 1, Solutions",
+                      "solutions",
+                      "00000000-0000-4000-8000-0000000000f4",
+                    ),
+                  ],
+                },
+              ],
+            },
+          ],
         });
       return (base as typeof fetch)(input, init);
     });
     render(<App initialPath="/classes/see-grade-10" />);
     const papers = await screen.findByRole("region", { name: "Model papers" });
-    const row = within(papers).getByRole("link", { name: /SEE model paper 2081/ });
-    expect(within(row).getByText(/Model question paper · Compulsory Mathematics/)).toBeTruthy();
+    const row = within(papers).getByRole("link", { name: /Compulsory Mathematics/ });
+    expect(row.getAttribute("href")).toMatch(readable("subjects", ids.maths, "?view=papers"));
+    expect(within(row).getByText("1 paper with solutions")).toBeTruthy();
+    expect(
+      within(papers)
+        .getByRole("link", { name: /All 1 Class 10 model papers/ })
+        .getAttribute("href"),
+    ).toBe("/model-papers?class=see-grade-10");
   });
 });
 
@@ -726,7 +782,7 @@ describe("a file's own page (D-083)", () => {
     render(<App initialPath={`/chapters/${ids.sets}`} />);
     const files = await screen.findByRole("region", { name: "PDF notes and practice sheets" });
     const link = within(files).getByRole("link", { name: /Sets formula sheet/ });
-    expect(link.getAttribute("href")).toBe(`/files/${sheet.itemId}`);
+    expect(link.getAttribute("href")).toMatch(readable("files", sheet.itemId));
     const user = userEvent.setup();
     await user.click(link);
 
@@ -765,13 +821,13 @@ describe("a file's own page (D-083)", () => {
     );
     expect(screen.getByText("Sets formula sheet description")).toBeTruthy();
     const place = screen.getByRole("link", { name: /Go to Sets/ });
-    expect(place.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
+    expect(place.getAttribute("href")).toMatch(readable("chapters", ids.sets));
     const more = screen.getByRole("region", { name: "More in this chapter" });
     expect(
       within(more)
         .getByRole("link", { name: /Sets past questions/ })
         .getAttribute("href"),
-    ).toBe(`/files/${paper.itemId}`);
+    ).toMatch(readable("files", paper.itemId));
     await waitFor(() =>
       expect(document.title).toBe(
         "Sets formula sheet · Class 10 Compulsory Mathematics Formula sheet PDF · Neponix",
@@ -813,9 +869,9 @@ describe("a file's own page (D-083)", () => {
     render(<App initialPath="/search?q=model%20question%202081" />);
     const files = await screen.findByRole("region", { name: "Files" });
     const hit = within(files).getByRole("link", { name: /SEE Model Question 2081/ });
-    expect(hit.getAttribute("href")).toBe(`/files/${paper.itemId}`);
+    expect(hit.getAttribute("href")).toMatch(readable("files", paper.itemId));
     expect(within(hit).getByText("Model question paper · 8 pages · 512 KB")).toBeTruthy();
-    expect(within(hit).getByText("SEE › Compulsory Mathematics")).toBeTruthy();
+    expect(within(hit).getByText("Class 10 › Compulsory Mathematics")).toBeTruthy();
     expect(screen.getByText('1 result for "model question 2081"')).toBeTruthy();
     expect(asked).toEqual(["/v1/search/files?q=model%20question%202081"]);
   });
@@ -913,7 +969,10 @@ describe("saved topics and chapters (D-080)", () => {
     const saved = await screen.findByRole("region", { name: "Saved" });
     const links = await within(saved).findAllByRole("link");
     // Newest first.
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([`/chapters/${ids.sets}`, `/learn/${ids.venn}`]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      `/chapters/sets-${ids.sets}`,
+      `/learn/venn-diagrams-${ids.venn}`,
+    ]);
     expect(within(saved).getByText(/Chapter · Compulsory Mathematics/)).toBeTruthy();
   });
 });
@@ -992,11 +1051,11 @@ describe("classes and teachers' work (D-081)", () => {
     expect(await within(classes).findByText("10 A Maths")).toBeTruthy();
     expect(within(classes).getByText("Teacher: Sita Sharma")).toBeTruthy();
     const work = within(classes).getByRole("link", { name: /Read Venn diagrams/ });
-    expect(work.getAttribute("href")).toBe(`/learn/${ids.venn}`);
+    expect(work.getAttribute("href")).toMatch(readable("learn", ids.venn));
     expect(within(work).getByText(/Overdue/)).toBeTruthy();
     // A chapter opens its chapter page, and finished work is marked done.
     const chapter = within(classes).getByRole("link", { name: /Sets chapter/ });
-    expect(chapter.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
+    expect(chapter.getAttribute("href")).toMatch(readable("chapters", ids.sets));
     expect(within(chapter).getByLabelText("Done")).toBeTruthy();
   });
 
@@ -1054,7 +1113,7 @@ describe("classes and teachers' work (D-081)", () => {
     const classes = await screen.findByRole("region", { name: "My classes" });
     // Past opensAt is open and links to the chapter with its scheduled BS due date+time.
     const openLink = await within(classes).findByRole("link", { name: /Scheduled Sets Test/ });
-    expect(openLink.getAttribute("href")).toBe(`/chapters/${ids.sets}`);
+    expect(openLink.getAttribute("href")).toMatch(readable("chapters", ids.sets));
     // Future opensAt is shown as "Opens ..." in BS time and is NOT a clickable link.
     expect(within(classes).getByText("Upcoming Mock Exam")).toBeTruthy();
     expect(within(classes).queryByRole("link", { name: /Upcoming Mock Exam/ })).toBeNull();
@@ -1071,7 +1130,7 @@ describe("classes and teachers' work (D-081)", () => {
     const user = userEvent.setup();
     render(<App initialPath="/me" />);
 
-    const goalCard = await screen.findByRole("region", { name: "Weekly target" });
+    const goalCard = await screen.findByRole("group", { name: "Weekly target" });
     expect(within(goalCard).getByRole("button", { name: "25 / week", pressed: true })).toBeTruthy();
     await user.click(within(goalCard).getByRole("button", { name: "15 / week" }));
     expect(within(goalCard).getByRole("button", { name: "15 / week", pressed: true })).toBeTruthy();

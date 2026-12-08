@@ -65,6 +65,13 @@ const paper = {
 };
 
 let requests: string[];
+let builds: {
+  nodes: string[];
+  count: number;
+  difficulty: string[];
+  focus: string;
+  history: { i: string }[];
+}[];
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(
@@ -74,11 +81,32 @@ beforeEach(() => {
   reloadPrefs();
   reloadPractice();
   requests = [];
+  builds = [];
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: string) => {
+    vi.fn(async (input: string, init?: RequestInit) => {
       requests.push(input);
+      if (input === "/v1/practice/build") {
+        const body = JSON.parse(String(init?.body));
+        builds.push(body);
+        const pool = {
+          total: 30,
+          easy: 10,
+          medium: 12,
+          hard: 8,
+          fresh: 25,
+          practised: 5,
+          mistakes: 2,
+          due: 3,
+          matched: 18,
+        };
+        return Response.json(
+          body.count === 0
+            ? { questions: [], pool }
+            : { questions: [{ ...question, difficulty: "hard", reason: "mistake" }], pool },
+        );
+      }
       const program = {
         id: "p",
         code: "see-grade-10",
@@ -137,20 +165,78 @@ describe("tests hub (D-133)", () => {
     expect(within(byClass as HTMLElement).queryByRole("link", { name: /Science/ })).toBeNull();
   });
 
-  it("builds a timed test from chosen chapters and runs it", async () => {
+  it("builds a smart, timed test from chosen chapters, difficulty and focus, and runs it (D-138)", async () => {
+    // One question answered wrong before, on this phone: the builder sends it as history.
+    localStorage.setItem(
+      "learn.practice.v1",
+      JSON.stringify({
+        version: 1,
+        sessions: [
+          {
+            id: "s1",
+            kind: "topic",
+            nodeId: sets,
+            title: { ne: "", en: "Sets" },
+            startedAt: "2026-12-01T08:00:00.000Z",
+            finishedAt: "2026-12-01T08:05:00.000Z",
+            responses: [
+              {
+                id: "r1",
+                itemId: question.itemId,
+                versionId: question.versionId,
+                questionType: "mcq",
+                score: 0,
+                maxScore: 1,
+                marking: "auto",
+                answeredAt: "2026-12-01T08:01:00.000Z",
+                preview: {},
+                nodeId: sets,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    reloadPractice();
     const user = userEvent.setup();
     render(<App initialPath={`/tests/create?subject=${maths}`} />);
     // Every chapter of the subject starts chosen.
     const setsBox = (await screen.findByRole("checkbox", { name: /Sets/ })) as HTMLInputElement;
     expect(setsBox.checked).toBe(true);
     await user.click(screen.getByRole("checkbox", { name: /Algebra/ }));
+    await user.click(screen.getByRole("button", { name: /^Hard/ }));
+    await user.click(screen.getByRole("radio", { name: /My mistakes/ }));
+    // Live counts for these choices.
+    expect(await screen.findByText("18 questions match")).toBeTruthy();
+    expect(screen.getByText("25 not practised · 2 to fix · 3 due for review")).toBeTruthy();
+    const preview = builds.at(-1);
+    expect(preview).toMatchObject({ nodes: [sets], count: 0, difficulty: ["hard"], focus: "mistakes" });
+    expect(preview?.history.map((h) => h.i)).toEqual([question.itemId]);
+
     await user.click(screen.getByRole("button", { name: "10" }));
     await user.click(screen.getByRole("button", { name: "15 min" }));
     await user.click(screen.getByRole("button", { name: "Start a 10-question test" }));
 
     expect(await screen.findByText("2 + 2 = ?")).toBeTruthy();
-    expect(requests).toContain(`/v1/practice/custom?nodes=${sets}&count=10`);
+    expect(builds.at(-1)).toMatchObject({
+      nodes: [sets],
+      count: 10,
+      difficulty: ["hard"],
+      focus: "mistakes",
+    });
+    // The question says how hard it is and why it was chosen.
+    expect(screen.getByText("Hard")).toBeTruthy();
+    expect(screen.getByText("You got this wrong before. Try it again.")).toBeTruthy();
     expect(screen.getByLabelText(/Time left: 1[45]:\d\d/)).toBeTruthy();
+  });
+
+  it("offers one-tap smart practice for the learner's class", async () => {
+    render(<App initialPath="/tests" />);
+    const smart = await screen.findByRole("link", { name: /Smart practice/ });
+    const href = new URL(smart.getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/practice/custom");
+    expect(href.searchParams.get("focus")).toBe("smart");
+    expect(href.searchParams.get("nodes")).toBe(maths);
   });
 
   it("needs at least one chapter to start", async () => {

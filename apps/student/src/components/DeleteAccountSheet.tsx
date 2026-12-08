@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, HttpError } from "../lib/api.js";
 import { useT } from "../lib/i18n.js";

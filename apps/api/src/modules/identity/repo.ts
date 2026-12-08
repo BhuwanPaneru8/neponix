@@ -3,15 +3,18 @@ import type {
   AdminStaffRecord,
   ConsentRecord,
   LearnerListResponse,
+  LearnerProfile,
   LearnerQuery,
   LearnerRecord,
   RecordConsentRequest,
+  SignInMethod,
   StaffRole,
+  UpdateLearnerProfileRequest,
 } from "@elearning/contracts";
 import { needsParentalConsent } from "@elearning/contracts";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Orm, Tx } from "../../db/client.js";
-import { consents, profiles, sessions, staffRoles, users } from "../../db/schema/index.js";
+import { accounts, consents, profiles, sessions, staffRoles, users } from "../../db/schema/index.js";
 
 type Reader = Pick<Orm, "select">;
 
@@ -269,10 +272,80 @@ export const identityRepo = {
     return { items: sliced, total };
   },
 
+  /** The learner's own profile page (D-136): who they are, how they sign in, and where they study. */
+  async learnerProfile(db: Reader, userId: string): Promise<LearnerProfile | undefined> {
+    const [row] = await db
+      .select({
+        name: users.name,
+        email: users.email,
+        emailVerified: users.emailVerified,
+        phoneNumber: users.phoneNumber,
+        createdAt: users.createdAt,
+        schoolName: profiles.schoolName,
+        districtCode: profiles.districtCode,
+      })
+      .from(users)
+      .leftJoin(profiles, eq(profiles.userId, users.id))
+      .where(eq(users.id, userId));
+    if (!row) return undefined;
+    const providers = await db
+      .select({ providerId: accounts.providerId })
+      .from(accounts)
+      .where(eq(accounts.userId, userId));
+    const methods = new Set<SignInMethod>();
+    for (const { providerId } of providers) {
+      if (providerId === "credential") methods.add("password");
+      else if (providerId === "google") methods.add("google");
+    }
+    return {
+      name: row.name,
+      email: row.email,
+      emailVerified: row.emailVerified,
+      phoneNumber: row.phoneNumber,
+      memberSince: row.createdAt.toISOString(),
+      schoolName: row.schoolName ?? null,
+      districtCode: row.districtCode ?? null,
+      signInMethods: (["password", "google"] as const).filter((m) => methods.has(m)),
+    };
+  },
+
+  /** Writes only the fields given; the phone number arrives already normalised. */
+  async updateLearnerProfile(tx: Tx, userId: string, changes: UpdateLearnerProfileRequest): Promise<void> {
+    const now = new Date();
+    const userSet: Partial<typeof users.$inferInsert> = {};
+    if (changes.name !== undefined) userSet.name = changes.name;
+    if (changes.phoneNumber !== undefined) {
+      userSet.phoneNumber = changes.phoneNumber;
+      // A changed number is not a confirmed one.
+      userSet.phoneNumberVerified = false;
+    }
+    if (Object.keys(userSet).length > 0) {
+      await tx
+        .update(users)
+        .set({ ...userSet, updatedAt: now })
+        .where(eq(users.id, userId));
+    }
+    const profileSet: Partial<typeof profiles.$inferInsert> = {};
+    if (changes.schoolName !== undefined) profileSet.schoolName = changes.schoolName;
+    if (changes.districtCode !== undefined) profileSet.districtCode = changes.districtCode;
+    if (Object.keys(profileSet).length > 0) {
+      await tx
+        .insert(profiles)
+        .values({ userId, ...profileSet })
+        .onConflictDoUpdate({ target: profiles.userId, set: { ...profileSet, updatedAt: now } });
+    }
+  },
+
   /** The account, profile and full consent history (revoked ones included) for a data export. */
   async accountRecord(db: Reader, userId: string) {
     const [user] = await db
-      .select({ id: users.id, name: users.name, email: users.email, createdAt: users.createdAt })
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        phoneNumber: users.phoneNumber,
+        createdAt: users.createdAt,
+      })
       .from(users)
       .where(eq(users.id, userId));
     if (!user) return undefined;

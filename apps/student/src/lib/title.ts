@@ -36,6 +36,30 @@ export function canonicalUrl(pathname: string, search: string): string {
 }
 
 /**
+ * The address the server already wrote this page's head for (D-084, D-137), or null. Until the
+ * learner moves to another page, the app leaves that head alone: search engines index the page
+ * after its JavaScript runs, so the server's fuller title, description, canonical link and
+ * structured data must survive the app starting.
+ */
+let serverPath: string | null =
+  typeof document === "undefined"
+    ? null
+    : (document.head.querySelector<HTMLMetaElement>('meta[name="neponix:rendered"]')?.content ?? null);
+
+/** True while the current page is the one the server rendered; false for good after the first move. */
+export function keepsServerHead(pathname: string): boolean {
+  if (serverPath === null) return false;
+  if (decodeURIComponent(serverPath) === decodeURIComponent(pathname)) return true;
+  serverPath = null;
+  return false;
+}
+
+/** Test hook: pretend the server rendered `path` (or nothing). */
+export function setServerRenderedPath(path: string | null) {
+  serverPath = path;
+}
+
+/**
  * Title, description, canonical link, share tags and indexing for the current page (D-068).
  * Search engines that run JavaScript (Google, Bing) read these; personal pages say "noindex".
  */
@@ -54,6 +78,7 @@ export function usePageMeta({
   const text = description?.trim() || t("siteDescription");
   const hidden = noindex || isPrivatePath(pathname);
   useEffect(() => {
+    if (keepsServerHead(pathname)) return;
     document.title = fullTitle;
     const url = canonicalUrl(pathname, search);
     setMeta("name", "description", text);
@@ -73,8 +98,10 @@ export function useDocumentTitle(title: string | null | undefined) {
 /** Adds one JSON-LD block to the page head while the component is shown (structured data). */
 export function useJsonLd(id: string, data: Record<string, unknown> | null) {
   const json = data ? JSON.stringify(data) : null;
+  const { pathname } = useLocation();
   useEffect(() => {
-    if (!json) return;
+    // The server's structured data for this page is already in the head (D-137).
+    if (!json || keepsServerHead(pathname)) return;
     const el = document.createElement("script");
     el.type = "application/ld+json";
     el.id = `ld-${id}`;
@@ -82,5 +109,5 @@ export function useJsonLd(id: string, data: Record<string, unknown> | null) {
     el.textContent = json.replace(/</g, "\\u003c");
     document.head.append(el);
     return () => el.remove();
-  }, [id, json]);
+  }, [id, json, pathname]);
 }

@@ -1,4 +1,5 @@
 import type { CatalogProgram, Outline, OutlineNode } from "@elearning/contracts";
+import { chapterPath, filePath, subjectPath, topicPath } from "@elearning/contracts/paths";
 
 /**
  * Search-engine files for the public website (D-068). Built live from published content, so a
@@ -6,8 +7,10 @@ import type { CatalogProgram, Outline, OutlineNode } from "@elearning/contracts"
  */
 export interface SitemapEntry {
   path: string;
-  priority: number;
-  changefreq: "daily" | "weekly" | "monthly";
+  /** Which sitemap file lists it: one file per kind keeps each small and easy to check (D-137). */
+  group: "pages" | "topics" | "files";
+  /** Day it last changed (YYYY-MM-DD), when known; Google and Bing use it to recrawl. */
+  lastmod?: string;
 }
 
 /** Pages that are personal or have no lasting content; never in search results (charter Part H). */
@@ -23,10 +26,14 @@ export const PRIVATE_PATHS = [
 ];
 
 const hasLearning = (n: OutlineNode) => n.counts.lessons + n.counts.notes + n.counts.examples > 0;
+const hasAnything = (n: OutlineNode) => hasLearning(n) || n.counts.resources + n.counts.practice > 0;
 
-/** Chapters (and units) with something to read: each has its own page of notes and examples (D-075). */
+/** Chapters (and units) with something on their page: notes and examples, or files (D-075, D-137). */
 function chapters(node: OutlineNode): OutlineNode[] {
-  const own = (node.kind === "chapter" || node.kind === "unit") && hasLearning(node) ? [node] : [];
+  const own =
+    (node.kind === "chapter" || node.kind === "unit") && (hasLearning(node) || node.counts.resources > 0)
+      ? [node]
+      : [];
   return [...own, ...node.children.flatMap(chapters)];
 }
 
@@ -35,22 +42,24 @@ function topics(node: OutlineNode): OutlineNode[] {
   return [...own, ...node.children.flatMap(topics)];
 }
 
+const day = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : undefined);
+
 /** Every public page worth indexing: the site's own pages, each class hub, subject, chapter, readable topic and file. */
 export function sitemapEntries(
   programs: readonly CatalogProgram[],
   outlines: ReadonlyMap<string, Outline>,
-  files: readonly { itemId: string; nodeId: string }[] = [],
+  files: readonly { itemId: string; nodeId: string; title?: string | null; publishedAt?: Date | null }[] = [],
 ): SitemapEntry[] {
   const entries: SitemapEntry[] = [
-    { path: "/", priority: 1, changefreq: "weekly" },
-    { path: "/subjects", priority: 0.9, changefreq: "weekly" },
-    { path: "/tests", priority: 0.8, changefreq: "weekly" },
-    { path: "/model-papers", priority: 0.8, changefreq: "weekly" },
-    { path: "/exams", priority: 0.7, changefreq: "weekly" },
-    { path: "/about", priority: 0.4, changefreq: "monthly" },
-    { path: "/privacy", priority: 0.3, changefreq: "monthly" },
-    { path: "/help", priority: 0.3, changefreq: "monthly" },
-  ];
+    "/",
+    "/subjects",
+    "/tests",
+    "/model-papers",
+    "/exams",
+    "/about",
+    "/privacy",
+    "/help",
+  ].map((path) => ({ path, group: "pages" as const }));
   const seen = new Set(entries.map((e) => e.path));
   const add = (entry: SitemapEntry) => {
     if (seen.has(entry.path)) return;
@@ -63,40 +72,113 @@ export function sitemapEntries(
     n.children.forEach(collect);
   };
   for (const outline of outlines.values()) outline.subjects.forEach(collect);
+  // The newest file under each node dates its pages: a new PDF changes the chapter's page too.
+  const newest = new Map<string, string>();
+  for (const f of files) {
+    const d = day(f.publishedAt);
+    if (d && (newest.get(f.nodeId) ?? "") < d) newest.set(f.nodeId, d);
+  }
+  const lastmodOf = (n: OutlineNode): string | undefined => {
+    let best = newest.get(n.id);
+    for (const c of n.children) {
+      const d = lastmodOf(c);
+      if (d && (!best || d > best)) best = d;
+    }
+    return best;
+  };
+  const dated = (path: string, group: SitemapEntry["group"], n: OutlineNode): SitemapEntry => {
+    const lastmod = lastmodOf(n);
+    return lastmod ? { path, group, lastmod } : { path, group };
+  };
   for (const program of programs) {
     // The class hub gathers everything for one grade (D-072).
-    add({ path: `/classes/${encodeURIComponent(program.code)}`, priority: 0.9, changefreq: "weekly" });
+    add({ path: `/classes/${encodeURIComponent(program.code)}`, group: "pages" });
     for (const subject of outlines.get(program.curriculumId)?.subjects ?? []) {
-      add({ path: `/subjects/${subject.id}`, priority: 0.8, changefreq: "weekly" });
-      for (const chapter of chapters(subject)) {
-        add({ path: `/chapters/${chapter.id}`, priority: 0.8, changefreq: "weekly" });
-      }
-      for (const topic of topics(subject)) {
-        add({ path: `/learn/${topic.id}`, priority: 0.7, changefreq: "weekly" });
-      }
+      // A subject with nothing in it yet is a thin page: it waits until it has content.
+      if (!hasAnything(subject)) continue;
+      add(dated(subjectPath(subject), "pages", subject));
+      for (const chapter of chapters(subject)) add(dated(chapterPath(chapter), "pages", chapter));
+      for (const topic of topics(subject)) add(dated(topicPath(topic), "topics", topic));
     }
   }
   // Each file has its own page (D-083), listed when it sits in a syllabus students can see.
   for (const file of files) {
-    if (activeNodes.has(file.nodeId))
-      add({ path: `/files/${file.itemId}`, priority: 0.7, changefreq: "monthly" });
+    if (!activeNodes.has(file.nodeId)) continue;
+    const lastmod = day(file.publishedAt);
+    const path = filePath({ itemId: file.itemId, title: file.title });
+    add(lastmod ? { path, group: "files", lastmod } : { path, group: "files" });
   }
   return entries;
+}
+
+/** At most this many addresses per file (the protocol allows 50,000); files beyond get "-2", "-3"… */
+export const SITEMAP_LIMIT = 40_000;
+
+/** The sitemap files by name ("sitemap-pages.xml", "sitemap-files-2.xml"), in a stable order. */
+export function sitemapFiles(entries: readonly SitemapEntry[]): Map<string, SitemapEntry[]> {
+  const out = new Map<string, SitemapEntry[]>();
+  for (const group of ["pages", "topics", "files"] as const) {
+    const list = entries.filter((e) => e.group === group);
+    for (let i = 0; i < list.length; i += SITEMAP_LIMIT) {
+      const part = i / SITEMAP_LIMIT + 1;
+      out.set(`sitemap-${group}${part > 1 ? `-${part}` : ""}.xml`, list.slice(i, i + SITEMAP_LIMIT));
+    }
+  }
+  return out;
 }
 
 const escapeXml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function sitemapXml(siteUrl: string, entries: readonly SitemapEntry[]): string {
+export function sitemapXml(
+  siteUrl: string,
+  entries: readonly Pick<SitemapEntry, "path" | "lastmod">[],
+): string {
   const base = siteUrl.replace(/\/+$/, "");
   const urls = entries
     .map(
       (e) =>
-        `  <url><loc>${escapeXml(base + e.path)}</loc><changefreq>${e.changefreq}</changefreq><priority>${e.priority.toFixed(1)}</priority></url>`,
+        `  <url><loc>${escapeXml(base + e.path)}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ""}</url>`,
     )
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
+
+/** `/sitemap.xml`: the list of sitemap files, each dated by its newest page. */
+export function sitemapIndexXml(
+  siteUrl: string,
+  files: ReadonlyMap<string, readonly SitemapEntry[]>,
+): string {
+  const base = siteUrl.replace(/\/+$/, "");
+  const items = [...files].map(([name, list]) => {
+    const lastmod = list.reduce<string | undefined>(
+      (m, e) => (e.lastmod && (!m || e.lastmod > m) ? e.lastmod : m),
+      undefined,
+    );
+    return `  <sitemap><loc>${escapeXml(`${base}/${name}`)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</sitemap>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items.join("\n")}\n</sitemapindex>\n`;
+}
+
+/**
+ * Public API addresses the app reads its content from. Google and Bing run the app's JavaScript and
+ * index what it shows, so they must be allowed to fetch these; blocking them made the rendered page
+ * an error screen (D-137). The responses carry `X-Robots-Tag: noindex`, so they never appear as
+ * results themselves. Everything else under /v1/ (accounts, sync, Studio) stays disallowed.
+ */
+export const PUBLIC_API_PATHS = [
+  "/v1/catalog",
+  "/v1/curricula/",
+  "/v1/nodes/",
+  "/v1/chapters/",
+  "/v1/files/",
+  "/v1/model-papers",
+  "/v1/mocks",
+  "/v1/media/images/",
+  "/v1/media/documents/",
+  "/v1/auth/get-session",
+  "/v1/auth-options",
+];
 
 export function robotsTxt(siteUrl: string): string {
   const base = siteUrl.replace(/\/+$/, "");
@@ -104,6 +186,7 @@ export function robotsTxt(siteUrl: string): string {
     "User-agent: *",
     "Allow: /",
     ...PRIVATE_PATHS.map((p) => `Disallow: ${p}`),
+    ...PUBLIC_API_PATHS.map((p) => `Allow: ${p}`),
     "Disallow: /v1/",
     "",
     `Sitemap: ${base}/sitemap.xml`,

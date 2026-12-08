@@ -1,3 +1,4 @@
+import "../lib/strings/load-pages.js";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { useT } from "../lib/i18n.js";
 import { isSaved, type SavedEntry, toggleSaved, usePrefs } from "../lib/prefs.js";

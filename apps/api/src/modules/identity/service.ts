@@ -8,6 +8,7 @@ import {
   type CreateStaffAccountRequest,
   type CreateStaffAccountResponse,
   type LearnerListResponse,
+  type LearnerProfile,
   type LearnerQuery,
   needsParentalConsent,
   type RecordConsentRequest,
@@ -16,6 +17,7 @@ import {
   type StaffRole,
   type StudentClassroom,
   type SyncPullResponse,
+  type UpdateLearnerProfileRequest,
 } from "@elearning/contracts";
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -23,6 +25,7 @@ import type { Database, Tx } from "../../db/client.js";
 import { accounts, staffRoles, users } from "../../db/schema/index.js";
 import type { AuthUser } from "../../lib/auth.js";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../../lib/errors.js";
+import { normalizeNepalMobile } from "../../lib/mailer.js";
 import { recordAudit } from "../ops/audit.js";
 import { identityRepo } from "./repo.js";
 
@@ -340,6 +343,44 @@ export function createIdentityService(db: Database) {
         hasParentalConsent: activeConsents.some((c) => c.kind === "parental" && c.revokedAt === null),
         activeConsents,
       };
+    },
+
+    /** The learner's own profile (D-136). */
+    async learnerProfile(userId: string): Promise<LearnerProfile> {
+      const profile = await identityRepo.learnerProfile(db.orm, userId);
+      if (!profile) throw notFound("Account");
+      return profile;
+    },
+
+    /**
+     * Changes the learner's name, mobile number, school or district (D-136). The mobile number is
+     * checked the same way as at sign-up (D-131). The change is audited without the values, so the
+     * log never holds contact details (D-035).
+     */
+    async updateLearnerProfile(userId: string, input: UpdateLearnerProfileRequest): Promise<LearnerProfile> {
+      const changes = { ...input };
+      if (input.phoneNumber !== undefined) {
+        const phone = normalizeNepalMobile(input.phoneNumber);
+        if (!phone)
+          throw badRequest("invalid_phone_number", "Enter a valid mobile number, such as 98XXXXXXXX.");
+        changes.phoneNumber = phone;
+      }
+      const fields = (Object.keys(changes) as (keyof UpdateLearnerProfileRequest)[]).filter(
+        (k) => changes[k] !== undefined,
+      );
+      if (fields.length > 0) {
+        await db.orm.transaction(async (tx) => {
+          await identityRepo.updateLearnerProfile(tx, userId, changes);
+          await recordAudit(tx, {
+            actorUserId: userId,
+            action: "account.profile_updated",
+            targetType: "user",
+            targetId: userId,
+            metadata: { fields },
+          });
+        });
+      }
+      return this.learnerProfile(userId);
     },
 
     /**

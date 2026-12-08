@@ -209,6 +209,62 @@ describe.skipIf(!testDatabaseUrl)("practice API (P-01–P-04)", () => {
     );
   });
 
+  it("builds a smart test from the bank, by difficulty and the learner's history, without keys (D-138)", async () => {
+    const { t1, t2 } = await setup();
+    const easy = await published(t1.id, { ...mcq("Easy"), meta: { title: "Easy", marks: 1, difficulty: 1 } });
+    const hard = await published(t1.id, { ...mcq("Hard"), meta: { title: "Hard", marks: 1, difficulty: 5 } });
+    await published(t1.id, { ...mcq("Medium"), meta: { title: "Medium", marks: 1, difficulty: 3 } });
+    const wrong = await published(t2.id, {
+      ...mcq("Wrong before"),
+      meta: { title: "Wrong before", marks: 1 },
+    });
+    const build = (body: object) => app.inject({ method: "POST", url: "/v1/practice/build", payload: body });
+    const long = Math.floor(Date.now() / 1000) - 86_400;
+    const history = [{ i: wrong.itemId, a: 2, c: 0, s: 0, l: 0, t: long }];
+
+    // Counts only (count 0): what the chosen places hold for this learner.
+    const preview = await build({ nodes: [t1.id, t2.id], count: 0, history });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toEqual({
+      questions: [],
+      pool: {
+        total: 4,
+        easy: 1,
+        medium: 2,
+        hard: 1,
+        fresh: 3,
+        practised: 1,
+        mistakes: 1,
+        due: 1,
+        matched: 4,
+      },
+    });
+
+    const smart = (await build({ nodes: [t1.id, t2.id], count: 4, history })).json();
+    expect(smart.questions).toHaveLength(4);
+    expect(JSON.stringify(smart)).not.toContain("Count again");
+    // The mistake is in, labelled as one; easier questions come first.
+    expect(smart.questions.find((q: { itemId: string }) => q.itemId === wrong.itemId)).toMatchObject({
+      reason: "mistake",
+      nodeId: t2.id,
+    });
+    expect(smart.questions[0].itemId).toBe(easy.itemId);
+    expect(smart.questions.at(-1).itemId).toBe(hard.itemId);
+
+    const hardOnly = (await build({ nodes: [t1.id], count: 10, difficulty: ["hard"], focus: "all" })).json();
+    expect(
+      hardOnly.questions.map((q: { itemId: string; difficulty: string }) => [q.itemId, q.difficulty]),
+    ).toEqual([[hard.itemId, "hard"]]);
+    const mistakes = (await build({ nodes: [t1.id, t2.id], count: 10, focus: "mistakes", history })).json();
+    expect(mistakes.questions.map((q: { itemId: string }) => q.itemId)).toEqual([wrong.itemId]);
+
+    // Bad requests are refused; unknown places are not found.
+    expect((await build({ nodes: [t1.id], count: 101 })).statusCode).toBe(400);
+    expect((await build({ nodes: [t1.id], count: 5, focus: "everything" })).statusCode).toBe(400);
+    expect((await build({ nodes: [t1.id], count: 5, history: [{ i: "x" }] })).statusCode).toBe(400);
+    expect((await build({ nodes: ["00000000-0000-4000-8000-000000000999"], count: 5 })).statusCode).toBe(404);
+  });
+
   it("builds a student's own test from chosen chapters, mixed across them, without keys (D-133)", async () => {
     const { t1, t2 } = await setup();
     for (const title of ["A1", "A2", "A3", "A4"]) await published(t1.id, mcq(title));

@@ -1,4 +1,6 @@
+import "../lib/strings/load-pages.js";
 import type { OutlineNode } from "@elearning/contracts";
+import { subjectPath } from "@elearning/contracts/paths";
 import { InlinesView } from "@elearning/renderer";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
@@ -10,6 +12,7 @@ import { pick } from "../lib/content.js";
 import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { mistakesOf, usePractice } from "../lib/practice.js";
+import { usePrefs } from "../lib/prefs.js";
 import { mainClassesFirst, programInfo, shortName } from "../lib/programs.js";
 import { usePageMeta } from "../lib/title.js";
 import { useTodayPlan } from "../lib/today.js";
@@ -51,6 +54,21 @@ export function Tests() {
   const exams = withPractice(entries.find((e) => e.program.code === EXAMS)?.outline?.subjects);
   const current = classes.find((c) => c.program.code === params.get("class")) ?? classes[0];
   const mistakes = mistakesOf(sessions);
+  // Smart practice (D-138): one tap, the learner's own class (else the first), every subject in it.
+  const prefs = usePrefs();
+  const mine = classes.find((c) => c.program.curriculumId === prefs.curriculumId) ?? classes[0];
+  const mySubjects = (mine?.subjects ?? []).filter(
+    (s) => prefs.subjects.length === 0 || prefs.subjects.includes(s.id),
+  );
+  const smartNodes = (mySubjects.length > 0 ? mySubjects : (mine?.subjects ?? []))
+    .slice(0, 60)
+    .map((s) => s.id);
+  const smartTo = `/practice/custom?${new URLSearchParams({
+    nodes: smartNodes.join(","),
+    count: "20",
+    minutes: "0",
+    focus: "smart",
+  }).toString()}`;
   const showToday =
     Boolean(today.plan) &&
     !today.done &&
@@ -98,7 +116,17 @@ export function Tests() {
           </div>
         ) : null}
 
-        <div className="card-grid card-grid--3">
+        <div className="card-grid card-grid--4">
+          {smartNodes.length > 0 && mine ? (
+            <Link to={smartTo} className="tile tile--accent">
+              <span className="tile__kicker">
+                {t("smartKicker")} · {programInfo(mine.program).name}
+              </span>
+              <span className="tile__title tile__title--sm">{t("smartTitle")}</span>
+              <span className="tile__text">{t("smartText")}</span>
+              <span className="tile__link">{t("smartLink")}</span>
+            </Link>
+          ) : null}
           <Link to="/tests/create" className="tile">
             <span className="tile__kicker">{t("testsCreateKicker")}</span>
             <span className="tile__title tile__title--sm">{t("testsCreateTitle")}</span>
@@ -179,7 +207,7 @@ function SubjectGrid({ subjects }: { subjects: OutlineNode[] }) {
     <ul className="directory__grid">
       {subjects.map((s) => (
         <li key={s.id}>
-          <Link to={`/subjects/${s.id}?view=practice`} className="directory__row">
+          <Link to={`${subjectPath(s)}?view=practice`} className="directory__row">
             <span className="directory__name">{shortName(titleOf(s))}</span>
             <span className="directory__meta">
               {plural(s.counts.practice, "question", "questions")} ·{" "}

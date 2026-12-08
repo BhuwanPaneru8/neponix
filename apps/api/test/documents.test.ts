@@ -324,13 +324,28 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
     expect(papers.json()).toEqual({ programs: [] });
 
     // Search engines find it: in the sitemap, and as a rendered page with its own title (D-084).
-    const sitemap = await app.inject({ method: "GET", url: "/v1/seo/sitemap.xml" });
-    expect(sitemap.body).toContain(`/files/${version.itemId}</loc>`);
-    const html = await app.inject({ method: "GET", url: `/v1/seo/page?path=/files/${version.itemId}` });
+    const index = await app.inject({ method: "GET", url: "/v1/seo/sitemap.xml" });
+    expect(index.body).toContain("/sitemap-files.xml</loc>");
+    const sitemap = await app.inject({ method: "GET", url: "/v1/seo/sitemap-files.xml" });
+    // Readable address, dated by its publication (D-137).
+    expect(sitemap.body).toMatch(
+      new RegExp(`/files/sets-formula-sheet-${version.itemId}</loc><lastmod>\\d{4}-\\d{2}-\\d{2}</lastmod>`),
+    );
+    // The old id-only address moves permanently to the readable one, keeping its query.
+    const old = await app.inject({ method: "GET", url: `/v1/seo/page?path=/files/${version.itemId}&ref=x` });
+    expect(old.statusCode).toBe(301);
+    expect(old.headers.location).toBe(`/files/sets-formula-sheet-${version.itemId}?ref=x`);
+    const html = await app.inject({
+      method: "GET",
+      url: `/v1/seo/page?path=/files/sets-formula-sheet-${version.itemId}`,
+    });
     expect(html.statusCode).toBe(200);
     expect(html.headers["content-type"]).toContain("text/html");
-    expect(html.body).toContain("<title>Sets formula sheet · SEE maths Formula sheet PDF · Neponix</title>");
-    expect(html.body).toContain(`/files/${version.itemId}" />`);
+    expect(html.body).toContain("<title>Sets formula sheet · SEE maths (PDF) · Neponix</title>");
+    expect(html.body).toContain(`/files/sets-formula-sheet-${version.itemId}" />`);
+    expect(html.body).toContain(
+      `<meta name="neponix:rendered" content="/files/sets-formula-sheet-${version.itemId}" />`,
+    );
     expect(html.body).toContain('"@type":"LearningResource"');
     expect(html.body).toContain("<h1>Sets formula sheet</h1>");
     // Its first page shows on the page and in Facebook and Viber link previews (D-086).
@@ -342,11 +357,14 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
     );
     expect(html.body).toContain('<meta property="og:image:height" content="906" />');
     expect(html.body).toContain("All the formulas of the chapter.");
-    expect(html.body).toContain(`<a href="/chapters/${sets.id}">`);
+    expect(html.body).toContain(`<a href="/chapters/sets-${sets.id}">`);
     // The chapter's own page lists the file by its page, not as a bare PDF link.
-    const chapterHtml = await app.inject({ method: "GET", url: `/v1/seo/page?path=/chapters/${sets.id}` });
+    const chapterHtml = await app.inject({
+      method: "GET",
+      url: `/v1/seo/page?path=/chapters/sets-${sets.id}`,
+    });
     expect(chapterHtml.body).toContain(
-      `<a href="/files/${version.itemId}">Sets formula sheet (Formula sheet, PDF)</a>`,
+      `<a href="/files/sets-formula-sheet-${version.itemId}">Sets formula sheet (Formula sheet, PDF)</a>`,
     );
     // Unknown and personal pages are never indexed; unknown ones say 404.
     const ghost = await app.inject({

@@ -1,11 +1,13 @@
 import type { OutlineNode, PublishedItem } from "@elearning/contracts";
 import { computeTopicMastery, type MasteryStatus, type TopicMastery } from "@elearning/contracts/mastery";
+import { chapterPath, subjectPath, topicPath } from "@elearning/contracts/paths";
 import { useQuery } from "@tanstack/react-query";
 import { Check, CheckCircle2, Circle, Download } from "lucide-react";
 import { useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { FileList, isPaper, sortFiles } from "../components/FileRow.js";
 import { Breadcrumbs, ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
+import { useCanonicalAddress, usePageId } from "../lib/address.js";
 import { api, HttpError } from "../lib/api.js";
 import { useCurriculum, useNodeFiles, useNodePage, useOfflinePacks, useOutlineOf } from "../lib/data.js";
 import { type StringKey, titleOf, useT } from "../lib/i18n.js";
@@ -78,7 +80,7 @@ export function Subjects() {
 
 /** One subject (D-130): its chapters, each with topics, notes and practice, then whole-subject files. */
 export function SubjectPage() {
-  const { id = "" } = useParams();
+  const id = usePageId();
   const [params] = useSearchParams();
   const prefs = usePrefs();
   const { sessions } = usePractice();
@@ -95,6 +97,7 @@ export function SubjectPage() {
   const [failedId, setFailedId] = useState<string | null>(null);
   const subject = outline.data?.subjects.find((s) => s.id === id);
   const name = subject ? shortName(titleOf(subject)) : null;
+  useCanonicalAddress(nodePage.data ? subjectPath(nodePage.data.node) : null);
   usePageMeta({
     title: subject && info ? `${info.name} ${name} notes` : name,
     description: subject && info ? t("metaSubject", { subject: name ?? "", class: info.name }) : null,
@@ -200,7 +203,7 @@ export function SubjectPage() {
           ).map(([key, query, name, count]) => (
             <Link
               key={key}
-              to={`/subjects/${subject.id}${query}`}
+              to={`${subjectPath(subject)}${query}`}
               replace
               className="view-tabs__tab"
               aria-current={view === key ? "page" : undefined}
@@ -278,7 +281,7 @@ function SubjectNotes({
               {n >= 0 ? (
                 <>
                   <span className="notes-group__num">{t("chapterN", { n: n + 1 })}</span>
-                  <Link to={`/chapters/${node.id}`}>{titleOf(node)}</Link>
+                  <Link to={chapterPath(node)}>{titleOf(node)}</Link>
                 </>
               ) : (
                 t("subjectFilesTitle")
@@ -364,7 +367,7 @@ function SubjectPapers({ subjectId }: { subjectId: string }) {
           <h2 id="papers-list-title" className="h3">
             {t("hubPapersTitle")}
           </h2>
-          <FileList files={papers.map((item) => ({ item }))} />
+          <FileList files={papers.map((item) => ({ item }))} shortTitles />
         </section>
       ) : null}
       {tests.length > 0 ? (
@@ -411,7 +414,7 @@ function ChapterCard({
       <div className="chapter-card__head">
         <span className="chapter-card__num">{t("chapterN", { n: index })}</span>
         {ready ? (
-          <Link to={`/chapters/${chapter.id}`} className="chapter-card__title">
+          <Link to={chapterPath(chapter)} className="chapter-card__title">
             {titleOf(chapter)}
           </Link>
         ) : (
@@ -434,7 +437,7 @@ function ChapterCard({
             return (
               <li key={topic.id}>
                 {available ? (
-                  <Link to={`/learn/${topic.id}`} className="topic-link">
+                  <Link to={topicPath(topic)} className="topic-link">
                     {isDone ? (
                       <CheckCircle2 size={18} aria-label={t("done")} className="topic-link__done" />
                     ) : (
@@ -451,6 +454,7 @@ function ChapterCard({
                   <span className="topic-link topic-link--soon">
                     <Circle size={18} aria-hidden className="topic-link__todo" />
                     <span>{titleOf(topic)}</span>
+                    <span className="tag">{t("comingSoon")}</span>
                   </span>
                 )}
               </li>
@@ -461,7 +465,7 @@ function ChapterCard({
       {ready ? (
         <div className="chapter-card__actions">
           {hasResources ? (
-            <Link to={`/chapters/${chapter.id}`} className="button button--secondary button--sm">
+            <Link to={chapterPath(chapter)} className="button button--secondary button--sm">
               {t("chapterOpen")}
             </Link>
           ) : null}

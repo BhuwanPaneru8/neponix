@@ -137,6 +137,14 @@ export interface ContentDeps {
 
 export const REPORT_VIEWERS: readonly StaffRole[] = ["academic_admin", "owner"];
 
+/** One published file's place, with what its readable address and sitemap entry need (D-137). */
+export interface PublishedPlacement {
+  itemId: string;
+  nodeId: string;
+  title: string | null;
+  publishedAt: Date | null;
+}
+
 export function createContentService(db: Database, deps: ContentDeps) {
   const tx = <T>(work: (t: Tx) => Promise<T>): Promise<T> => db.orm.transaction(work);
 
@@ -745,7 +753,7 @@ export function createContentService(db: Database, deps: ContentDeps) {
     },
 
     /** (item, node) pairs for every published document, for the sitemap (D-083). */
-    publishedDocumentPlacements: (): Promise<{ itemId: string; nodeId: string }[]> =>
+    publishedDocumentPlacements: (): Promise<PublishedPlacement[]> =>
       repo.publishedDocumentPlacements(db.orm),
 
     /** Records a student's mistake report against the exact published version they saw (H-01). */
@@ -829,6 +837,16 @@ export function createContentService(db: Database, deps: ContentDeps) {
             ]
           : [],
       ),
+
+    /** The light question bank under some places, for smart tests (D-138). */
+    practiceCandidates: async (
+      nodeIds: readonly string[],
+    ): Promise<{ itemId: string; nodeId: string; level: number | undefined }[]> =>
+      (await repo.practiceCandidates(db.orm, nodeIds)).map((r) => ({
+        itemId: r.itemId,
+        nodeId: r.nodeId,
+        level: r.difficulty !== null && r.difficulty >= 1 && r.difficulty <= 5 ? r.difficulty : undefined,
+      })),
 
     /** Current versions of specific questions (retrying mistakes), keeping the requested order. */
     practiceByItems: async (itemIds: readonly string[]): Promise<Omit<PracticeQuestion, "nodeId">[]> => {
