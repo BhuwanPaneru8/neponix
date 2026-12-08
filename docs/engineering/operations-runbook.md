@@ -72,6 +72,16 @@ Done for `neponix.com` on 2026-12-07 (D-129). For another domain later:
 
 Sign-in sessions from the old address end, because cookies belong to a host.
 
+## Sign-in settings (D-131)
+
+Add to `deploy/.env.production` on the server (mode 600), then `bash deploy/dc.sh up -d api`:
+
+| Setting | Where it comes from |
+|---|---|
+| `RESEND_API_KEY` | resend.com → API Keys (sending access only). Without it nobody can finish signing up. |
+| `MAIL_FROM` | `Neponix <no-reply@neponix.com>`; the domain must be verified in Resend (DNS records at Namecheap). |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud → APIs & Services → Credentials → OAuth client (Web). Authorised redirect URI: `https://neponix.com/v1/auth/callback/google`. |
+
 ## Everyday operations (on the VM, in `~/neponix`)
 
 | Task | Command |

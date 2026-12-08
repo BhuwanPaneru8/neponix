@@ -185,3 +185,17 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - [ ] Parsing runs inside the API process. A pathological PDF could hold the event loop for up to 20 seconds, or use a lot of memory, during an upload. That is acceptable while only staff upload. Before teachers or the public can upload, move reading to a worker thread or a separate process with a memory limit.
 - [ ] Keep pdf.js and @napi-rs/canvas updated: both parse untrusted input. Add them to the dependency-update watch list.
 
+
+## SR-15: learner sign-up with an email code, Google sign-in and a required mobile number (D-131)
+
+**Senior human review required** (authentication, personal data of minors).
+
+- Email sign-up now needs a 6-digit code sent to the address (Better Auth `emailOTP` plugin, `requireEmailVerification`). Sign-in with the password alone is refused until the code is entered (403, tested). Codes are stored hashed, expire after 10 minutes and allow 5 attempts; requests are rate-limited (send 3/min, verify 10/min, reset 3/min). Codes are never used to sign in: sign-in and change-email codes are not sent at all (tested).
+- Password reset by an emailed code replaces the old "ask an admin" path (tested end to end). The reset request answers the same whether or not the email exists.
+- "Continue with Google" is on only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Accounts link only to Google (a trusted provider that confirms the email), so a Google sign-in joins an existing account with the same address instead of making a duplicate. Redirect targets are the site's own origin (`trustedOrigins`).
+- A Nepali mobile number (+977 and 97/98 plus eight digits) is required at email sign-up and is checked and normalised on the server for sign-up and `update-user` (tested, including rejects). Google sign-ins without one are sent to `/account/complete` by the app before anything else. `phoneNumberVerified` is not an input; a learner cannot mark the number verified (tested). The number is not unique, because families share phones; it is not used to sign in.
+- The number is new personal data. It is covered by the existing data export and account deletion (the `users` row), shown only to the learner, and not exposed to teachers (D-057 rules unchanged).
+- Email goes through Resend's HTTPS API with the key from `RESEND_API_KEY`. Without the key, production refuses to pretend a code was sent; development prints it to the server log. The email contains only the code and plain text, no links.
+- [ ] The number is not verified (no SMS gateway yet). Do not use it to identify a learner, reset access or contact guardians until it is.
+- [ ] Before launch: set `RESEND_API_KEY` and verify the sending domain (SPF/DKIM) so codes do not land in spam; set the Google OAuth client with only `https://neponix.com/v1/auth/callback/google` as the redirect.
+- [ ] Nepal's privacy law (Individual Privacy Act 2075) review for collecting minors' phone numbers is still owed (D-057).
