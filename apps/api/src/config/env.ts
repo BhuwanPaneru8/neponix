@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** An optional setting; an empty value (as compose passes for an unset variable) counts as not set. */
+const optionalText = z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional());
+
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -21,6 +24,13 @@ const EnvSchema = z
     BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
     /** Public base URL of this API, used to build auth callback URLs and check request origins. */
     BETTER_AUTH_URL: z.url().default("http://localhost:4010"),
+    /** "Continue with Google" (D-131): the OAuth client from Google Cloud. Both or neither. */
+    GOOGLE_CLIENT_ID: optionalText,
+    GOOGLE_CLIENT_SECRET: optionalText,
+    /** Resend API key for sign-up and password-reset codes (D-131). Unset: codes go to the log (not in production). */
+    RESEND_API_KEY: optionalText,
+    /** Sender of those emails; the domain must be verified in Resend. */
+    MAIL_FROM: z.string().min(3).default("Neponix <no-reply@neponix.com>"),
     /** Folder for processed media files when using local storage (development). */
     MEDIA_DIR: z.string().min(1).default(".media"),
     /** Public address of the student website, for sitemap and robots.txt links (D-068). */

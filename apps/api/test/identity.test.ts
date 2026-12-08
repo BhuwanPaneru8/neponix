@@ -21,6 +21,7 @@ describe.skipIf(!testDatabaseUrl)("staff sign-in (Better Auth)", () => {
       baseURL: "http://localhost:4000",
       trustedOrigins: [ORIGIN],
       environment: "test",
+      requireEmailVerification: false,
     });
     app = await buildApp({
       config: { LOG_LEVEL: "silent", CORS_ORIGINS: [ORIGIN], APP_VERSION: "test", NODE_ENV: "test" },
@@ -83,7 +84,12 @@ describe.skipIf(!testDatabaseUrl)("staff sign-in (Better Auth)", () => {
       method: "POST",
       url: "/v1/auth/sign-up/email",
       headers: { origin: ORIGIN, "content-type": "application/json" },
-      payload: { email: "student@example.com", password: PASSWORD, name: "Sita Sharma" },
+      payload: {
+        phoneNumber: "9800000001",
+        email: "student@example.com",
+        password: PASSWORD,
+        name: "Sita Sharma",
+      },
     });
     expect(signUpRes.statusCode).toBe(200);
     const cookie = cookieOf(signUpRes);

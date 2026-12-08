@@ -22,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("learner consent gate", () => {
       baseURL: "http://localhost:4010",
       trustedOrigins: [ORIGIN],
       environment: "test",
+      requireEmailVerification: false,
     });
     app = await buildApp({
       config: { LOG_LEVEL: "silent", CORS_ORIGINS: [ORIGIN], APP_VERSION: "test", NODE_ENV: "test" },
@@ -34,7 +35,7 @@ describe.skipIf(!testDatabaseUrl)("learner consent gate", () => {
       method: "POST",
       url: "/v1/auth/sign-up/email",
       headers: { origin: ORIGIN, "content-type": "application/json" },
-      payload: { email: "kid@example.com", password: PASSWORD, name: "Asha" },
+      payload: { phoneNumber: "9800000001", email: "kid@example.com", password: PASSWORD, name: "Asha" },
     });
     expect(res.statusCode).toBe(200);
     const raw = res.headers["set-cookie"];

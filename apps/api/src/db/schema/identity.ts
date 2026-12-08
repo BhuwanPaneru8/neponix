@@ -12,7 +12,8 @@ export const users = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   isAnonymous: boolean("is_anonymous").notNull().default(false),
-  phoneNumber: text("phone_number").unique(),
+  // Not unique: brothers and sisters often sign up with a parent's number, and it is not verified (D-131).
+  phoneNumber: text("phone_number"),
   phoneNumberVerified: boolean("phone_number_verified").notNull().default(false),
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   suspendedReason: text("suspended_reason"),

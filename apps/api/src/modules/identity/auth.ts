@@ -2,11 +2,13 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { fromNodeHeaders } from "better-auth/node";
+import { emailOTP } from "better-auth/plugins";
 import { sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import type { Database } from "../../db/client.js";
 import { accounts, sessions, users, verifications } from "../../db/schema/index.js";
 import type { AuthResolver } from "../../lib/auth.js";
+import { codeEmail, type Mailer, normalizeNepalMobile } from "../../lib/mailer.js";
 import { recordAudit } from "../ops/audit.js";
 import { identityRepo } from "./repo.js";
 
@@ -16,15 +18,31 @@ export interface AuthOptions {
   baseURL: string;
   trustedOrigins: string[];
   environment: "development" | "test" | "production";
+  /** Sends sign-up and password-reset codes (D-131). */
+  mailer?: Mailer | undefined;
+  /** Email sign-ups must enter a code from their inbox before they can sign in (D-131). Default true. */
+  requireEmailVerification?: boolean | undefined;
+  /** "Continue with Google", when its OAuth client is configured (D-131). */
+  google?: { clientId: string; clientSecret: string } | undefined;
 }
 
+/** Sign-up and profile paths that must carry a valid mobile number (D-131). */
+const PHONE_REQUIRED_PATHS = new Set(["/sign-up/email"]);
+
 /**
- * Staff sign-in for M1 (D-026): email + password only, no public sign-up. Staff accounts are
- * created by an owner (scripts/create-staff.ts). Guest and phone/Google sign-in for students
- * are added in M6 through Better Auth plugins on this same instance.
+ * Sign-in for staff and learners (D-026, D-057, D-131). Staff accounts are made by an owner
+ * (scripts/create-staff.ts). Learners sign up with email, password and a mobile number and confirm
+ * the email with a 6-digit code, or continue with Google and then add their mobile number.
  */
 export function createAuth(options: AuthOptions) {
   const { db, environment } = options;
+  const requireVerification = options.requireEmailVerification ?? true;
+  const mailer = options.mailer;
+  const sendCode = async (email: string, kind: "verify" | "reset", code: string) => {
+    if (!mailer)
+      throw new APIError("INTERNAL_SERVER_ERROR", { message: "Email is not available right now." });
+    await mailer.send({ to: email, ...codeEmail(kind, code) });
+  };
   const auth = betterAuth({
     appName: "Neponix",
     baseURL: options.baseURL,
@@ -46,11 +64,49 @@ export function createAuth(options: AuthOptions) {
       disableSignUp: false,
       minPasswordLength: 12,
       maxPasswordLength: 128,
+      requireEmailVerification: requireVerification,
     },
+    emailVerification: { autoSignInAfterVerification: true },
+    ...(options.google
+      ? {
+          socialProviders: {
+            google: {
+              clientId: options.google.clientId,
+              clientSecret: options.google.clientSecret,
+              prompt: "select_account" as const,
+            },
+          },
+        }
+      : {}),
+    // Google confirms the email it returns, so a Google sign-in joins an existing account that has
+    // the same address instead of making a second one (D-131).
+    account: { accountLinking: { enabled: true, trustedProviders: ["google"] } },
+    plugins: [
+      emailOTP({
+        otpLength: 6,
+        expiresIn: 600,
+        allowedAttempts: 5,
+        storeOTP: "hashed",
+        sendVerificationOnSignUp: requireVerification,
+        overrideDefaultEmailVerification: true,
+        // Codes are only for confirming an email or resetting a password, never for signing in.
+        disableSignUp: true,
+        async sendVerificationOTP({ email, otp, type }) {
+          // Sign-in and change-email codes are never sent: a code alone must not open an account.
+          if (type === "email-verification") await sendCode(email, "verify", otp);
+          else if (type === "forget-password") await sendCode(email, "reset", otp);
+        },
+      }),
+    ],
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
     // Learners delete their own account with their current password (D-066). Every learner table
     // cascades from users; audit entries keep the action but lose the actor (D-035).
     user: {
+      // The learner's mobile number (D-131). Set at sign-up or later from the account page; never
+      // marked verified by the learner (phoneNumberVerified is not an input).
+      additionalFields: {
+        phoneNumber: { type: "string", required: false, input: true },
+      },
       deleteUser: {
         enabled: true,
         beforeDelete: async (user) => {
@@ -78,6 +134,11 @@ export function createAuth(options: AuthOptions) {
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 10 },
+        "/email-otp/send-verification-otp": { window: 60, max: 3 },
+        "/email-otp/verify-email": { window: 60, max: 10 },
+        "/email-otp/request-password-reset": { window: 60, max: 3 },
+        "/email-otp/reset-password": { window: 60, max: 10 },
+        "/update-user": { window: 60, max: 10 },
         "/change-password": { window: 60, max: 5 },
         "/delete-user": { window: 60, max: 5 },
       },
@@ -91,6 +152,21 @@ export function createAuth(options: AuthOptions) {
           if (ctx.path !== "/delete-user" || typeof password !== "string" || password.length === 0) {
             throw new APIError("BAD_REQUEST", { message: "Enter your password to delete your account." });
           }
+        }
+        // A mobile number is required to create an account and must be a Nepali mobile (D-131).
+        const body = ctx.body && typeof ctx.body === "object" ? (ctx.body as Record<string, unknown>) : null;
+        if (
+          body &&
+          (PHONE_REQUIRED_PATHS.has(ctx.path) || (ctx.path === "/update-user" && "phoneNumber" in body))
+        ) {
+          const phone = normalizeNepalMobile(body.phoneNumber);
+          if (!phone) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Enter a valid mobile number, such as 98XXXXXXXX.",
+              code: "INVALID_PHONE_NUMBER",
+            });
+          }
+          body.phoneNumber = phone;
         }
         if (ctx.path === "/change-password" && ctx.body && typeof ctx.body === "object") {
           (ctx.body as Record<string, unknown>).revokeOtherSessions = true;
@@ -155,6 +231,11 @@ export function createAuth(options: AuthOptions) {
 
   /** Mounts Better Auth's endpoints (sign-in, sign-out, session, change password) under /v1/auth. */
   const routes: FastifyPluginAsync = async (app) => {
+    // Which sign-in options the app should offer (D-131). Public and cacheable: no secrets.
+    app.get("/auth-options", { schema: { hide: true } }, async (_request, reply) => {
+      reply.header("cache-control", "public, max-age=300");
+      return { google: Boolean(options.google), emailCode: requireVerification };
+    });
     app.route({
       method: ["GET", "POST"],
       url: "/auth/*",

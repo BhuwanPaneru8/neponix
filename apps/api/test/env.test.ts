@@ -7,6 +7,19 @@ const validBase = {
 };
 
 describe("loadConfig", () => {
+  it("treats empty sign-in settings as not set, as compose passes them (D-131)", () => {
+    const cfg = loadConfig({
+      ...validBase,
+      RESEND_API_KEY: "",
+      GOOGLE_CLIENT_ID: "",
+      GOOGLE_CLIENT_SECRET: "",
+    });
+    expect(cfg.RESEND_API_KEY).toBeUndefined();
+    expect(cfg.GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(cfg.MAIL_FROM).toBe("Neponix <no-reply@neponix.com>");
+    expect(loadConfig({ ...validBase, RESEND_API_KEY: "re_x" }).RESEND_API_KEY).toBe("re_x");
+  });
+
   it("applies safe pool, timeout, and proxy defaults in development", () => {
     const cfg = loadConfig(validBase);
     expect(cfg.NODE_ENV).toBe("development");

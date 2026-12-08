@@ -20,6 +20,7 @@ describe.skipIf(!testDatabaseUrl)("Enterprise Admin RBAC, Staff Governance & Ops
       baseURL: "http://localhost:4010",
       trustedOrigins: [ORIGIN],
       environment: "test",
+      requireEmailVerification: false,
     });
     app = await buildApp({
       config: { LOG_LEVEL: "silent", CORS_ORIGINS: [ORIGIN], APP_VERSION: "test", NODE_ENV: "test" },
@@ -190,7 +191,12 @@ describe.skipIf(!testDatabaseUrl)("Enterprise Admin RBAC, Staff Governance & Ops
       method: "POST",
       url: "/v1/auth/sign-up/email",
       headers: { origin: ORIGIN, "content-type": "application/json" },
-      payload: { name: "Aarav Karki", email: "aarav@student.test", password: PASSWORD },
+      payload: {
+        phoneNumber: "9800000001",
+        name: "Aarav Karki",
+        email: "aarav@student.test",
+        password: PASSWORD,
+      },
     });
     expect(signUp.statusCode).toBe(200);
 

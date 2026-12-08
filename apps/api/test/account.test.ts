@@ -24,6 +24,7 @@ describe.skipIf(!testDatabaseUrl)("learner data export and account deletion", ()
       baseURL: "http://localhost:4010",
       trustedOrigins: [ORIGIN],
       environment: "test",
+      requireEmailVerification: false,
     });
     app = await buildApp({
       config: { LOG_LEVEL: "silent", CORS_ORIGINS: [ORIGIN], APP_VERSION: "test", NODE_ENV: "test" },
@@ -46,7 +47,12 @@ describe.skipIf(!testDatabaseUrl)("learner data export and account deletion", ()
       method: "POST",
       url: "/v1/auth/sign-up/email",
       headers: json,
-      payload: { email: "asha@example.com", password: PASSWORD, name: "Asha Thapa" },
+      payload: {
+        phoneNumber: "9800000001",
+        email: "asha@example.com",
+        password: PASSWORD,
+        name: "Asha Thapa",
+      },
     });
     expect(res.statusCode).toBe(200);
     const cookie = cookieOf(res);

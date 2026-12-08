@@ -44,6 +44,11 @@ services:
       MEDIA_DIR: /data/media
       TRUST_PROXY: 172.30.0.0/24
       RATE_LIMIT_STORE: memory
+      # Sign-up codes by email and "Continue with Google" (D-131). Empty keeps each one off.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-Neponix <no-reply@neponix.com>}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     volumes:
       - media:/data/media
     networks: [internal, edge]

@@ -22,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Classrooms, suspended sign-in block & public 
       baseURL: "http://localhost:4010",
       trustedOrigins: [ORIGIN],
       environment: "test",
+      requireEmailVerification: false,
     });
     app = await buildApp({
       config: { LOG_LEVEL: "silent", CORS_ORIGINS: [ORIGIN], APP_VERSION: "test", NODE_ENV: "test" },
@@ -268,7 +269,12 @@ describe.skipIf(!testDatabaseUrl)("Classrooms, suspended sign-in block & public 
       method: "POST",
       url: "/v1/auth/sign-up/email",
       headers: { origin: ORIGIN, "content-type": "application/json" },
-      payload: { name: "Suman Rai", email: "suman@student.test", password: PASSWORD },
+      payload: {
+        phoneNumber: "9800000001",
+        name: "Suman Rai",
+        email: "suman@student.test",
+        password: PASSWORD,
+      },
     });
     expect(signUp.statusCode).toBe(200);
     const studentCookie = await signIn("suman@student.test");

@@ -29,6 +29,9 @@ export interface AuthSessionUser {
   id: string;
   name: string;
   email: string;
+  emailVerified?: boolean;
+  /** Required for learners (D-131); Google sign-ins add it on the "Complete your account" step. */
+  phoneNumber?: string | null;
 }
 
 /**
@@ -120,26 +123,6 @@ export const api = {
     } catch {
       return null;
     }
-  },
-  signIn: async (email: string, password: string): Promise<{ user: AuthSessionUser }> => {
-    const res = await fetch("/v1/auth/sign-in/email", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    if (!res.ok) throw new HttpError(res.status, `Sign-in failed (${res.status})`);
-    return (await res.json()) as { user: AuthSessionUser };
-  },
-  signUp: async (name: string, email: string, password: string): Promise<{ user: AuthSessionUser }> => {
-    const res = await fetch("/v1/auth/sign-up/email", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, email, password }),
-    });
-    if (!res.ok) throw new HttpError(res.status, `Sign-up failed (${res.status})`);
-    return (await res.json()) as { user: AuthSessionUser };
   },
   signOut: async (): Promise<void> => {
     await fetch("/v1/auth/sign-out", {

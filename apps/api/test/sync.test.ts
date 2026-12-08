@@ -22,6 +22,7 @@ describe.skipIf(!testDatabaseUrl)("learner sync", () => {
       baseURL: "http://localhost:4010",
       trustedOrigins: [ORIGIN],
       environment: "test",
+      requireEmailVerification: false,
     });
     app = await buildApp({
       config: { LOG_LEVEL: "silent", CORS_ORIGINS: [ORIGIN], APP_VERSION: "test", NODE_ENV: "test" },
@@ -34,7 +35,12 @@ describe.skipIf(!testDatabaseUrl)("learner sync", () => {
       method: "POST",
       url: "/v1/auth/sign-up/email",
       headers: { origin: ORIGIN, "content-type": "application/json" },
-      payload: { email: "ram@example.com", password: "correct-horse-battery-staple", name: "Ram" },
+      payload: {
+        phoneNumber: "9800000001",
+        email: "ram@example.com",
+        password: "correct-horse-battery-staple",
+        name: "Ram",
+      },
     });
     const raw = res.headers["set-cookie"];
     cookie = (Array.isArray(raw) ? raw : raw ? [raw] : []).map((c) => c.split(";")[0]).join("; ");
