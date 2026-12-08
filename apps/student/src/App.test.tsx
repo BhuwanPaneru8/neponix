@@ -451,6 +451,29 @@ describe("site navigation (D-067)", () => {
   });
 });
 
+describe("contact (D-140)", () => {
+  it("shows the email to write to and copy, and is linked from the footer", async () => {
+    onboard();
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<App initialPath="/" />);
+    const footer = await screen.findByRole("navigation", { name: "Neponix" });
+    expect(within(footer).getByRole("link", { name: "Contact" }).getAttribute("href")).toBe("/contact");
+    await user.click(within(footer).getByRole("link", { name: "Contact" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Contact us" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "contact.neponix@gmail.com" }).getAttribute("href")).toBe(
+      "mailto:contact.neponix@gmail.com",
+    );
+    expect(screen.getByRole("link", { name: /Write an email/ }).getAttribute("href")).toBe(
+      "mailto:contact.neponix@gmail.com",
+    );
+    await user.click(screen.getByRole("button", { name: /Copy address/ }));
+    expect(writeText).toHaveBeenCalledWith("contact.neponix@gmail.com");
+    expect(await screen.findByText("Copied")).toBeTruthy();
+  });
+});
+
 describe("search-engine metadata (D-068)", () => {
   const meta = (key: string) =>
     document.head.querySelector<HTMLMetaElement>(`meta[name="${key}"], meta[property="${key}"]`)?.content;
@@ -846,6 +869,7 @@ describe("a file's own page (D-083)", () => {
           results: [
             {
               itemId: paper.itemId,
+              assetId: paper.body.document?.assetId ?? "00000000-0000-4000-8000-000000000001",
               title: "SEE Model Question 2081",
               type: "model_paper",
               language: "ne",

@@ -356,6 +356,17 @@ describe("rendered pages (D-084)", () => {
     expect(Array.isArray(help.jsonLd[1]?.mainEntity)).toBe(true);
     expect((help.jsonLd[1]?.mainEntity as unknown[] | undefined)?.length).toBeGreaterThanOrEqual(5);
 
+    // Contact (D-140): the address on the page and in the organisation's structured data.
+    const contact = await renderPage(mockLearn, "/contact", "https://neponix.example");
+    expect(contact.status).toBe(200);
+    expect(contact.title).toBe("Contact us");
+    expect(contact.body).toContain('<a href="mailto:contact.neponix@gmail.com">');
+    expect(contact.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "ContactPage"]);
+    expect(contact.jsonLd[1]?.mainEntity).toMatchObject({
+      email: "contact.neponix@gmail.com",
+      contactPoint: { "@type": "ContactPoint", email: "contact.neponix@gmail.com" },
+    });
+
     const privacy = await renderPage(mockLearn, "/privacy", "https://neponix.example");
     expect(privacy.status).toBe(200);
     expect(privacy.noindex).toBe(false);

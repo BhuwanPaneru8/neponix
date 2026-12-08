@@ -50,6 +50,7 @@ export const en = {
   footerSupport: "Neponix",
   footerAbout: "About",
   footerPrivacy: "Privacy",
+  footerContact: "Contact",
   footerMadeFor: "Made for students in Nepal",
 
   // Today's practice (D-078): one short daily set chosen for the learner.

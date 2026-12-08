@@ -741,4 +741,26 @@ export const enPages = {
     "Counted by questions answered and topics finished from Sunday to Saturday — never minutes spent.",
   weeklyGoalTargetLabel: "Weekly target",
   weeklyGoalOption: "{n} / week",
+  // Contact (D-140)
+  contactTitle: "Contact us",
+  contactLead: "Questions, ideas, or a mistake to report? Write to us. We read every message.",
+  contactEmailLabel: "Email",
+  contactWrite: "Write an email",
+  contactCopy: "Copy address",
+  contactCopied: "Copied",
+  contactTopics: "What you can write to us about",
+  contactMistakeTitle: "A mistake in a note or question",
+  contactMistakeText:
+    "The fastest way is “Report a mistake” under the lesson, question or file. By email, send the page link and what is wrong.",
+  contactSchoolsTitle: "Schools and teachers",
+  contactSchoolsText: "Using Neponix with your students, setting work for a class, or working with us.",
+  contactIdeasTitle: "Ideas and requests",
+  contactIdeasText: "A chapter, notes, model papers or a question bank you would like us to add.",
+  contactAccountTitle: "Your account",
+  contactAccountText:
+    "Signing in, your data, or deleting your account. Write from the email you signed up with.",
+  contactTip:
+    "Include your class and the page link if it is about a page. Never send passwords or one-time codes: Neponix will never ask for them.",
+  contactMeta:
+    "Contact Neponix: questions, mistakes in notes, school partnerships and content requests. Email contact.neponix@gmail.com.",
 } as const;

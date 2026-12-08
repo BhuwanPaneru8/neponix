@@ -313,6 +313,9 @@ function MobileMenu({ signedIn, onClose }: { signedIn: boolean; onClose: () => v
             <li>
               <Link to="/help">{t("help")}</Link>
             </li>
+            <li>
+              <Link to="/contact">{t("footerContact")}</Link>
+            </li>
           </ul>
         </nav>
       </div>
@@ -472,6 +475,9 @@ function SiteFooter() {
             </li>
             <li>
               <Link to="/privacy">{t("footerPrivacy")}</Link>
+            </li>
+            <li>
+              <Link to="/contact">{t("footerContact")}</Link>
             </li>
           </ul>
         </nav>
