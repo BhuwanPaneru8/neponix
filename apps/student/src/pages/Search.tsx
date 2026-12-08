@@ -4,6 +4,7 @@ import { chapterPath, filePath, subjectPath, topicPath } from "@elearning/contra
 import { matchScore } from "@elearning/contracts/search";
 import { BookOpen, ChevronRight, Files, FileText, Layers, SearchX } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
+import { FileThumb } from "../components/FileRow.js";
 import { SearchBox } from "../components/Shell.js";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui.js";
 import { useAllOutlines, useFileSearch } from "../lib/data.js";
@@ -171,6 +172,7 @@ function FileResultRow({ hit }: { hit: FileHit }) {
       onClick={openFile(hit.itemId)}
       className="result-row"
     >
+      <FileThumb assetId={hit.assetId} type={hit.type} />
       <span className="result-row__text">
         <span className="result-row__title">{hit.title || type}</span>
         <span className="result-row__other">

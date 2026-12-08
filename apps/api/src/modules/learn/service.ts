@@ -601,6 +601,7 @@ export function createLearnService(
           order: place.order,
           hit: {
             itemId: doc.itemId,
+            assetId: file.assetId,
             title,
             type: file.type,
             language: file.language,

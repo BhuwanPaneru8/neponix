@@ -9,6 +9,7 @@ import {
 } from "@elearning/contracts";
 import { chapterPath, filePath, idFromSegment, subjectPath, topicPath } from "@elearning/contracts/paths";
 import { programInfo, programLabel, shortName, syllabusLabel } from "@elearning/contracts/programs";
+import { CONTACT_EMAIL } from "@elearning/contracts/site";
 import { AppError } from "../../lib/errors.js";
 import type { LearnService } from "../learn/service.js";
 import { clip, escapeHtml, firstText, localizedHtml } from "./html.js";
@@ -186,6 +187,14 @@ const ORGANIZATION = (siteUrl: string) => ({
   name: "Neponix",
   url: siteUrl,
   logo: `${siteUrl}/icons/icon-512.png`,
+  email: CONTACT_EMAIL,
+  contactPoint: {
+    "@type": "ContactPoint",
+    contactType: "customer support",
+    email: CONTACT_EMAIL,
+    areaServed: "NP",
+    availableLanguage: ["en", "ne"],
+  },
 });
 
 function aboutPage(siteUrl: string): RenderedPage {
@@ -287,6 +296,40 @@ function privacyPage(siteUrl: string): RenderedPage {
       },
     ],
     body: article(crumbs.html, title, "", `<p>${escapeHtml(description)}</p>`),
+  };
+}
+
+function contactPage(siteUrl: string): RenderedPage {
+  const crumbs = breadcrumbs([{ name: "Contact", href: "/contact" }], siteUrl);
+  const title = "Contact us";
+  const description = clip(
+    `Contact Neponix: questions, mistakes in notes, school partnerships and content requests. Email ${CONTACT_EMAIL}.`,
+  );
+  const topics = `<dl><dt><strong>A mistake in a note or question</strong></dt><dd>Use “Report a mistake” under the lesson, question or file, or email the page link.</dd><dt><strong>Schools and teachers</strong></dt><dd>Using Neponix with your students, or working with us.</dd><dt><strong>Ideas and requests</strong></dt><dd>A chapter, notes, model papers or a question bank you would like us to add.</dd><dt><strong>Your account</strong></dt><dd>Signing in, your data, or deleting your account.</dd></dl>`;
+  return {
+    status: 200,
+    title,
+    description,
+    path: "/contact",
+    noindex: false,
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "ContactPage",
+        name: title,
+        description,
+        url: `${siteUrl}/contact`,
+        inLanguage: "en",
+        mainEntity: ORGANIZATION(siteUrl),
+      },
+    ],
+    body: article(
+      crumbs.html,
+      title,
+      "Questions, ideas, or a mistake to report? Write to us. We read every message.",
+      `<p>Email: <a href="mailto:${escapeHtml(CONTACT_EMAIL)}">${escapeHtml(CONTACT_EMAIL)}</a></p>${topics}`,
+    ),
   };
 }
 
@@ -836,6 +879,7 @@ export async function renderPage(learn: Learn, rawPath: string, siteUrl: string)
   if (path === "/about") return aboutPage(base);
   if (path === "/help") return helpPage(base);
   if (path === "/privacy") return privacyPage(base);
+  if (path === "/contact") return contactPage(base);
   try {
     if (path === "/" || path === "/subjects") return await classesPage(learn, path, base);
     if (path === "/exams") return await examsPage(learn, base);

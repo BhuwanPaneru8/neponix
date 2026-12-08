@@ -288,6 +288,7 @@ describe.skipIf(!testDatabaseUrl)("document files (D-076)", () => {
     expect(await search("Sets formula")).toEqual([
       {
         itemId: version.itemId,
+        assetId: asset.id,
         title: "Sets formula sheet",
         type: "formula_sheet",
         language: "both",

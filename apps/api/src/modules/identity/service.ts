@@ -16,6 +16,8 @@ import {
   type StaffMember,
   type StaffRole,
   type StudentClassroom,
+  type StudioRegisterRequest,
+  type StudioRegisterResponse,
   type SyncPullResponse,
   type UpdateLearnerProfileRequest,
 } from "@elearning/contracts";
@@ -87,6 +89,47 @@ export function createIdentityService(db: Database) {
 
     listAdminStaff: (query: AdminStaffQuery): Promise<AdminStaffRecord[]> =>
       identityRepo.listAdminStaff(db.orm, query),
+
+    async registerStudioAccount(input: StudioRegisterRequest): Promise<StudioRegisterResponse> {
+      const email = input.email.trim().toLowerCase();
+      const name = input.name.trim();
+      const passwordHash = await hashPassword(input.password);
+
+      return db.orm.transaction(async (tx) => {
+        const [existing] = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(sql`lower(${users.email}) = ${email}`);
+        if (existing) {
+          throw conflict("email_exists", "An account with this email already exists");
+        }
+
+        const [created] = await tx
+          .insert(users)
+          .values({ email, name, emailVerified: true })
+          .returning({ id: users.id, name: users.name, email: users.email });
+        if (!created) throw new Error("user insert returned no row");
+
+        await tx.insert(accounts).values({
+          userId: created.id,
+          accountId: created.id,
+          providerId: "credential",
+          password: passwordHash,
+        });
+
+        await tx.insert(staffRoles).values({ userId: created.id, role: input.role, grantedBy: null });
+
+        await recordAudit(tx, {
+          actorUserId: created.id,
+          action: "staff.self_registered",
+          targetType: "user",
+          targetId: created.id,
+          metadata: { email, role: input.role },
+        });
+
+        return { id: created.id, name: created.name, email: created.email, roles: [input.role] };
+      });
+    },
 
     async createStaffAccount(
       actor: AuthUser,

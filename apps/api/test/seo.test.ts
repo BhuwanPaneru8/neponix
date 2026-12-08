@@ -59,6 +59,7 @@ describe("sitemap and robots.txt (D-068, D-137)", () => {
       "pages /about",
       "pages /privacy",
       "pages /help",
+      "pages /contact",
       "pages /classes/see-grade-10",
       "pages /subjects/maths-maths 2026-12-05",
       "pages /chapters/sets-sets",

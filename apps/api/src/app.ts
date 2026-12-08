@@ -226,7 +226,7 @@ export async function buildApp({
             if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
             return payload;
           });
-          await studio.register(identityRoutes(identity, auth));
+          await studio.register(identityRoutes(identity, auth, rateLimitStore));
           await studio.register(academicsRoutes(academics, auth));
           await studio.register(assessmentStudioRoutes(assessment, auth));
           await studio.register(classroomStudioRoutes(classrooms, auth));

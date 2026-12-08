@@ -14,6 +14,8 @@ import {
   ResetStaffPasswordResponse,
   StaffMe,
   StaffMember,
+  StudioRegisterRequest,
+  StudioRegisterResponse,
   SuspendStaffRequest,
   UpdateLearnerProfileRequest,
   UpdateStaffRolesRequest,
@@ -37,8 +39,19 @@ const tags = ["studio: identity"];
 const IdParam = z.object({ id: z.uuid() });
 
 /** Studio identity routes, mounted under /v1/studio. */
-export function identityRoutes(identity: IdentityService, auth: AuthResolver): FastifyPluginAsyncZod {
+export function identityRoutes(
+  identity: IdentityService,
+  auth: AuthResolver,
+  rateLimitStore?: FastifyRateLimitStoreCtor,
+): FastifyPluginAsyncZod {
   return async (app) => {
+    await app.register(rateLimit, {
+      global: false,
+      skipOnError: true,
+      hook: "preHandler",
+      keyGenerator: (request) => request.user?.id ?? request.ip,
+      ...(rateLimitStore ? { store: rateLimitStore } : {}),
+    });
     const staff = { onRequest: requireStaff(auth, ANY_STAFF) };
     const admins = { onRequest: requireStaff(auth, ADMINS) };
     const learnerViewers = { onRequest: requireStaff(auth, LEARNER_VIEWERS) };
@@ -46,6 +59,15 @@ export function identityRoutes(identity: IdentityService, auth: AuthResolver): F
       if (!request.user) throw new Error("staff guard did not run");
       return request.user;
     };
+
+    app.post(
+      "/register",
+      {
+        config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+        schema: { tags, body: StudioRegisterRequest, response: { 201: StudioRegisterResponse } },
+      },
+      async (req, reply) => reply.code(201).send(await identity.registerStudioAccount(req.body)),
+    );
 
     app.get("/me", { ...staff, schema: { tags, response: { 200: StaffMe } } }, async (request) => {
       const user = request.user;

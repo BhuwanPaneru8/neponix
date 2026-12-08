@@ -59,6 +59,7 @@ export function sitemapEntries(
     "/about",
     "/privacy",
     "/help",
+    "/contact",
   ].map((path) => ({ path, group: "pages" as const }));
   const seen = new Set(entries.map((e) => e.path));
   const add = (entry: SitemapEntry) => {

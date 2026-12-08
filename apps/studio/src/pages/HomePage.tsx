@@ -7,10 +7,12 @@ import {
   FileSpreadsheet,
   Flag,
   GraduationCap,
+  ListTree,
   type LucideIcon,
   MessageSquareWarning,
   PencilLine,
   Plus,
+  School,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -90,8 +92,8 @@ export function HomePage() {
         </h1>
         <p className="hero__text">
           {showOverview
-            ? "Company control plane for Nepal SEE & NEB curriculum quality, learners, staff RBAC, and runtime reliability."
-            : "Every question you write and check here reaches students preparing for SEE & NEB across Nepal. Accuracy first, always."}
+            ? "Company control plane for Nepal Grades 1–12, SEE, NEB, Loksewa & Skills curriculum quality, learners, staff RBAC, and runtime reliability."
+            : "Every lesson, question, and mock you write or check here reaches learners across Grades 1–12, SEE, NEB, Loksewa & Skills across Nepal."}
         </p>
         <div className="row row--wrap" style={{ marginTop: "var(--space-5)" }}>
           {can.createContent(me) ? (
@@ -128,6 +130,54 @@ export function HomePage() {
       </section>
 
       <ErrorNote error={counts.error ?? overview.error} />
+
+      <div style={{ marginBottom: "var(--space-5)" }}>
+        <Card
+          title="Your Studio access"
+          description={`Tools unlocked for ${me.roles.map((r) => ROLE_LABELS[r] ?? r).join(", ")}`}
+        >
+          <div className="row row--wrap" style={{ gap: "var(--space-2)" }}>
+            <Link to="/content" className="btn btn--secondary btn--sm">
+              <PencilLine size={14} aria-hidden /> Content Workspace
+            </Link>
+            {can.reviewAny(me) ? (
+              <Link to="/review" className="btn btn--secondary btn--sm">
+                <ClipboardCheck size={14} aria-hidden /> Review Submissions
+              </Link>
+            ) : null}
+            {can.manageClassrooms(me) ? (
+              <Link to="/classrooms" className="btn btn--secondary btn--sm">
+                <School size={14} aria-hidden /> Teacher Classrooms
+              </Link>
+            ) : null}
+            {can.editCurriculum(me) ? (
+              <Link to="/curriculum" className="btn btn--secondary btn--sm">
+                <ListTree size={14} aria-hidden /> Curriculum Tree
+              </Link>
+            ) : null}
+            {can.triageReports(me) ? (
+              <Link to="/mistakes" className="btn btn--secondary btn--sm">
+                <Flag size={14} aria-hidden /> Mistake Reports
+              </Link>
+            ) : null}
+            {can.manageStaff(me) ? (
+              <Link to="/staff" className="btn btn--secondary btn--sm">
+                <ShieldCheck size={14} aria-hidden /> Staff &amp; Roles
+              </Link>
+            ) : null}
+            {can.viewLearners(me) ? (
+              <Link to="/learners" className="btn btn--secondary btn--sm">
+                <GraduationCap size={14} aria-hidden /> Learners Directory
+              </Link>
+            ) : null}
+            {can.viewSystemOps(me) ? (
+              <Link to="/system" className="btn btn--secondary btn--sm">
+                <Activity size={14} aria-hidden /> System &amp; Health
+              </Link>
+            ) : null}
+          </div>
+        </Card>
+      </div>
 
       {showOverview && ov ? (
         <>

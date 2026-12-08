@@ -15,6 +15,7 @@ import {
   Menu,
   Monitor,
   Moon,
+  Plus,
   School,
   ScrollText,
   ShieldCheck,
@@ -84,6 +85,13 @@ export function Layout() {
               <span className="brand__sub">Nepal Learning OS</span>
             </span>
           </Link>
+          {can.createContent(user) ? (
+            <div style={{ padding: "0 var(--space-2) var(--space-2)" }}>
+              <Link to="/content?new=1" className="btn btn--primary" style={{ width: "100%" }}>
+                <Plus size={16} aria-hidden /> New content
+              </Link>
+            </div>
+          ) : null}
           <nav className="nav" aria-label="Main">
             <NavItem to="/" icon={Home} label="Overview" end />
             <div className="nav__section">Academics & Content</div>

@@ -7,8 +7,8 @@ import {
   type QuestionAnswer,
 } from "@elearning/contracts";
 import { BlocksView, InlinesView } from "@elearning/renderer";
-import { FileText, KeyRound } from "lucide-react";
-import { DOCUMENT_TYPE_LABELS, formatBytes } from "./DocumentEditor.js";
+import { KeyRound } from "lucide-react";
+import { DOCUMENT_TYPE_LABELS, DocumentThumb, formatBytes } from "./DocumentEditor.js";
 
 const LETTERS = {
   ne: ["क", "ख", "ग", "घ", "ङ", "च", "छ", "ज"],
@@ -47,7 +47,7 @@ export function Preview({
           target="_blank"
           rel="noreferrer"
         >
-          <FileText size={18} aria-hidden />
+          <DocumentThumb assetId={body.document.assetId} />
           <span className="grow">
             <strong>{meta.title || "Untitled document"}</strong>
             <span className="muted">

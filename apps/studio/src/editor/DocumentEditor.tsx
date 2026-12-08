@@ -3,14 +3,40 @@ import {
   type DocumentFile,
   type DocumentLanguage,
   type DocumentType,
+  documentPreviewSrc,
   documentSrc,
   MAX_DOCUMENT_BYTES,
 } from "@elearning/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { ExternalLink, FileText, Upload } from "lucide-react";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { api } from "../api/studio.js";
 import { Button, ErrorNote, Field } from "../components/ui.js";
+
+/** First-page thumbnail for an uploaded PDF in Studio, falling back cleanly if preview is missing. */
+export function DocumentThumb({ assetId }: { assetId: string }) {
+  const [failedId, setFailedId] = useState<string | null>(null);
+  if (failedId === assetId) {
+    return (
+      <span className="type-icon type-icon--document" aria-hidden>
+        <FileText size={16} />
+      </span>
+    );
+  }
+  return (
+    <span className="document-editor__thumb" aria-hidden="true">
+      <img
+        src={documentPreviewSrc(assetId, 320)}
+        alt=""
+        width={44}
+        height={58}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedId(assetId)}
+      />
+    </span>
+  );
+}
 
 export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   notes: "Notes",
@@ -94,9 +120,7 @@ export function DocumentEditor({
     <div className="document-editor">
       {value ? (
         <div className="document-editor__file">
-          <span className="type-icon type-icon--document" aria-hidden>
-            <FileText size={16} />
-          </span>
+          <DocumentThumb assetId={value.assetId} />
           <span className="grow">
             <strong>PDF</strong>
             <span className="muted">

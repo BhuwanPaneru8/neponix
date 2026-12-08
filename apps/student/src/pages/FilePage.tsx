@@ -7,7 +7,7 @@ import { documentPreviewJpeg, documentPreviewSrc, documentSrc } from "@elearning
 import { ArrowRight, BookOpen, Download } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { FileList, sortFiles } from "../components/FileRow.js";
+import { FileList, saveDataOn, sortFiles } from "../components/FileRow.js";
 import { DocumentDescription } from "../components/LearnCards.js";
 import { ReportButton } from "../components/ReportSheet.js";
 import { Breadcrumbs, ErrorState, NotFound } from "../components/ui.js";
@@ -205,9 +205,4 @@ export function FilePage() {
       </div>
     </div>
   );
-}
-
-/** Data Saver on (Android Chrome's "Lite mode", D-086): no preview image until the reader opens. */
-function saveDataOn(): boolean {
-  return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 }

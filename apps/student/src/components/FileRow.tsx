@@ -1,10 +1,51 @@
-import type { PublishedItem } from "@elearning/contracts";
+import type { DocumentType, PublishedItem } from "@elearning/contracts";
+import { documentPreviewSrc } from "@elearning/contracts/media-urls";
 import { filePath } from "@elearning/contracts/paths";
 import { ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { useFileSize } from "../lib/file-size.js";
 import { type StringKey, useT } from "../lib/i18n.js";
 import { useOpenFile } from "../lib/reader.js";
+
+/** Data Saver on (Android Chrome "Lite mode", D-086): skip preview images until the reader opens. */
+export function saveDataOn(): boolean {
+  return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+}
+
+/**
+ * First-page thumbnail for a PDF document (D-086), falling back cleanly to a colour-coded PDF badge
+ * if no preview exists, image loading fails, or the learner has Data Saver enabled.
+ */
+export function FileThumb({
+  assetId,
+  type,
+}: {
+  assetId?: string | undefined;
+  type?: DocumentType | undefined;
+}) {
+  const [failedId, setFailedId] = useState<string | null>(null);
+  if (!assetId || saveDataOn() || failedId === assetId) {
+    return (
+      <span className={`file-row__icon${type ? ` file-row__icon--${type}` : ""}`} aria-hidden>
+        PDF
+      </span>
+    );
+  }
+  return (
+    <span className={`file-row__thumb${type ? ` file-row__icon--${type}` : ""}`} aria-hidden="true">
+      <img
+        src={documentPreviewSrc(assetId, 320)}
+        alt=""
+        width={44}
+        height={58}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedId(assetId)}
+      />
+    </span>
+  );
+}
 
 /**
  * One file in a list (D-130): what it is, its title, pages and size. A tap opens it in the reader
@@ -34,9 +75,7 @@ export function FileRow({
       onClick={openFile(item.itemId)}
       className="list-row file-row"
     >
-      <span className={`file-row__icon file-row__icon--${file.type}`} aria-hidden>
-        PDF
-      </span>
+      <FileThumb assetId={file.assetId} type={file.type} />
       <span className="list-row__body">
         <span className="list-row__title" title={title === full ? undefined : full}>
           {title}

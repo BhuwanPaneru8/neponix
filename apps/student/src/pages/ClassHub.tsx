@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useParams } from "react-router";
+import { FileThumb } from "../components/FileRow.js";
 import { Breadcrumbs, ErrorState, NotFound, Skeleton } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { useCurriculum, useOutlineOf } from "../lib/data.js";
@@ -244,9 +245,10 @@ export function ClassHub() {
               {paperSubjects.map(({ subject, items }) => (
                 <li key={subject.id}>
                   <Link to={`${subjectPath(subject)}?view=papers`} className="list-row">
-                    <span className="file-row__icon" aria-hidden>
-                      PDF
-                    </span>
+                    <FileThumb
+                      assetId={items[0]?.body.document?.assetId}
+                      type={items[0]?.body.document?.type}
+                    />
                     <span className="list-row__body">
                       <span className="list-row__title">{shortName(titleOf(subject))}</span>
                       <span className="list-row__sub">{paperLine(items)}</span>
