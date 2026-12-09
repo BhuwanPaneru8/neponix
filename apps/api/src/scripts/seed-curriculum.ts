@@ -156,6 +156,8 @@ import { seedWave37NebMgmtBioCsBank } from "./curriculum/wave37-neb-management-b
 import { seedWave37SeeNebFullMocks } from "./curriculum/wave37-see-neb-full-mocks.js";
 import { seedWave38HumEntranceMocks } from "./curriculum/wave38-humanities-entrance-mocks.js";
 import { seedWave38SeeNebHumMgmtBank } from "./curriculum/wave38-see-neb-humanities-mgmt-bank.js";
+import { seedWave39EntranceSet2Bank } from "./curriculum/wave39-entrance-set2-bank.js";
+import { seedWave39EntranceSet2Mocks } from "./curriculum/wave39-entrance-set2-mocks.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
@@ -881,6 +883,7 @@ try {
     stats,
     existingTitles,
   );
+  await seedWave39EntranceSet2Bank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
   await seedOpenMocks(academics, assessment, people, openSyllabi, stats, existingTitles);
   const bachelorTrack = await seedBachelorCareerTrack(academics, content, people, stats, existingTitles);
   await seedBachelorWave13Topics(
@@ -1020,6 +1023,7 @@ try {
     stats,
     existingTitles,
   );
+  await seedWave39EntranceSet2Mocks(academics, assessment, people, openSyllabi, stats, existingTitles);
 
   console.log(
     `Nepal Learning Hub (SEE 10, NEB 11/12 & Open Learning Tracks) ready — nodes (+${stats.nodesCreated} created, ${stats.nodesExisting} existing), items (+${stats.itemsCreated} published, ${stats.itemsUpdated} updated, ${stats.itemsSkipped} existing), mocks (+${stats.mocksCreated} published, ${stats.mocksSkipped} existing)`,

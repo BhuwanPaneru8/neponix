@@ -47,6 +47,10 @@ import {
   WAVE38_NEB12_HUM_MGMT_QUESTIONS,
   WAVE38_SEE_HUMANITIES_QUESTIONS,
 } from "../src/scripts/curriculum/wave38-see-neb-humanities-mgmt-bank.js";
+import {
+  WAVE39_IOE_CEE_SET2_QUESTIONS,
+  WAVE39_LOKSEWA_CMAT_SET2_QUESTIONS,
+} from "../src/scripts/curriculum/wave39-entrance-set2-bank.js";
 
 function validateBank(
   name: string,
@@ -94,7 +98,7 @@ function validateBank(
 }
 
 describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, D-143, D-144)", () => {
-  it("validates Wave 24 SEE through Wave 38 Humanities/Mgmt question banks (720 MCQs)", () => {
+  it("validates Wave 24 SEE through Wave 39 Entrance Set 2 question banks (800 MCQs)", () => {
     const seeCodes = new Set(SEE_SYLLABUS_NODES.map((n) => n.code));
     const entranceCodes = new Set(ENTRANCE_NODES.map((n) => n.code));
     const neb11Codes = new Set([...CLASS_11_NODES, ...NEB_CLASS_11_EXTRA_NODES].map((n) => n.code));
@@ -182,6 +186,24 @@ describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, 
       neb12Codes,
       seenTitles,
     );
-    expect(seenTitles.size).toBe(720);
+    validateBank(
+      "Wave 39 IOE/CEE Set 2",
+      WAVE39_IOE_CEE_SET2_QUESTIONS,
+      48,
+      8,
+      12,
+      entranceCodes,
+      seenTitles,
+    );
+    validateBank(
+      "Wave 39 Loksewa/CMAT Set 2",
+      WAVE39_LOKSEWA_CMAT_SET2_QUESTIONS,
+      32,
+      6,
+      8,
+      entranceCodes,
+      seenTitles,
+    );
+    expect(seenTitles.size).toBe(800);
   });
 });
