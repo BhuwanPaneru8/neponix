@@ -47,17 +47,17 @@ export interface Wave36MockSpec {
   sections: readonly Wave36MockSection[];
 }
 
-const fromBank = (questions: readonly BankQuestionSpec[]): Wave36MockItem[] =>
+export const fromBank = (questions: readonly BankQuestionSpec[]): Wave36MockItem[] =>
   questions.map((q) => ({ title: q.title, questionType: "mcq", marks: q.marks }));
 
-const fromTopics = (topics: readonly DigitalTopicSpec[]): Wave36MockItem[] =>
+export const fromTopics = (topics: readonly DigitalTopicSpec[]): Wave36MockItem[] =>
   topics.map((t) => ({
     title: `${t.prefix} — Practice`,
     questionType: t.practice.questionType,
     marks: t.practice.marks ?? (t.practice.questionType === "mcq" ? 1 : 2),
   }));
 
-function pickUniqueTopics(
+export function pickUniqueTopics(
   topics: readonly DigitalTopicSpec[],
   parentCode: string,
   limit: number,
@@ -242,7 +242,7 @@ function buildSpecRows(subjectNodeId: string, items: readonly Wave36MockItem[]):
   }));
 }
 
-async function seedMockList(
+export async function seedMockList(
   academics: AcademicsService,
   assessment: AssessmentService,
   people: StaffPool,
