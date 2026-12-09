@@ -47,6 +47,7 @@ export interface AppDeps {
     SPA_INDEX_URL?: string | undefined;
     INDEXNOW_KEY?: string | undefined;
     BETTER_AUTH_URL?: string | undefined;
+    STUDIO_SIGNUP_INVITE_CODE?: string | undefined;
   };
   db: Database;
   auth: AuthResolver;
@@ -101,7 +102,8 @@ export async function buildApp({
     return payload;
   });
 
-  await app.register(helmet);
+  // Caddy (deploy/Caddyfile) and Vite preview (deploy/csp.json) own Content-Security-Policy on web HTML.
+  await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(cors, { origin: config.CORS_ORIGINS, credentials: true });
   await app.register(swagger, {
     openapi: { info: { title: "E-Learning Platform API", version: config.APP_VERSION } },
@@ -226,7 +228,14 @@ export async function buildApp({
             if (!reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
             return payload;
           });
-          await studio.register(identityRoutes(identity, auth, rateLimitStore));
+          await studio.register(
+            identityRoutes(identity, auth, {
+              ...(rateLimitStore ? { rateLimitStore } : {}),
+              ...(config.STUDIO_SIGNUP_INVITE_CODE
+                ? { signupInviteCode: config.STUDIO_SIGNUP_INVITE_CODE }
+                : {}),
+            }),
+          );
           await studio.register(academicsRoutes(academics, auth));
           await studio.register(assessmentStudioRoutes(assessment, auth));
           await studio.register(classroomStudioRoutes(classrooms, auth));

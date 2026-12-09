@@ -46,6 +46,7 @@ beforeEach(() => {
             { type: "about:blank", title: "Sign-in required", status: 401, code: "unauthorized" },
             { status: 401 },
           ),
+    "GET /v1/studio/register-options": () => Response.json({ inviteRequired: false }),
     "POST /v1/studio/register": (init) => {
       const body = JSON.parse(String(init?.body));
       activeMe = {

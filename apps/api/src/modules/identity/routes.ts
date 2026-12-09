@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import {
   AccountExport,
   AdminStaffQuery,
@@ -14,6 +15,7 @@ import {
   ResetStaffPasswordResponse,
   StaffMe,
   StaffMember,
+  StudioRegisterOptions,
   StudioRegisterRequest,
   StudioRegisterResponse,
   SuspendStaffRequest,
@@ -32,19 +34,26 @@ import {
   requireStaff,
   requireUser,
 } from "../../lib/auth.js";
-import { notFound } from "../../lib/errors.js";
+import { AppError, notFound } from "../../lib/errors.js";
 import type { IdentityService } from "./service.js";
 
 const tags = ["studio: identity"];
 const IdParam = z.object({ id: z.uuid() });
 
+function constantTimeEquals(a: string, b: string): boolean {
+  const left = Buffer.from(a, "utf8");
+  const right = Buffer.from(b, "utf8");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
 /** Studio identity routes, mounted under /v1/studio. */
 export function identityRoutes(
   identity: IdentityService,
   auth: AuthResolver,
-  rateLimitStore?: FastifyRateLimitStoreCtor,
+  options: { rateLimitStore?: FastifyRateLimitStoreCtor; signupInviteCode?: string } = {},
 ): FastifyPluginAsyncZod {
   return async (app) => {
+    const { rateLimitStore, signupInviteCode } = options;
     await app.register(rateLimit, {
       global: false,
       skipOnError: true,
@@ -60,13 +69,24 @@ export function identityRoutes(
       return request.user;
     };
 
+    app.get(
+      "/register-options",
+      { schema: { tags, response: { 200: StudioRegisterOptions } } },
+      async () => ({ inviteRequired: Boolean(signupInviteCode) }),
+    );
+
     app.post(
       "/register",
       {
         config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
         schema: { tags, body: StudioRegisterRequest, response: { 201: StudioRegisterResponse } },
       },
-      async (req, reply) => reply.code(201).send(await identity.registerStudioAccount(req.body)),
+      async (req, reply) => {
+        if (signupInviteCode && !constantTimeEquals(req.body.inviteCode ?? "", signupInviteCode)) {
+          throw new AppError(403, "invalid_invite_code", "Invalid or missing Studio invite code");
+        }
+        return reply.code(201).send(await identity.registerStudioAccount(req.body));
+      },
     );
 
     app.get("/me", { ...staff, schema: { tags, response: { 200: StaffMe } } }, async (request) => {

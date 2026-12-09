@@ -49,7 +49,7 @@ export function ModelPapers() {
         ) : papers.isPending ? (
           <Skeleton lines={8} />
         ) : !current ? (
-          <p className="muted">{t("viewPapersEmpty")}</p>
+          <p className="muted">{t("papersPageEmpty")}</p>
         ) : (
           <>
             <div className="directory-tabs" role="tablist" aria-label={t("navPapers")}>

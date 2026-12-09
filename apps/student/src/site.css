@@ -2569,13 +2569,13 @@ html {
   margin-inline: 0;
   min-width: 0;
 }
-.field__readonly {
-  background: var(--color-surface-sunken) !important;
-  color: var(--color-text-muted) !important;
+.field input.field__readonly {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
 }
-.field__code {
+.field input.field__code {
   max-width: 12rem;
-  font-size: 1.375rem !important;
+  font-size: 1.375rem;
   letter-spacing: 0.35em;
   font-variant-numeric: tabular-nums;
 }

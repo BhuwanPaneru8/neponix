@@ -242,17 +242,23 @@ describe.skipIf(!testDatabaseUrl)("staff sign-in (Better Auth)", () => {
         payload,
       });
 
-    // Owner self-registration must never be permitted.
-    expect(
-      (
-        await register({
-          name: "Sneaky Owner",
-          email: "sneaky@example.com",
-          password: PASSWORD,
-          role: "owner",
-        })
-      ).statusCode,
-    ).toBe(400);
+    const opts = await app.inject({ method: "GET", url: "/v1/studio/register-options" });
+    expect(opts.statusCode).toBe(200);
+    expect(opts.json()).toEqual({ inviteRequired: false });
+
+    // Owner and Admin self-registration must never be permitted.
+    for (const restrictedRole of ["owner", "academic_admin"]) {
+      expect(
+        (
+          await register({
+            name: "Sneaky Admin",
+            email: `sneaky-${restrictedRole}@example.com`,
+            password: PASSWORD,
+            role: restrictedRole,
+          })
+        ).statusCode,
+      ).toBe(400);
+    }
 
     const ok = await register({
       name: "Sita Reviewer",
@@ -293,5 +299,40 @@ describe.skipIf(!testDatabaseUrl)("staff sign-in (Better Auth)", () => {
       headers: { cookie },
     });
     expect(adminStaff.statusCode).toBe(403);
+  });
+
+  it("requires STUDIO_SIGNUP_INVITE_CODE when configured for Studio registration", async () => {
+    const gated = await buildApp({
+      config: {
+        LOG_LEVEL: "silent",
+        CORS_ORIGINS: [ORIGIN],
+        APP_VERSION: "test",
+        NODE_ENV: "test",
+        STUDIO_SIGNUP_INVITE_CODE: "neponix-team-2026",
+      },
+      db: ctx.db,
+      auth: { resolve: async () => null },
+      mediaStorage: tempMediaStorage(),
+    });
+    const opts = await gated.inject({ method: "GET", url: "/v1/studio/register-options" });
+    expect(opts.statusCode).toBe(200);
+    expect(opts.json()).toEqual({ inviteRequired: true });
+
+    const attempt = (inviteCode?: string) =>
+      gated.inject({
+        method: "POST",
+        url: "/v1/studio/register",
+        headers: { origin: ORIGIN, "content-type": "application/json" },
+        payload: {
+          name: "Invited Author",
+          email: "invited@example.com",
+          password: PASSWORD,
+          role: "author",
+          ...(inviteCode !== undefined ? { inviteCode } : {}),
+        },
+      });
+    expect((await attempt()).statusCode).toBe(403);
+    expect((await attempt("wrong-code")).statusCode).toBe(403);
+    expect((await attempt("neponix-team-2026")).statusCode).toBe(201);
   });
 });
