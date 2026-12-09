@@ -51,6 +51,11 @@ import {
   WAVE39_IOE_CEE_SET2_QUESTIONS,
   WAVE39_LOKSEWA_CMAT_SET2_QUESTIONS,
 } from "../src/scripts/curriculum/wave39-entrance-set2-bank.js";
+import {
+  WAVE40_NEB11_BOARD_SET2_QUESTIONS,
+  WAVE40_NEB12_BOARD_SET2_QUESTIONS,
+  WAVE40_SEE_BOARD_SET2_QUESTIONS,
+} from "../src/scripts/curriculum/wave40-see-neb-deep-100-bank.js";
 
 function validateBank(
   name: string,
@@ -98,7 +103,7 @@ function validateBank(
 }
 
 describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, D-143, D-144)", () => {
-  it("validates Wave 24 SEE through Wave 39 Entrance Set 2 question banks (800 MCQs)", () => {
+  it("validates Wave 24 SEE through Wave 40 SEE/NEB Board Set 2 question banks (900 MCQs)", () => {
     const seeCodes = new Set(SEE_SYLLABUS_NODES.map((n) => n.code));
     const entranceCodes = new Set(ENTRANCE_NODES.map((n) => n.code));
     const neb11Codes = new Set([...CLASS_11_NODES, ...NEB_CLASS_11_EXTRA_NODES].map((n) => n.code));
@@ -204,6 +209,33 @@ describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, 
       entranceCodes,
       seenTitles,
     );
-    expect(seenTitles.size).toBe(800);
+    validateBank(
+      "Wave 40 SEE STEM/Electives Set 2",
+      WAVE40_SEE_BOARD_SET2_QUESTIONS,
+      40,
+      8,
+      10,
+      seeCodes,
+      seenTitles,
+    );
+    validateBank(
+      "Wave 40 NEB 11 Board Set 2",
+      WAVE40_NEB11_BOARD_SET2_QUESTIONS,
+      32,
+      6,
+      8,
+      neb11Codes,
+      seenTitles,
+    );
+    validateBank(
+      "Wave 40 NEB 12 Board Set 2",
+      WAVE40_NEB12_BOARD_SET2_QUESTIONS,
+      28,
+      6,
+      7,
+      neb12Codes,
+      seenTitles,
+    );
+    expect(seenTitles.size).toBe(900);
   });
 });
