@@ -39,6 +39,14 @@ export function Exams() {
     <div className="page page--wide">
       <h1 className="page-title">{t("examsTitle")}</h1>
       <p className="muted page-sub">{t("examsIntro")}</p>
+      <nav className="toolbar" aria-label={t("examsToolsLabel")}>
+        <Link to="/exam-calendar" className="button button--secondary button--sm">
+          {t("navExamCalendar")}
+        </Link>
+        <Link to="/gpa-calculator" className="button button--secondary button--sm">
+          {t("navGpa")}
+        </Link>
+      </nav>
       {mocks.error ? (
         <ErrorState onRetry={() => void mocks.refetch()} />
       ) : mocks.isPending || isLoading ? (

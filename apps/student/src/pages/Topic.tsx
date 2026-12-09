@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
 import { ContentSection, LangSwitch, WorkedExample } from "../components/LearnCards.js";
 import { SaveButton } from "../components/SaveButton.js";
+import { ShareButton } from "../components/ShareButton.js";
 import { Pager, SubjectSidebar } from "../components/SubjectSidebar.js";
 import { Breadcrumbs, ErrorState, NotFound } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
@@ -156,6 +157,7 @@ export function Topic() {
             {children.length === 0 && items.length > 0 ? (
               <SaveButton nodeId={node.id} kind="topic" title={titleOf(node)} />
             ) : null}
+            <ShareButton title={titleOf(node)} />
           </div>
         </header>
 

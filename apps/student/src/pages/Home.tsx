@@ -7,7 +7,7 @@ import { SearchBox } from "../components/Shell.js";
 import { TodayCard } from "../components/TodayCard.js";
 import { ErrorState } from "../components/ui.js";
 import { WeeklyGoalCard } from "../components/WeeklyGoalCard.js";
-import { computeWeeklyGoal } from "../lib/activity.js";
+import { computeStudyActivity, computeWeeklyGoal } from "../lib/activity.js";
 import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { usePractice } from "../lib/practice.js";
@@ -124,7 +124,10 @@ export function Home() {
                   </p>
                 </div>
               ) : null}
-              <WeeklyGoalCard summary={computeWeeklyGoal(sessions, prefs.doneTopicLog, prefs.weeklyGoal)} />
+              <WeeklyGoalCard
+                summary={computeWeeklyGoal(sessions, prefs.doneTopicLog, prefs.weeklyGoal)}
+                activity={computeStudyActivity(sessions)}
+              />
             </div>
           </div>
         </section>
@@ -190,6 +193,37 @@ export function Home() {
               text={t("homeResMocksText")}
               to="/exams"
               link={t("homeResMocksLink")}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="block block--tight" aria-labelledby="tools-title">
+        <div className="container">
+          <header className="block__head block__head--center">
+            <h2 id="tools-title" className="block__title">
+              {t("homeToolsTitle")}
+            </h2>
+            <p className="block__lead">{t("homeToolsLead")}</p>
+          </header>
+          <div className="card-grid card-grid--3">
+            <ResourceTile
+              title={t("navGpa")}
+              text={t("homeToolGpaText")}
+              to="/gpa-calculator"
+              link={t("homeToolGpaLink")}
+            />
+            <ResourceTile
+              title={t("navExamCalendar")}
+              text={t("homeToolCalText")}
+              to="/exam-calendar"
+              link={t("homeToolCalLink")}
+            />
+            <ResourceTile
+              title={t("testsCreateTitle")}
+              text={t("testsCreateFromSubject")}
+              to="/tests/create"
+              link={t("homeToolCustomLink")}
             />
           </div>
         </div>

@@ -1,21 +1,24 @@
-import { Target } from "lucide-react";
+import { Flame, Target } from "lucide-react";
 import { useId } from "react";
 import { Link } from "react-router";
-import type { WeeklyGoalSummary } from "../lib/activity.js";
+import type { StudyActivity, WeeklyGoalSummary } from "../lib/activity.js";
 import { useT } from "../lib/i18n.js";
 import { Progress } from "./ui.js";
 
-/** Honest Sunday–Saturday learning milestone card (questions answered + topics finished). */
+/** Honest Sunday–Saturday learning milestone card with optional Nepal study streak & today's count. */
 export function WeeklyGoalCard({
   summary,
+  activity,
   editHref = "/me#weekly-goal",
 }: {
   summary: WeeklyGoalSummary;
+  activity?: StudyActivity;
   editHref?: string;
 }) {
   const { t } = useT();
   const headingId = useId();
   const progressText = t("weeklyGoalProgress", { done: summary.completed, target: summary.target });
+  const showMomentum = Boolean(activity && (activity.streakDays > 0 || activity.todayQuestions > 0));
 
   return (
     <section className="weekly-goal-card" aria-labelledby={headingId}>
@@ -24,9 +27,19 @@ export function WeeklyGoalCard({
           <Target size={16} aria-hidden />
           {t("weeklyGoalTitle")}
         </h2>
-        <Link to={editHref} className="section__link">
-          {t("weeklyGoalEdit")}
-        </Link>
+        <div className="weekly-goal-card__right">
+          {showMomentum && activity ? (
+            <span className="weekly-goal-card__streak">
+              <Flame size={13} aria-hidden />
+              {activity.streakDays > 0
+                ? t(activity.streakDays === 1 ? "streakDays1" : "streakDays", { n: activity.streakDays })
+                : t("streakToday", { n: activity.todayQuestions })}
+            </span>
+          ) : null}
+          <Link to={editHref} className="section__link">
+            {t("weeklyGoalEdit")}
+          </Link>
+        </div>
       </div>
       <p className="weekly-goal-card__progress">{progressText}</p>
       <Progress value={summary.completed} max={summary.target} label={progressText} />

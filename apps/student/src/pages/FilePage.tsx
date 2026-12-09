@@ -10,6 +10,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { FileList, saveDataOn, sortFiles } from "../components/FileRow.js";
 import { DocumentDescription } from "../components/LearnCards.js";
 import { ReportButton } from "../components/ReportSheet.js";
+import { ShareButton } from "../components/ShareButton.js";
 import { Breadcrumbs, ErrorState, NotFound } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
 import { useFilePage } from "../lib/data.js";
@@ -139,6 +140,11 @@ export function FilePage() {
           <a href={src} download={pdfFileName(title)} className="button button--secondary">
             <Download size={16} aria-hidden /> {t("docDownload")}
           </a>
+          <ShareButton
+            title={title}
+            url={`${window.location.origin}${filePath({ itemId: data.item.itemId, title: data.item.meta.title })}`}
+            variant="button"
+          />
           <ReportButton versionId={data.item.versionId} />
         </div>
       </header>

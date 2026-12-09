@@ -333,6 +333,102 @@ function contactPage(siteUrl: string): RenderedPage {
   };
 }
 
+function gpaCalculatorPage(siteUrl: string): RenderedPage {
+  const crumbs = breadcrumbs([{ name: "GPA calculator", href: "/gpa-calculator" }], siteUrl);
+  const title = "SEE & NEB GPA Calculator (CDC 2078)";
+  const description = clip(
+    "Free SEE Grade 10 & NEB Class 11/12 GPA calculator following Nepal's CDC Letter Grading Directive 2078 with automatic 35% Theory and 40% Practical NG checks.",
+  );
+  const tableHtml = [
+    "<table><thead><tr><th>Percent</th><th>Grade</th><th>GP</th><th>Description</th></tr></thead><tbody>",
+    "<tr><td>90% and above</td><td>A+</td><td>4.0</td><td>Outstanding</td></tr>",
+    "<tr><td>80% to below 90%</td><td>A</td><td>3.6</td><td>Excellent</td></tr>",
+    "<tr><td>70% to below 80%</td><td>B+</td><td>3.2</td><td>Very Good</td></tr>",
+    "<tr><td>60% to below 70%</td><td>B</td><td>2.8</td><td>Good</td></tr>",
+    "<tr><td>50% to below 60%</td><td>C+</td><td>2.4</td><td>Satisfactory</td></tr>",
+    "<tr><td>40% to below 50%</td><td>C</td><td>2.0</td><td>Acceptable</td></tr>",
+    "<tr><td>35% to below 40%</td><td>D</td><td>1.6</td><td>Basic</td></tr>",
+    "<tr><td>Below 35% Theory (or &lt;40% Practical)</td><td>NG</td><td>—</td><td>Not Graded</td></tr>",
+    "</tbody></table>",
+  ].join("");
+  return {
+    status: 200,
+    title,
+    description,
+    path: "/gpa-calculator",
+    noindex: false,
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        name: title,
+        description,
+        applicationCategory: "EducationalApplication",
+        operatingSystem: "Any",
+        isAccessibleForFree: true,
+        url: `${siteUrl}/gpa-calculator`,
+        inLanguage: "en",
+        provider: ORGANIZATION(siteUrl),
+      },
+    ],
+    body: article(
+      crumbs.html,
+      title,
+      "Calculate weighted SEE and NEB GPA under Nepal's CDC Letter Grading Directive 2078 with 35% Theory and 40% Practical checks.",
+      section("Official CDC 2078 Letter Grading Scale", tableHtml),
+    ),
+  };
+}
+
+function examCalendarPage(siteUrl: string): RenderedPage {
+  const crumbs = breadcrumbs([{ name: "Exam calendar", href: "/exam-calendar" }], siteUrl);
+  const title = "Nepal Exam Calendar & BS–AD Date Converter";
+  const description = clip(
+    "Live countdowns to SEE, NEB Class 12 & 11, BLE, IOE, CEE, CMAT and Loksewa exams plus an offline Bikram Sambat (BS) to Gregorian (AD) converter (2075–2086 BS).",
+  );
+  const tableHtml = [
+    "<table><thead><tr><th>Exam</th><th>Board</th><th>Typical BS Window</th></tr></thead><tbody>",
+    "<tr><td>SEE (Class 10 Board Exam)</td><td>NEB / OCE</td><td>Chaitra (Mid-March to April)</td></tr>",
+    "<tr><td>NEB Class 12 Board Exam</td><td>NEB</td><td>Baisakh (Late April to May)</td></tr>",
+    "<tr><td>NEB Class 11 Annual Exam</td><td>NEB / Schools</td><td>Jestha (May to June)</td></tr>",
+    "<tr><td>BLE (Class 8 Basic Level Exam)</td><td>Local / CDC</td><td>Chaitra (March)</td></tr>",
+    "<tr><td>CEE Medical Entrance</td><td>MEC</td><td>Bhadra (August)</td></tr>",
+    "<tr><td>IOE (Pulchowk) BE Entrance</td><td>TU IOE</td><td>Bhadra (August)</td></tr>",
+    "<tr><td>CMAT Management Entrance</td><td>TU FOM</td><td>Bhadra (August to September)</td></tr>",
+    "<tr><td>Loksewa (Kharidar / Nayab Subba)</td><td>PSC Nepal</td><td>Magh (January to February)</td></tr>",
+    "</tbody></table>",
+  ].join("");
+  return {
+    status: 200,
+    title,
+    description,
+    path: "/exam-calendar",
+    noindex: false,
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        name: title,
+        description,
+        applicationCategory: "EducationalApplication",
+        operatingSystem: "Any",
+        isAccessibleForFree: true,
+        url: `${siteUrl}/exam-calendar`,
+        inLanguage: "en",
+        provider: ORGANIZATION(siteUrl),
+      },
+    ],
+    body: article(
+      crumbs.html,
+      title,
+      "Track upcoming SEE, NEB, IOE, CEE, CMAT and Loksewa exam countdowns and convert Bikram Sambat (BS 2075–2086) dates to Gregorian (AD).",
+      section("Major Nepal Board & Entrance Exam Windows", tableHtml),
+    ),
+  };
+}
+
 /** Walks an outline to the program that owns a curriculum. */
 async function programOf(learn: Learn, curriculumId: string): Promise<CatalogProgram | undefined> {
   return (await learn.catalog()).programs.find((p) => p.curriculumId === curriculumId);
@@ -880,6 +976,8 @@ export async function renderPage(learn: Learn, rawPath: string, siteUrl: string)
   if (path === "/help") return helpPage(base);
   if (path === "/privacy") return privacyPage(base);
   if (path === "/contact") return contactPage(base);
+  if (path === "/gpa-calculator") return gpaCalculatorPage(base);
+  if (path === "/exam-calendar") return examCalendarPage(base);
   try {
     if (path === "/" || path === "/subjects") return await classesPage(learn, path, base);
     if (path === "/exams") return await examsPage(learn, base);

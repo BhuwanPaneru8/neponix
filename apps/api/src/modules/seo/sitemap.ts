@@ -56,6 +56,8 @@ export function sitemapEntries(
     "/tests",
     "/model-papers",
     "/exams",
+    "/gpa-calculator",
+    "/exam-calendar",
     "/about",
     "/privacy",
     "/help",

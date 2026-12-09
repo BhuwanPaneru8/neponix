@@ -103,6 +103,20 @@ export const routes: RouteObject[] = [
                 hydrateFallbackElement: <Skeleton lines={4} />,
               },
               {
+                path: "/gpa-calculator",
+                lazy: async () => ({
+                  Component: (await import("./pages/GpaCalculator.js")).GpaCalculator,
+                }),
+                hydrateFallbackElement: <Skeleton lines={6} />,
+              },
+              {
+                path: "/exam-calendar",
+                lazy: async () => ({
+                  Component: (await import("./pages/ExamCalendar.js")).ExamCalendar,
+                }),
+                hydrateFallbackElement: <Skeleton lines={6} />,
+              },
+              {
                 path: "/about",
                 lazy: async () => ({ Component: (await import("./pages/Info.js")).About }),
                 hydrateFallbackElement: <Skeleton lines={4} />,

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatBsDate, formatBsDateTime, gregorianToBs } from "./calendar.js";
+import {
+  BS_YEAR_MAX,
+  BS_YEAR_MIN,
+  bsDaysInMonth,
+  bsToGregorian,
+  formatBsDate,
+  formatBsDateTime,
+  formatBsShort,
+  gregorianToBs,
+} from "./calendar.js";
 
 describe("Bikram Sambat calendar utility", () => {
   it("maps known Nepal New Year (Baisakh 1) dates accurately in NST", () => {
@@ -74,5 +83,35 @@ describe("Bikram Sambat calendar utility", () => {
     expect(gregorianToBs(new Date("2031-01-01T06:00:00.000Z"))).toBeNull();
     expect(formatBsDate(new Date("2017-01-01T06:00:00.000Z"), "en")).toBe("2017-01-01");
     expect(formatBsDate(new Date("2031-01-01T06:00:00.000Z"), "ne")).toBe("2031-01-01");
+  });
+
+  it("converts Bikram Sambat dates back to Gregorian and round-trips every month boundary", () => {
+    expect(bsToGregorian({ year: 2083, month: 1, day: 1 })?.toISOString().slice(0, 10)).toBe("2026-04-14");
+    expect(bsToGregorian({ year: 2081, month: 2, day: 32 })?.toISOString().slice(0, 10)).toBe("2024-06-14");
+    expect(bsToGregorian({ year: 2081, month: 11, day: 29 })?.toISOString().slice(0, 10)).toBe("2025-03-13");
+
+    for (let y = BS_YEAR_MIN; y <= BS_YEAR_MAX; y += 1) {
+      for (let m = 1; m <= 12; m += 1) {
+        const last = bsDaysInMonth(y, m);
+        expect(last).not.toBeNull();
+        const firstAd = bsToGregorian({ year: y, month: m, day: 1 });
+        const lastAd = bsToGregorian({ year: y, month: m, day: last as number });
+        expect(firstAd).not.toBeNull();
+        expect(lastAd).not.toBeNull();
+        expect(gregorianToBs(firstAd as Date)).toEqual({ year: y, month: m, day: 1 });
+        expect(gregorianToBs(lastAd as Date)).toEqual({ year: y, month: m, day: last });
+      }
+    }
+  });
+
+  it("rejects out-of-range or invalid BS dates and formats BsDate directly", () => {
+    expect(bsDaysInMonth(2074, 1)).toBeNull();
+    expect(bsDaysInMonth(2087, 1)).toBeNull();
+    expect(bsDaysInMonth(2083, 13)).toBeNull();
+    expect(bsToGregorian({ year: 2074, month: 1, day: 1 })).toBeNull();
+    expect(bsToGregorian({ year: 2083, month: 1, day: 32 })).toBeNull();
+    expect(bsToGregorian({ year: 2081, month: 11, day: 30 })).toBeNull();
+    expect(formatBsShort({ year: 2083, month: 1, day: 1 }, "en")).toBe("1 Baisakh 2083");
+    expect(formatBsShort({ year: 2083, month: 1, day: 1 }, "ne")).toBe("१ बैशाख २०८३");
   });
 });

@@ -1,11 +1,12 @@
 import type { StudioSignupRole } from "@elearning/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Eye, EyeOff, KeyRound, Lock, Mail, User } from "lucide-react";
+import { Check, Eye, EyeOff, KeyRound, Lock, Mail, Monitor, Moon, Sun, User } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { api } from "../api/studio.js";
 import { Logo } from "../components/Logo.js";
 import { ErrorNote } from "../components/ui.js";
+import { type ThemeChoice, useTheme } from "../lib/theme.js";
 import { ME_KEY, useMeQuery } from "./useMe.js";
 
 type AuthMode = "signin" | "signup";
@@ -21,10 +22,17 @@ const ROLE_OPTIONS: {
   { role: "support", label: "Support", access: "View learners, mistake reports & system health" },
 ];
 
+const THEME_INFO: Record<ThemeChoice, { next: ThemeChoice; label: string; icon: typeof Sun }> = {
+  system: { next: "light", label: "System", icon: Monitor },
+  light: { next: "dark", label: "Light", icon: Sun },
+  dark: { next: "system", label: "Dark", icon: Moon },
+};
+
 export function SignInPage() {
   const me = useMeQuery();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [theme, setTheme] = useTheme();
   const [mode, setMode] = useState<AuthMode>("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -88,8 +96,21 @@ export function SignInPage() {
     else signUp.mutate();
   };
 
+  const currentTheme = THEME_INFO[theme];
+  const nextThemeLabel = THEME_INFO[currentTheme.next].label;
+  const ThemeIcon = currentTheme.icon;
+
   return (
     <main className="auth-shell">
+      <button
+        type="button"
+        className="auth-theme-toggle"
+        aria-label={`Theme: ${currentTheme.label}. Switch to ${nextThemeLabel}`}
+        onClick={() => setTheme(currentTheme.next)}
+      >
+        <ThemeIcon size={15} aria-hidden />
+        <span>{currentTheme.label}</span>
+      </button>
       <div className="auth-box">
         <header className="auth-header">
           <div className="auth-header__logo">

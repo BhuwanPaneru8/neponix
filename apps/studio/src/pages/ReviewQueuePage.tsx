@@ -1,7 +1,7 @@
 import { ItemKind } from "@elearning/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { ClipboardCheck, PartyPopper } from "lucide-react";
-import { useMemo } from "react";
+import { ClipboardCheck, PartyPopper, Search } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/studio.js";
 import {
@@ -20,27 +20,52 @@ export function ReviewQueuePage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const kind = ItemKind.safeParse(params.get("kind")).data;
+  const [filterText, setFilterText] = useState("");
   const queue = useQuery({ queryKey: ["review-queue", kind], queryFn: () => api.reviewQueue(kind) });
   const staff = useQuery({ queryKey: ["staff"], queryFn: api.staff, staleTime: 5 * 60_000 });
   const names = useMemo(() => new Map((staff.data ?? []).map((s) => [s.id, s.name])), [staff.data]);
+
+  const items = useMemo(() => {
+    const all = queue.data ?? [];
+    const q = filterText.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter((item) => {
+      const title = (item.latest.title ?? "Untitled").toLowerCase();
+      const author = (names.get(item.latest.authorId) ?? "").toLowerCase();
+      return title.includes(q) || author.includes(q);
+    });
+  }, [queue.data, filterText, names]);
+
   return (
     <div className="page">
       <PageHeader
         title="Review"
         subtitle="Oldest first. Check accuracy, syllabus alignment, language and the marking scheme. You never see your own work here."
       />
-      <Segmented
-        label="Show"
-        value={kind ?? "all"}
-        onChange={(v) => setParams(v === "all" ? {} : { kind: v }, { replace: true })}
-        options={[
-          { value: "all", label: "Everything" },
-          { value: "question", label: "Questions" },
-          { value: "lesson", label: "Lessons" },
-          { value: "note", label: "Notes" },
-          { value: "document", label: "Documents" },
-        ]}
-      />
+      <div className="toolbar">
+        <Segmented
+          label="Show"
+          value={kind ?? "all"}
+          onChange={(v) => setParams(v === "all" ? {} : { kind: v }, { replace: true })}
+          options={[
+            { value: "all", label: "Everything" },
+            { value: "question", label: "Questions" },
+            { value: "lesson", label: "Lessons" },
+            { value: "note", label: "Notes" },
+            { value: "document", label: "Documents" },
+          ]}
+        />
+        <div className="search" style={{ marginLeft: "auto" }}>
+          <Search size={16} aria-hidden />
+          <input
+            type="search"
+            aria-label="Filter queue by title or author"
+            placeholder="Filter by title or author"
+            value={filterText}
+            onChange={(e) => setFilterText(e.target.value)}
+          />
+        </div>
+      </div>
       {queue.isPending ? <Loading rows={5} /> : null}
       <ErrorNote error={queue.error} />
       {queue.data?.length === 0 ? (
@@ -48,7 +73,12 @@ export function ReviewQueuePage() {
           Nothing is waiting for your review right now.
         </EmptyState>
       ) : null}
-      {queue.data && queue.data.length > 0 ? (
+      {queue.data && queue.data.length > 0 && items.length === 0 ? (
+        <EmptyState icon={Search} title="No matching items in review queue">
+          Try clearing your title or author filter.
+        </EmptyState>
+      ) : null}
+      {items.length > 0 ? (
         <div className="table-wrap">
           <table className="table table--interactive">
             <thead>
@@ -60,7 +90,7 @@ export function ReviewQueuePage() {
               </tr>
             </thead>
             <tbody>
-              {queue.data.map((item) => (
+              {items.map((item) => (
                 <tr key={item.id} onClick={() => navigate(`/items/${item.id}`)}>
                   <td>
                     <div className="cell-title">
@@ -100,8 +130,10 @@ export function ReviewQueuePage() {
       {queue.data && queue.data.length > 0 ? (
         <p className="subtle row" style={{ marginTop: "var(--space-3)" }}>
           {/* The queue shows the oldest 200; there may be more behind them. */}
-          <ClipboardCheck size={14} aria-hidden /> {queue.data.length >= 200 ? "200+" : queue.data.length}{" "}
-          waiting
+          <ClipboardCheck size={14} aria-hidden />{" "}
+          {filterText.trim()
+            ? `Showing ${items.length} of ${queue.data.length} waiting`
+            : `${queue.data.length >= 200 ? "200+" : queue.data.length} waiting`}
         </p>
       ) : null}
     </div>

@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { PerformancePanel } from "../components/PerformancePanel.js";
 import { EmptyState, ErrorState, Skeleton } from "../components/ui.js";
 import { WeeklyGoalCard } from "../components/WeeklyGoalCard.js";
-import { computeWeeklyGoal } from "../lib/activity.js";
+import { computeStudyActivity, computeWeeklyGoal } from "../lib/activity.js";
 import { useOutline } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { currentLedger } from "../lib/ledger.js";
@@ -49,13 +49,14 @@ export function Progress() {
   const perf = computePerformance(currentLedger(sessions).items, sessions, outline.data?.subjects ?? []);
   const due = dueTopics(masteries);
   const weeklyGoal = computeWeeklyGoal(sessions, prefs.doneTopicLog, prefs.weeklyGoal);
+  const studyActivity = computeStudyActivity(sessions);
 
   if (masteries.length === 0 && perf.answered === 0) {
     return (
       <div className="page">
         <h1 className="page-title">{t("progressTitle")}</h1>
         <p className="muted page-sub">{t("progressIntro")}</p>
-        <WeeklyGoalCard summary={weeklyGoal} />
+        <WeeklyGoalCard summary={weeklyGoal} activity={studyActivity} />
         <EmptyState icon={BarChart3} title={t("progressEmptyTitle")}>
           <p>{t("progressEmpty")}</p>
           <Link to="/subjects" className="button button--primary">
@@ -82,7 +83,7 @@ export function Progress() {
 
       <PerformancePanel perf={perf} sessions={sessions} />
 
-      <WeeklyGoalCard summary={weeklyGoal} />
+      <WeeklyGoalCard summary={weeklyGoal} activity={studyActivity} />
 
       {due.length > 0 ? (
         <section className="revision-card">

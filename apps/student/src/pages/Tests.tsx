@@ -81,6 +81,14 @@ export function Tests() {
           <Breadcrumbs items={[{ label: t("navHome"), to: "/" }, { label: t("testsTitle") }]} />
           <h1 className="page-head__title">{t("testsTitle")}</h1>
           <p className="page-head__lead">{t("testsLead")}</p>
+          <div className="page-head__actions">
+            <Link to="/exam-calendar" className="button button--secondary button--sm">
+              {t("navExamCalendar")}
+            </Link>
+            <Link to="/gpa-calculator" className="button button--secondary button--sm">
+              {t("navGpa")}
+            </Link>
+          </div>
         </div>
       </div>
 

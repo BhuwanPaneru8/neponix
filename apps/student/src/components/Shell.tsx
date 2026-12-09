@@ -141,6 +141,16 @@ function SiteHeader() {
           >
             {t("navTests")}
           </NavLink>
+          <MoreMenu
+            label={t("navTools")}
+            items={[
+              { to: "/exam-calendar", label: t("navExamCalendar") },
+              { to: "/gpa-calculator", label: t("navGpa") },
+              { to: "/exams", label: t("navExams") },
+              { to: "/tests/create", label: t("testsCreateTitle") },
+            ]}
+            active={pathname === "/exam-calendar" || pathname === "/gpa-calculator"}
+          />
         </nav>
 
         <div className="site-header__end">
@@ -308,6 +318,12 @@ function MobileMenu({ signedIn, onClose }: { signedIn: boolean; onClose: () => v
               <Link to="/exams">{t("navExams")}</Link>
             </li>
             <li>
+              <Link to="/gpa-calculator">{t("navGpa")}</Link>
+            </li>
+            <li>
+              <Link to="/exam-calendar">{t("navExamCalendar")}</Link>
+            </li>
+            <li>
               <Link to="/progress">{t("navProgress")}</Link>
             </li>
             <li>
@@ -455,6 +471,12 @@ function SiteFooter() {
             </li>
             <li>
               <Link to="/exams">{t("navExams")}</Link>
+            </li>
+            <li>
+              <Link to="/gpa-calculator">{t("navGpa")}</Link>
+            </li>
+            <li>
+              <Link to="/exam-calendar">{t("navExamCalendar")}</Link>
             </li>
             <li>
               <Link to="/progress">{t("navProgress")}</Link>

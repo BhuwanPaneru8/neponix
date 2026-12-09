@@ -373,5 +373,19 @@ describe("rendered pages (D-084)", () => {
     expect(privacy.title).toContain("Privacy");
     expect(privacy.description).toContain("your data");
     expect(privacy.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "WebPage"]);
+
+    const gpa = await renderPage(mockLearn, "/gpa-calculator", "https://neponix.example");
+    expect(gpa.status).toBe(200);
+    expect(gpa.noindex).toBe(false);
+    expect(gpa.title).toContain("GPA Calculator");
+    expect(gpa.body).toContain("Official CDC 2078 Letter Grading Scale");
+    expect(gpa.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "WebApplication"]);
+
+    const examCalendar = await renderPage(mockLearn, "/exam-calendar", "https://neponix.example");
+    expect(examCalendar.status).toBe(200);
+    expect(examCalendar.noindex).toBe(false);
+    expect(examCalendar.title).toContain("Nepal Exam Calendar");
+    expect(examCalendar.body).toContain("Major Nepal Board &amp; Entrance Exam Windows");
+    expect(examCalendar.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "WebApplication"]);
   });
 });

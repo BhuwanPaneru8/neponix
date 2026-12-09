@@ -19,12 +19,12 @@ const BS_MONTH_DAYS: Readonly<Record<number, readonly number[]>> = {
   2086: [31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30, 30],
 };
 
-const START_BS_YEAR = 2075;
-const END_BS_YEAR = 2086;
+export const BS_YEAR_MIN = 2075;
+export const BS_YEAR_MAX = 2086;
 const ANCHOR_UTC_DAY = Math.floor(Date.UTC(2018, 3, 14) / 86_400_000);
 const NEPAL_OFFSET_MS = (5 * 60 + 45) * 60 * 1000;
 
-const MONTHS_NE = [
+export const BS_MONTHS_NE = [
   "बैशाख",
   "जेठ",
   "असार",
@@ -39,7 +39,7 @@ const MONTHS_NE = [
   "चैत",
 ] as const;
 
-const MONTHS_EN = [
+export const BS_MONTHS_EN = [
   "Baisakh",
   "Jestha",
   "Ashadh",
@@ -78,7 +78,7 @@ export function gregorianToBs(date: Date): BsDate | null {
   let remaining = utcDay - ANCHOR_UTC_DAY;
   if (remaining < 0) return null;
 
-  for (let year = START_BS_YEAR; year <= END_BS_YEAR; year += 1) {
+  for (let year = BS_YEAR_MIN; year <= BS_YEAR_MAX; year += 1) {
     const months = BS_MONTH_DAYS[year];
     if (!months) break;
     for (let m = 0; m < months.length; m += 1) {
@@ -92,18 +92,53 @@ export function gregorianToBs(date: Date): BsDate | null {
   return null;
 }
 
+/** Number of days in a verified Bikram Sambat month (BS 2075–2086), or `null` if out of range. */
+export function bsDaysInMonth(year: number, month: number): number | null {
+  if (!Number.isInteger(year) || !Number.isInteger(month)) return null;
+  if (year < BS_YEAR_MIN || year > BS_YEAR_MAX || month < 1 || month > 12) return null;
+  return BS_MONTH_DAYS[year]?.[month - 1] ?? null;
+}
+
+/**
+ * Converts a verified Bikram Sambat date (BS 2075–2086) into the corresponding Gregorian `Date`
+ * at `00:00:00 UTC` (which sits at `05:45` NST on that exact same calendar day), or `null` if invalid.
+ */
+export function bsToGregorian(bs: BsDate): Date | null {
+  const daysInMonth = bsDaysInMonth(bs.year, bs.month);
+  if (daysInMonth === null || !Number.isInteger(bs.day) || bs.day < 1 || bs.day > daysInMonth) {
+    return null;
+  }
+  let offset = bs.day - 1;
+  for (let y = BS_YEAR_MIN; y < bs.year; y += 1) {
+    const months = BS_MONTH_DAYS[y];
+    if (!months) return null;
+    for (const d of months) offset += d;
+  }
+  const targetMonths = BS_MONTH_DAYS[bs.year];
+  if (!targetMonths) return null;
+  for (let m = 0; m < bs.month - 1; m += 1) {
+    offset += targetMonths[m] ?? 0;
+  }
+  return new Date((ANCHOR_UTC_DAY + offset) * 86_400_000);
+}
+
+/** Formats a `BsDate` into `"1 Baisakh 2083"` (`en`) or `"१ बैशाख २०८३"` (`ne`). */
+export function formatBsShort(bs: BsDate, locale: Locale): string {
+  if (locale === "ne") {
+    const monthName = BS_MONTHS_NE[bs.month - 1] ?? "";
+    return `${toNepaliDigits(bs.day)} ${monthName} ${toNepaliDigits(bs.year)}`;
+  }
+  const monthName = BS_MONTHS_EN[bs.month - 1] ?? "";
+  return `${bs.day} ${monthName} ${bs.year}`;
+}
+
 /** Formats a date in Bikram Sambat for Nepali or English interfaces, falling back to ISO date. */
 export function formatBsDate(date: Date, locale: Locale): string {
   const bs = gregorianToBs(date);
   if (!bs) {
     return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
   }
-  if (locale === "ne") {
-    const monthName = MONTHS_NE[bs.month - 1] ?? "";
-    return `${toNepaliDigits(bs.day)} ${monthName} ${toNepaliDigits(bs.year)}`;
-  }
-  const monthName = MONTHS_EN[bs.month - 1] ?? "";
-  return `${bs.day} ${monthName} ${bs.year}`;
+  return formatBsShort(bs, locale);
 }
 
 /** Formats a date and 24-hour Nepal time (UTC+05:45) in Bikram Sambat, falling back to ISO date. */

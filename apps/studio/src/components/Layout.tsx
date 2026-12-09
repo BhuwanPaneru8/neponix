@@ -18,6 +18,7 @@ import {
   Plus,
   School,
   ScrollText,
+  Search,
   ShieldCheck,
   Sun,
   Table2,
@@ -29,6 +30,7 @@ import { api } from "../api/studio.js";
 import { MeContext, useMeQuery } from "../auth/useMe.js";
 import { can, ROLE_LABELS } from "../lib/permissions.js";
 import { type ThemeChoice, useTheme } from "../lib/theme.js";
+import { CommandPalette } from "./CommandPalette.js";
 import { useMenu } from "./feedback.js";
 import { Logo } from "./Logo.js";
 import { Avatar, Button, ErrorNote, Loading } from "./ui.js";
@@ -38,6 +40,7 @@ export function Layout() {
   const me = useMeQuery();
   const location = useLocation();
   const [navOpen, setNavOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const counts = useQuery({
     queryKey: ["counts"],
     queryFn: api.counts,
@@ -92,6 +95,18 @@ export function Layout() {
               </Link>
             </div>
           ) : null}
+          <div style={{ padding: "0 var(--space-2) var(--space-2)" }}>
+            <button
+              type="button"
+              className="sidebar__search"
+              aria-label="Open quick jump (Ctrl+K or Cmd+K)"
+              onClick={() => setPaletteOpen(true)}
+            >
+              <Search size={15} aria-hidden />
+              <span className="grow">Quick jump…</span>
+              <kbd className="kbd">⌘K</kbd>
+            </button>
+          </div>
           <nav className="nav" aria-label="Main">
             <NavItem to="/" icon={Home} label="Overview" end />
             <div className="nav__section">Academics & Content</div>
@@ -153,11 +168,24 @@ export function Layout() {
               aria-label="Open navigation"
               onClick={() => setNavOpen(true)}
             />
-            <span className="brand__name">Neponix Studio</span>
+            <span className="brand__name grow">Neponix Studio</span>
+            <Button
+              variant="ghost"
+              icon={Search}
+              aria-label="Open quick jump"
+              onClick={() => setPaletteOpen(true)}
+            />
           </div>
           <Outlet />
         </div>
       </div>
+      <CommandPalette
+        user={user}
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        reviewQueueCount={queue}
+        openReportsCount={openReports}
+      />
     </MeContext.Provider>
   );
 }

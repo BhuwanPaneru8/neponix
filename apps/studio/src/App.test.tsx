@@ -353,4 +353,149 @@ describe("Studio", () => {
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Go to the dashboard" }).getAttribute("href")).toBe("/");
   });
+
+  it("opens Cmd+K quick jump, respects role permissions, filters and navigates", async () => {
+    signedIn = true;
+    const user = userEvent.setup();
+    render(<App initialPath="/" />);
+    expect(await screen.findByRole("heading", { name: /Asha$/ })).toBeTruthy();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const dialog = await screen.findByRole("dialog", { name: "Quick jump" });
+    expect(within(dialog).queryByText("Staff & Roles")).toBeNull();
+    expect(within(dialog).queryByText("Review queue")).toBeNull();
+    expect(within(dialog).getByText("Bulk upload PDFs")).toBeTruthy();
+
+    const input = within(dialog).getByLabelText("Jump to a page or action");
+    await user.type(input, "curr");
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: "Curriculum" })).toBeTruthy();
+  });
+
+  it("queues multiple PDFs and uploads them into document items", async () => {
+    signedIn = true;
+    const assetId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const itemId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const versionId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    routes["POST /v1/studio/media/documents"] = () =>
+      Response.json({
+        id: assetId,
+        kind: "document",
+        status: "ready",
+        bytes: 4096,
+        width: null,
+        height: null,
+        pages: 4,
+        createdBy: ME.id,
+        createdAt: NOW,
+      });
+    routes["POST /v1/studio/items"] = () =>
+      Response.json(
+        {
+          id: versionId,
+          itemId,
+          versionNo: 1,
+          state: "draft",
+          authorId: ME.id,
+          createdAt: NOW,
+          body: {},
+          answer: null,
+          meta: {},
+          submittedAt: null,
+          publishedAt: null,
+          updatedAt: NOW,
+        },
+        { status: 201 },
+      );
+    routes[`PATCH /v1/studio/versions/${versionId}`] = (init) => {
+      const patch = JSON.parse(String(init?.body));
+      return Response.json({
+        id: versionId,
+        itemId,
+        versionNo: 1,
+        state: "draft",
+        authorId: ME.id,
+        createdAt: NOW,
+        body: patch.body ?? {},
+        answer: null,
+        meta: patch.meta ?? {},
+        submittedAt: null,
+        publishedAt: null,
+        updatedAt: NOW,
+      });
+    };
+
+    const user = userEvent.setup();
+    const { container } = render(<App initialPath="/import" />);
+    expect(await screen.findByRole("heading", { name: "Import questions" })).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "PDF documents" }));
+    expect(await screen.findByRole("heading", { name: "Bulk upload PDFs" })).toBeTruthy();
+
+    const pdfInput = container.querySelector('input[type="file"][accept*="pdf"]') as HTMLInputElement;
+    await user.upload(
+      pdfInput,
+      new File(["%PDF-1.4 mock"], "class-10-science-notes.pdf", { type: "application/pdf" }),
+    );
+
+    const titleInput = (await screen.findByLabelText(
+      "Title for class-10-science-notes.pdf",
+    )) as HTMLInputElement;
+    expect(titleInput.value).toBe("Class 10 science notes");
+
+    await user.click(screen.getByRole("button", { name: "Upload 1 PDF" }));
+    expect(await screen.findByText("1 uploaded")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Class 10 science notes" }).getAttribute("href")).toBe(
+      `/items/${itemId}`,
+    );
+  });
+
+  it("cycles Light and Dark theme from the Studio sign-in screen", async () => {
+    delete document.documentElement.dataset.theme;
+    const user = userEvent.setup();
+    render(<App initialPath="/sign-in" />);
+    const toggle = await screen.findByRole("button", { name: /Theme:/i });
+    await user.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    await user.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("filters Studio review queue items by title and author name", async () => {
+    signedIn = true;
+    const reviewerId = "99999999-9999-4999-8999-999999999998";
+    const s1 = {
+      ...ITEM,
+      id: "22222222-2222-4222-8222-222222222221",
+      latest: { ...ITEM.latest, title: "Optics ray diagram", authorId: ME.id, state: "in_review" },
+    };
+    const s2 = {
+      ...ITEM,
+      id: "22222222-2222-4222-8222-222222222229",
+      latest: {
+        ...ITEM.latest,
+        title: "Trigonometry identity",
+        authorId: "88888888-8888-4888-8888-888888888881",
+        state: "in_review",
+      },
+    };
+    routes["GET /v1/studio/me"] = () =>
+      Response.json({ id: reviewerId, name: "Ramesh", email: "ramesh@example.com", roles: ["reviewer"] });
+    routes["GET /v1/studio/staff"] = () =>
+      Response.json([
+        { id: ME.id, name: "Asha", roles: ["author"] },
+        { id: "88888888-8888-4888-8888-888888888881", name: "Bikash", roles: ["author"] },
+      ]);
+    routes["GET /v1/studio/review-queue"] = () => Response.json([s1, s2]);
+
+    const user = userEvent.setup();
+    render(<App initialPath="/review" />);
+    expect(await screen.findByText("Optics ray diagram")).toBeTruthy();
+    expect(screen.getByText("Trigonometry identity")).toBeTruthy();
+
+    const filterInput = screen.getByLabelText("Filter queue by title or author");
+    await user.type(filterInput, "bikash");
+    expect(screen.queryByText("Optics ray diagram")).toBeNull();
+    expect(screen.getByText("Trigonometry identity")).toBeTruthy();
+    expect(screen.getByText("Showing 1 of 2 waiting")).toBeTruthy();
+  });
 });

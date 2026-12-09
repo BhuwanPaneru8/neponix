@@ -3,6 +3,7 @@ import type { CatalogProgram, FileHit, OutlineNode } from "@elearning/contracts"
 import { chapterPath, filePath, subjectPath, topicPath } from "@elearning/contracts/paths";
 import { matchScore } from "@elearning/contracts/search";
 import { BookOpen, ChevronRight, Files, FileText, Layers, SearchX } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { FileThumb } from "../components/FileRow.js";
 import { SearchBox } from "../components/Shell.js";
@@ -16,6 +17,7 @@ import { useOpenFile } from "../lib/reader.js";
 import { useDocumentTitle } from "../lib/title.js";
 
 type Group = "subjects" | "chapters" | "topics" | "files";
+type GroupFilter = "all" | Group;
 interface Hit {
   node: OutlineNode;
   group: Group;
@@ -41,9 +43,18 @@ export function SearchPage() {
   const { t } = useT();
   const [params] = useSearchParams();
   const query = (params.get("q") ?? "").trim();
+  const [kindFilter, setKindFilter] = useState<GroupFilter>("all");
+  const [classFilter, setClassFilter] = useState<string>("");
   useDocumentTitle(query ? `${query} · ${t("searchTitle")}` : t("searchTitle"));
   const { entries, isLoading, error, catalog } = useAllOutlines();
   const files = useFileSearch(query);
+
+  // Reset narrowing filters when the search text changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset filters on query change by design.
+  useEffect(() => {
+    setKindFilter("all");
+    setClassFilter("");
+  }, [query]);
 
   const hits: Hit[] = [];
   if (query) {
@@ -63,33 +74,78 @@ export function SearchPage() {
     }
     hits.sort((a, b) => b.score - a.score);
   }
-  const fileHits = files.data?.results ?? [];
+  const allFileHits = files.data?.results ?? [];
+
+  const availableClasses = new Map<string, string>();
+  for (const h of hits) availableClasses.set(h.program.code, programInfo(h.program).name);
+  for (const f of allFileHits) availableClasses.set(f.program.code, programInfo(f.program).name);
+
+  const classScopedHits = classFilter ? hits.filter((h) => h.program.code === classFilter) : hits;
+  const classScopedFiles = classFilter
+    ? allFileHits.filter((f) => f.program.code === classFilter)
+    : allFileHits;
+
+  const filteredHits =
+    kindFilter === "all" || kindFilter === "files"
+      ? kindFilter === "files"
+        ? []
+        : classScopedHits
+      : classScopedHits.filter((h) => h.group === kindFilter);
+  const filteredFiles = kindFilter === "all" || kindFilter === "files" ? classScopedFiles : [];
+
   // The API ranks files the same way; its best score orders the groups (files rank first for
   // "model question 2081", chapters first for "sets").
-  const fileBest = fileHits.length > 0 ? matchScore(query, [fileHits[0]?.title ?? ""]) || 1 : 0;
+  const fileBest = filteredFiles.length > 0 ? matchScore(query, [filteredFiles[0]?.title ?? ""]) || 1 : 0;
   const groups = GROUPS.map((g, order) => {
     const best =
       g.key === "files"
         ? fileBest
-        : Math.max(0, ...hits.filter((h) => h.group === g.key).map((h) => h.score));
+        : Math.max(0, ...filteredHits.filter((h) => h.group === g.key).map((h) => h.score));
     return { ...g, best, order };
   })
     .filter((g) => g.best > 0)
     .sort((a, b) => b.best - a.best || a.order - b.order);
-  const total = hits.length + fileHits.length;
+
+  const rawTotal = hits.length + allFileHits.length;
+  const shownTotal = filteredHits.length + filteredFiles.length;
   const filesPending = files.isLoading;
+
+  const groupCount = (key: Group) =>
+    key === "files" ? classScopedFiles.length : classScopedHits.filter((h) => h.group === key).length;
 
   return (
     <div className="page">
       <h1 className="page-title">{t("searchTitle")}</h1>
       <SearchBox className="search-page__box" autoFocus={!query} />
       {!query ? (
-        <p className="muted search-page__hint">{t("searchHint")}</p>
-      ) : error && fileHits.length === 0 ? (
+        <div className="search-empty-tools stack">
+          <p className="muted search-page__hint">{t("searchHint")}</p>
+          <p className="muted">{t("searchQuickQueries")}</p>
+          <section className="search-quick" aria-labelledby="search-quick-title">
+            <h2 id="search-quick-title" className="h3">
+              {t("searchQuickTitle")}
+            </h2>
+            <div className="search-quick__links">
+              <Link to="/model-papers" className="button button--secondary button--sm">
+                {t("navPapers")}
+              </Link>
+              <Link to="/gpa-calculator" className="button button--secondary button--sm">
+                {t("navGpa")}
+              </Link>
+              <Link to="/exam-calendar" className="button button--secondary button--sm">
+                {t("navExamCalendar")}
+              </Link>
+              <Link to="/tests/create" className="button button--secondary button--sm">
+                {t("testsCreateTitle")}
+              </Link>
+            </div>
+          </section>
+        </div>
+      ) : error && allFileHits.length === 0 ? (
         <ErrorState onRetry={() => void catalog.refetch()} />
-      ) : (isLoading || filesPending) && total === 0 ? (
+      ) : (isLoading || filesPending) && rawTotal === 0 ? (
         <Skeleton lines={5} />
-      ) : total === 0 ? (
+      ) : rawTotal === 0 ? (
         <>
           <EmptyState icon={SearchX} title={t("searchNoResults", { q: query })}>
             <p>{t("searchNoResultsHint")}</p>
@@ -101,34 +157,98 @@ export function SearchPage() {
         </>
       ) : (
         <>
+          <div className="search-toolbar">
+            <div className="directory-tabs" role="tablist" aria-label={t("searchTitle")}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={kindFilter === "all"}
+                className="directory-tabs__tab"
+                onClick={() => setKindFilter("all")}
+              >
+                {t("searchFilterAll", { n: classScopedHits.length + classScopedFiles.length })}
+              </button>
+              {GROUPS.map((g) => {
+                const count = groupCount(g.key);
+                if (count === 0) return null;
+                return (
+                  <button
+                    key={g.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={kindFilter === g.key}
+                    className="directory-tabs__tab"
+                    onClick={() => setKindFilter(g.key)}
+                  >
+                    {t(g.label)} ({count})
+                  </button>
+                );
+              })}
+            </div>
+            {availableClasses.size > 1 ? (
+              <select
+                className="search-class-select"
+                aria-label={t("searchFilterClass")}
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)}
+              >
+                <option value="">{t("searchAllClasses")}</option>
+                {[...availableClasses.entries()].map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+
           <p className="subtle search-page__count" role="status">
-            {total === 1
+            {shownTotal === 1
               ? t("searchResultsFor1", { q: query })
-              : t("searchResultsFor", { q: query, n: total })}
+              : t("searchResultsFor", { q: query, n: shownTotal })}
           </p>
-          {groups.map(({ key, label, icon: Icon }) => (
-            <section key={key} className="section" aria-labelledby={`results-${key}`}>
-              <h2 id={`results-${key}`} className="section__title">
-                <Icon size={18} aria-hidden className="inline-icon" /> {t(label)}
-              </h2>
-              <ul className="result-list">
-                {key === "files"
-                  ? fileHits.map((hit) => (
-                      <li key={hit.itemId}>
-                        <FileResultRow hit={hit} />
-                      </li>
-                    ))
-                  : hits
-                      .filter((h) => h.group === key)
-                      .slice(0, MAX_PER_GROUP)
-                      .map((hit) => (
-                        <li key={hit.node.id}>
-                          <ResultRow hit={hit} />
+
+          {shownTotal === 0 ? (
+            <div className="stack">
+              <p className="muted">{t("searchFilterEmpty")}</p>
+              <div>
+                <button
+                  type="button"
+                  className="button button--secondary button--sm"
+                  onClick={() => {
+                    setKindFilter("all");
+                    setClassFilter("");
+                  }}
+                >
+                  {t("searchResetFilters")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            groups.map(({ key, label, icon: Icon }) => (
+              <section key={key} className="section" aria-labelledby={`results-${key}`}>
+                <h2 id={`results-${key}`} className="section__title">
+                  <Icon size={18} aria-hidden className="inline-icon" /> {t(label)}
+                </h2>
+                <ul className="result-list">
+                  {key === "files"
+                    ? filteredFiles.map((hit) => (
+                        <li key={hit.itemId}>
+                          <FileResultRow hit={hit} />
                         </li>
-                      ))}
-              </ul>
-            </section>
-          ))}
+                      ))
+                    : filteredHits
+                        .filter((h) => h.group === key)
+                        .slice(0, MAX_PER_GROUP)
+                        .map((hit) => (
+                          <li key={hit.node.id}>
+                            <ResultRow hit={hit} />
+                          </li>
+                        ))}
+                </ul>
+              </section>
+            ))
+          )}
           {files.isError ? <p className="muted search-page__hint">{t("searchFilesFailed")}</p> : null}
           {filesPending ? <Skeleton lines={2} /> : null}
         </>

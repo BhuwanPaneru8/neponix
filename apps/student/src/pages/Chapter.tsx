@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
 import { ContentSection, LangSwitch, WorkedExample } from "../components/LearnCards.js";
 import { SaveButton } from "../components/SaveButton.js";
+import { ShareButton } from "../components/ShareButton.js";
 import { chaptersOf, Pager, SubjectSidebar, useSubjectOutline } from "../components/SubjectSidebar.js";
 import { Breadcrumbs, ErrorState, NotFound, Progress } from "../components/ui.js";
 import { HttpError } from "../lib/api.js";
@@ -165,6 +166,7 @@ export function Chapter() {
               </Link>
             ) : null}
             <SaveButton nodeId={node.id} kind="chapter" title={titleOf(node)} />
+            <ShareButton title={titleOf(node)} />
             {ready.length > 0 ? (
               saved ? (
                 <span className="chapter-card__offline">

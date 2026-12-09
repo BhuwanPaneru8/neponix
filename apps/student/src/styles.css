@@ -551,6 +551,24 @@ input[type="radio"] {
 .weekly-goal-card__title svg {
   color: var(--color-primary);
 }
+.weekly-goal-card__right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.weekly-goal-card__streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-text);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
 .weekly-goal-card__progress {
   font-size: var(--text-md);
   font-weight: var(--weight-bold);

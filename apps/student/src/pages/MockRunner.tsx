@@ -32,6 +32,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
+import { ShareButton } from "../components/ShareButton.js";
 import { Button, EmptyState, ErrorState, ScoreRing } from "../components/ui.js";
 import { api } from "../lib/api.js";
 import { firstParagraph, pick } from "../lib/content.js";
@@ -850,6 +851,12 @@ function MockResults({
         </section>
 
         <div className="results__actions">
+          <ShareButton
+            title={titleOf(mock, locale)}
+            text={`I scored ${combinedScore}/${result.totalMarks} (${pct}%, Grade ${grade}) on "${titleOf(mock, locale)}" on Neponix!`}
+            url={`${window.location.origin}/exams`}
+            variant="button"
+          />
           {hasMistakes ? (
             <Link to="/practice/mistakes" className="button button--primary button--block">
               <RotateCcw size={18} aria-hidden /> {t("practiceMistakes")}

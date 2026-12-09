@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
+import { clearPractice, finishSession, recordResponse, startSession } from "./lib/practice.js";
 import { reloadPrefs } from "./lib/prefs.js";
 import { setServerRenderedPath } from "./lib/title.js";
 
@@ -1168,5 +1169,149 @@ describe("classes and teachers' work (D-081)", () => {
     await user.click(screen.getAllByRole("link", { name: "Progress" })[0]!);
     const progressGoal = await screen.findByRole("region", { name: "Weekly goal" });
     expect(within(progressGoal).getByText("1 of 15 this week")).toBeTruthy();
+  });
+
+  it("exposes GPA calculator and Exam calendar on Home, Desktop Tools menu, and shows streak momentum", async () => {
+    const nowIso = new Date().toISOString();
+    startSession({
+      id: "s-streak",
+      kind: "topic",
+      nodeId: ids.venn,
+      title: { ne: "भेन्न", en: "Venn diagrams" },
+      startedAt: nowIso,
+    });
+    recordResponse("s-streak", {
+      id: "r-streak",
+      itemId: "q1",
+      versionId: "v1",
+      questionType: "mcq",
+      score: 1,
+      maxScore: 1,
+      marking: "auto",
+      answeredAt: nowIso,
+      preview: {},
+      nodeId: ids.venn,
+    });
+    finishSession("s-streak");
+    onboard();
+    const user = userEvent.setup();
+    try {
+      render(<App initialPath="/" />);
+
+      const toolsSection = await screen.findByRole("region", { name: "Free tools for Nepal exams" });
+      expect(
+        within(toolsSection)
+          .getByRole("link", { name: /GPA calculator/i })
+          .getAttribute("href"),
+      ).toBe("/gpa-calculator");
+      expect(
+        within(toolsSection)
+          .getByRole("link", { name: /Exam calendar/i })
+          .getAttribute("href"),
+      ).toBe("/exam-calendar");
+
+      const homeGoal = await screen.findByRole("region", { name: "Weekly goal" });
+      expect(within(homeGoal).getByText("1-day streak")).toBeTruthy();
+
+      const mainNav = screen.getByRole("navigation", { name: "Main menu" });
+      await user.click(within(mainNav).getByRole("button", { name: "Tools" }));
+      expect(within(mainNav).getByRole("link", { name: "Exam calendar" }).getAttribute("href")).toBe(
+        "/exam-calendar",
+      );
+    } finally {
+      clearPractice();
+    }
+  });
+
+  it("shows quick tools on empty Search and filters results by kind", async () => {
+    const user = userEvent.setup();
+    render(<App initialPath="/search" />);
+    const quick = await screen.findByRole("region", { name: "Popular searches & tools" });
+    expect(within(quick).getByRole("link", { name: "GPA calculator" }).getAttribute("href")).toBe(
+      "/gpa-calculator",
+    );
+    expect(within(quick).getByRole("link", { name: "Exam calendar" }).getAttribute("href")).toBe(
+      "/exam-calendar",
+    );
+
+    cleanup();
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input).startsWith("/v1/search/files?")) {
+        return Response.json({
+          results: [
+            {
+              itemId: "00000000-0000-4000-8000-0000000000f9",
+              assetId: "00000000-0000-4000-8000-0000000000f8",
+              title: "Sets model question 2082",
+              type: "model_paper",
+              language: "en",
+              pages: 6,
+              bytes: 300000,
+              program: {
+                id: "p",
+                code: "see-grade-10",
+                nameNe: "एसईई",
+                nameEn: "SEE Grade 10",
+                curriculumId: ids.curriculum,
+                versionLabel: "CDC-2078",
+              },
+              path: [strip(maths), strip(sets)],
+            },
+          ],
+        });
+      }
+      return base(input, init);
+    });
+
+    render(<App initialPath="/search?q=sets" />);
+    expect(await screen.findByText(/2 results/)).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: /Files \(1\)/ }));
+    expect(screen.getByText("Sets model question 2082")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Chapters" })).toBeNull();
+  });
+
+  it("filters model papers by subject or keyword on /model-papers", async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === "/v1/model-papers") {
+        return Response.json({
+          programs: [
+            {
+              program: {
+                id: "p",
+                code: "see-grade-10",
+                nameNe: "एसईई",
+                nameEn: "SEE Grade 10",
+                curriculumId: ids.curriculum,
+                versionLabel: "CDC-2078",
+              },
+              subjects: [
+                {
+                  subject: strip(maths),
+                  items: [docItem("SEE Maths Set 1", "model_paper", "00000000-0000-4000-8000-0000000000e1")],
+                },
+                {
+                  subject: strip(science),
+                  items: [
+                    docItem("SEE Science Set 1", "model_paper", "00000000-0000-4000-8000-0000000000e2"),
+                  ],
+                },
+              ],
+            },
+          ],
+        });
+      }
+      return base(input, init);
+    });
+
+    const user = userEvent.setup();
+    render(<App initialPath="/model-papers" />);
+    expect(await screen.findByText("SEE Maths Set 1")).toBeTruthy();
+    expect(screen.getByText("SEE Science Set 1")).toBeTruthy();
+
+    await user.selectOptions(screen.getByLabelText("Filter by subject"), ids.science);
+    expect(screen.queryByText("SEE Maths Set 1")).toBeNull();
+    expect(screen.getByText("SEE Science Set 1")).toBeTruthy();
   });
 });

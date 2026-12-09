@@ -49,7 +49,7 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   other: "Other",
 };
 
-const LANGUAGE_LABELS: Record<DocumentLanguage, string> = {
+export const LANGUAGE_LABELS: Record<DocumentLanguage, string> = {
   ne: "नेपाली",
   en: "English",
   both: "नेपाली and English",

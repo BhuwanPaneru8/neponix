@@ -18,17 +18,19 @@ import {
   CircleAlert,
   Download,
   FileSpreadsheet,
+  FileText,
   FileUp,
   PencilLine,
   RotateCcw,
 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ApiError, saveBlob } from "../api/client.js";
 import { api } from "../api/studio.js";
 import { CurriculumPicker, useSelectedCurriculum } from "../components/CurriculumPicker.js";
 import { useToast } from "../components/feedback.js";
 import { Alert, Button, Card, ErrorNote, PageHeader, plural, QUESTION_LABELS } from "../components/ui.js";
+import { BulkPdfImport } from "./BulkPdfImport.js";
 
 interface Row {
   sheetRow: number;
@@ -45,10 +47,12 @@ function downloadTemplate() {
   saveBlob(new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }), "question-import-template.csv");
 }
 
-/** Bulk import of questions from a spreadsheet (C-11): check every row before anything is saved. */
+/** Bulk import of questions from a spreadsheet (C-11) or bulk PDF documents. */
 export function ImportPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "pdfs" ? "pdfs" : "csv";
   const [curriculumId, setCurriculumId] = useSelectedCurriculum();
   const onPick = useCallback((c: { id: string } | null) => setCurriculumId(c?.id ?? null), [setCurriculumId]);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -185,172 +189,200 @@ export function ImportPage() {
   return (
     <div className="page">
       <PageHeader
-        title="Import questions"
-        subtitle="Bring in questions from Excel, Google Sheets or LibreOffice. Nothing is saved until every row checks out, and imported questions still go through review."
+        title={tab === "csv" ? "Import questions" : "Bulk upload PDFs"}
+        subtitle={
+          tab === "csv"
+            ? "Bring in questions from Excel, Google Sheets or LibreOffice. Nothing is saved until every row checks out, and imported questions still go through review."
+            : "Drop multiple PDF notes, model papers or worksheets at once. Thumbnails generate automatically and each file becomes a document item ready for review."
+        }
+        actions={
+          <div className="segmented" role="tablist" aria-label="Import mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "csv"}
+              onClick={() => setSearchParams({})}
+            >
+              <FileSpreadsheet size={15} aria-hidden /> Questions (CSV)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "pdfs"}
+              onClick={() => setSearchParams({ tab: "pdfs" })}
+            >
+              <FileText size={15} aria-hidden /> PDF documents
+            </button>
+          </div>
+        }
       />
-      <div className="steps">
-        <Card>
-          <div className="step-card">
-            <span className="step-card__n">1</span>
-            <div className="stack stack--sm">
-              <h2 className="card__title">Fill in the template</h2>
-              <p className="muted">
-                One question per row. Write maths between dollar signs (<span className="mono">$x^2$</span>),
-                Nepali digits are fine for numbers, and a marking scheme has one step per line ending in its
-                marks, like <span className="mono">Formula [1]</span>.
-              </p>
-              <div className="row row--wrap">
-                <Button icon={Download} onClick={downloadTemplate}>
-                  Download template (CSV)
-                </Button>
-                <details>
-                  <summary className="subtle" style={{ cursor: "pointer" }}>
-                    Column guide
-                  </summary>
-                  <ColumnGuide />
-                </details>
+      {tab === "pdfs" ? (
+        <BulkPdfImport curriculumId={curriculumId} onPickCurriculum={onPick} tree={tree.data} />
+      ) : (
+        <div className="steps">
+          <Card>
+            <div className="step-card">
+              <span className="step-card__n">1</span>
+              <div className="stack stack--sm">
+                <h2 className="card__title">Fill in the template</h2>
+                <p className="muted">
+                  One question per row. Write maths between dollar signs (<span className="mono">$x^2$</span>
+                  ), Nepali digits are fine for numbers, and a marking scheme has one step per line ending in
+                  its marks, like <span className="mono">Formula [1]</span>.
+                </p>
+                <div className="row row--wrap">
+                  <Button icon={Download} onClick={downloadTemplate}>
+                    Download template (CSV)
+                  </Button>
+                  <details>
+                    <summary className="subtle" style={{ cursor: "pointer" }}>
+                      Column guide
+                    </summary>
+                    <ColumnGuide />
+                  </details>
+                </div>
               </div>
             </div>
-          </div>
-        </Card>
+          </Card>
 
-        <Card>
-          <div className="step-card">
-            <span className="step-card__n">2</span>
-            <div className="stack stack--sm">
-              <h2 className="card__title">Choose the curriculum</h2>
-              <p className="muted">
-                Rows with a <span className="mono">topic</span> code are placed under that topic as practice.
-                Leave the column empty to place questions later.
-              </p>
-              <CurriculumPicker curriculumId={curriculumId} onChange={onPick} />
+          <Card>
+            <div className="step-card">
+              <span className="step-card__n">2</span>
+              <div className="stack stack--sm">
+                <h2 className="card__title">Choose the curriculum</h2>
+                <p className="muted">
+                  Rows with a <span className="mono">topic</span> code are placed under that topic as
+                  practice. Leave the column empty to place questions later.
+                </p>
+                <CurriculumPicker curriculumId={curriculumId} onChange={onPick} />
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
 
-        <Card>
-          <div className="step-card">
-            <span className="step-card__n">3</span>
-            <div className="stack">
-              <h2 className="card__title">Upload the file</h2>
-              <button
-                type="button"
-                className="dropzone"
-                onClick={() => input.current?.click()}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  void readFile(e.dataTransfer.files[0]);
-                }}
-              >
-                <span className="dropzone__icon">
-                  <FileUp size={22} aria-hidden />
-                </span>
-                <strong>{fileName ?? "Drop a CSV file here, or choose one"}</strong>
-                <span className="subtle">Up to {IMPORT_MAX_ROWS} questions per file</span>
-              </button>
-              <input
-                ref={input}
-                type="file"
-                accept=".csv,text/csv"
-                hidden
-                onChange={(e) => {
-                  void readFile(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-              {fileError ? <Alert tone="danger">{fileError}</Alert> : null}
-              {unknown.length > 0 ? (
-                <Alert tone="warning" title="Some columns will be ignored">
-                  {unknown.join(", ")}. Check the spelling against the template.
-                </Alert>
-              ) : null}
+          <Card>
+            <div className="step-card">
+              <span className="step-card__n">3</span>
+              <div className="stack">
+                <h2 className="card__title">Upload the file</h2>
+                <button
+                  type="button"
+                  className="dropzone"
+                  onClick={() => input.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    void readFile(e.dataTransfer.files[0]);
+                  }}
+                >
+                  <span className="dropzone__icon">
+                    <FileUp size={22} aria-hidden />
+                  </span>
+                  <strong>{fileName ?? "Drop a CSV file here, or choose one"}</strong>
+                  <span className="subtle">Up to {IMPORT_MAX_ROWS} questions per file</span>
+                </button>
+                <input
+                  ref={input}
+                  type="file"
+                  accept=".csv,text/csv"
+                  hidden
+                  onChange={(e) => {
+                    void readFile(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                {fileError ? <Alert tone="danger">{fileError}</Alert> : null}
+                {unknown.length > 0 ? (
+                  <Alert tone="warning" title="Some columns will be ignored">
+                    {unknown.join(", ")}. Check the spelling against the template.
+                  </Alert>
+                ) : null}
+              </div>
             </div>
-          </div>
-        </Card>
+          </Card>
 
-        {rows.length > 0 ? (
-          <Card
-            title="Check the rows"
-            description={`${rows.length} rows in ${fileName}`}
-            footer={
-              <div className="row row--wrap" style={{ width: "100%", justifyContent: "space-between" }}>
-                <div className="row row--wrap" style={{ gap: "var(--space-4)" }}>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={submitForReview}
-                      onChange={(e) => setSubmitForReview(e.target.checked)}
-                    />
-                    Send complete questions straight to review
-                  </label>
-                  {errorRows.length > 0 ? (
+          {rows.length > 0 ? (
+            <Card
+              title="Check the rows"
+              description={`${rows.length} rows in ${fileName}`}
+              footer={
+                <div className="row row--wrap" style={{ width: "100%", justifyContent: "space-between" }}>
+                  <div className="row row--wrap" style={{ gap: "var(--space-4)" }}>
                     <label className="check">
                       <input
                         type="checkbox"
-                        checked={skipErrors}
-                        onChange={(e) => setSkipErrors(e.target.checked)}
+                        checked={submitForReview}
+                        onChange={(e) => setSubmitForReview(e.target.checked)}
                       />
-                      {errorRows.length === 1
-                        ? "Skip the row with errors"
-                        : `Skip the ${errorRows.length} rows with errors`}
+                      Send complete questions straight to review
                     </label>
-                  ) : null}
+                    {errorRows.length > 0 ? (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={skipErrors}
+                          onChange={(e) => setSkipErrors(e.target.checked)}
+                        />
+                        {errorRows.length === 1
+                          ? "Skip the row with errors"
+                          : `Skip the ${errorRows.length} rows with errors`}
+                      </label>
+                    ) : null}
+                  </div>
+                  <Button
+                    variant="primary"
+                    icon={FileSpreadsheet}
+                    disabled={!canImport}
+                    loading={run.isPending}
+                    onClick={() => run.mutate()}
+                  >
+                    Import {okRows.length} questions
+                  </Button>
                 </div>
-                <Button
-                  variant="primary"
-                  icon={FileSpreadsheet}
-                  disabled={!canImport}
-                  loading={run.isPending}
-                  onClick={() => run.mutate()}
-                >
-                  Import {okRows.length} questions
-                </Button>
+              }
+              bodyClassName=""
+            >
+              <div className="card__body stack">
+                <div className="row row--wrap">
+                  <span className="badge badge--green badge--dot">
+                    {okRows.length - incomplete.length} ready
+                  </span>
+                  <span className="badge badge--amber badge--dot">{incomplete.length} will be drafts</span>
+                  <span className="badge badge--red badge--dot">{errorRows.length} with errors</span>
+                </div>
+                {tooMany ? (
+                  <Alert tone="danger">
+                    This file has more than {IMPORT_MAX_ROWS} questions. Split it into smaller files.
+                  </Alert>
+                ) : null}
+                {errorRows.length > 0 && !skipErrors ? (
+                  <Alert tone="warning">
+                    Fix the rows with errors in your spreadsheet and upload it again, or skip them for now.
+                  </Alert>
+                ) : null}
+                <ErrorNote error={serverError} />
               </div>
-            }
-            bodyClassName=""
-          >
-            <div className="card__body stack">
-              <div className="row row--wrap">
-                <span className="badge badge--green badge--dot">
-                  {okRows.length - incomplete.length} ready
-                </span>
-                <span className="badge badge--amber badge--dot">{incomplete.length} will be drafts</span>
-                <span className="badge badge--red badge--dot">{errorRows.length} with errors</span>
+              <div style={{ overflowX: "auto", borderTop: "1px solid var(--color-border)" }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th className="num">Row</th>
+                      <th>Status</th>
+                      <th>Question</th>
+                      <th>Topic</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <ImportRow key={r.sheetRow} row={r} />
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              {tooMany ? (
-                <Alert tone="danger">
-                  This file has more than {IMPORT_MAX_ROWS} questions. Split it into smaller files.
-                </Alert>
-              ) : null}
-              {errorRows.length > 0 && !skipErrors ? (
-                <Alert tone="warning">
-                  Fix the rows with errors in your spreadsheet and upload it again, or skip them for now.
-                </Alert>
-              ) : null}
-              <ErrorNote error={serverError} />
-            </div>
-            <div style={{ overflowX: "auto", borderTop: "1px solid var(--color-border)" }}>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th className="num">Row</th>
-                    <th>Status</th>
-                    <th>Question</th>
-                    <th>Topic</th>
-                    <th>Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <ImportRow key={r.sheetRow} row={r} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        ) : null}
-      </div>
+            </Card>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
