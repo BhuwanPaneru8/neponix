@@ -44,7 +44,7 @@ describe.skipIf(!testDatabaseUrl)("practice API (P-01–P-04)", () => {
     return v as { id: string; itemId: string };
   }
 
-  const mcq = (title: string, difficulty?: number) => ({
+  const mcq = (title: string) => ({
     kind: "question",
     questionType: "mcq",
     body: {
@@ -60,7 +60,7 @@ describe.skipIf(!testDatabaseUrl)("practice API (P-01–P-04)", () => {
       whyWrong: { b: { en: para("Count again") } },
       explanation: { en: para("2+2=4") },
     },
-    meta: { title, marks: 1, ...(difficulty !== undefined ? { difficulty } : {}) },
+    meta: { title, marks: 1 },
   });
   const written = {
     kind: "question",
@@ -280,11 +280,11 @@ describe.skipIf(!testDatabaseUrl)("practice API (P-01–P-04)", () => {
     expect(titles.slice(0, 2)).toContain("B1");
     expect(new Set(titles).size).toBe(5);
     expect(JSON.stringify(res.json())).not.toContain("Count again");
-    // Never more than exist; asking for fewer than 5 or more than 100 is refused.
+    // Never more than exist; asking for fewer than 5 or more than 50 is refused.
     const small = await app.inject({ method: "GET", url: `/v1/practice/custom?nodes=${t2.id}&count=20` });
     expect(small.json().questions).toHaveLength(1);
     expect(
-      (await app.inject({ method: "GET", url: `/v1/practice/custom?nodes=${t1.id}&count=101` })).statusCode,
+      (await app.inject({ method: "GET", url: `/v1/practice/custom?nodes=${t1.id}&count=51` })).statusCode,
     ).toBe(400);
     expect((await app.inject({ method: "GET", url: "/v1/practice/custom?nodes=bad" })).statusCode).toBe(400);
     expect(
@@ -295,61 +295,5 @@ describe.skipIf(!testDatabaseUrl)("practice API (P-01–P-04)", () => {
         })
       ).statusCode,
     ).toBe(404);
-  });
-
-  it("filters smart custom tests by difficulty and practice status, and previews pool counts (D-135)", async () => {
-    const { t1, t2 } = await setup();
-    const easyMastered = await published(t1.id, mcq("EasyMastered", 1));
-    await published(t1.id, mcq("MediumUnseen", 3));
-    const hardWrong = await published(t2.id, mcq("HardWrong", 5));
-
-    const history = [
-      {
-        itemId: easyMastered.itemId,
-        attempts: 1,
-        wrongCount: 0,
-        lastCorrect: true,
-        lastAnsweredAt: "2026-12-08T10:00:00.000Z",
-      },
-      {
-        itemId: hardWrong.itemId,
-        attempts: 1,
-        wrongCount: 2,
-        lastCorrect: false,
-        lastAnsweredAt: "2026-12-08T10:00:00.000Z",
-      },
-    ];
-
-    const preview = await app.inject({
-      method: "POST",
-      url: "/v1/practice/custom/preview",
-      payload: { nodes: [t1.id, t2.id], history },
-    });
-    expect(preview.statusCode).toBe(200);
-    expect(preview.json()).toEqual({
-      total: 3,
-      byDifficulty: { easy: 1, medium: 1, hard: 1 },
-      byStatus: { unseen: 1, practiced: 2, mistakes: 1 },
-    });
-
-    const hardRes = await app.inject({
-      method: "POST",
-      url: "/v1/practice/custom",
-      payload: { nodes: [t1.id, t2.id], count: 10, difficulty: "hard", status: "all", history },
-    });
-    expect(hardRes.statusCode).toBe(200);
-    expect(hardRes.json().questions.map((q: { meta: { title: string } }) => q.meta.title)).toEqual([
-      "HardWrong",
-    ]);
-
-    const unseenRes = await app.inject({
-      method: "POST",
-      url: "/v1/practice/custom",
-      payload: { nodes: [t1.id, t2.id], count: 10, difficulty: "all", status: "unseen", history },
-    });
-    expect(unseenRes.statusCode).toBe(200);
-    expect(unseenRes.json().questions.map((q: { meta: { title: string } }) => q.meta.title)).toEqual([
-      "MediumUnseen",
-    ]);
   });
 });

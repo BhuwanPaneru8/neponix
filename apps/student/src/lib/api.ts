@@ -8,9 +8,6 @@ import type {
   ConsentRecord,
   ConsentStatus,
   ContentReportReason,
-  CustomTestPoolSummary,
-  CustomTestPreviewRequest,
-  CustomTestRequest,
   FilePage,
   FileSearch,
   LearnerProfile,
@@ -93,31 +90,6 @@ export const api = {
   },
   customTest: (nodeIds: readonly string[], count: number, signal?: AbortSignal) =>
     get<PracticeSet>(`/v1/practice/custom?nodes=${nodeIds.join(",")}&count=${count}`, signal),
-  /** Smart student-built test with difficulty, status filters, and mistake priority (D-135). */
-  customTestSmart: async (input: CustomTestRequest, signal?: AbortSignal): Promise<PracticeSet> => {
-    const res = await fetch("/v1/practice/custom", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-      ...(signal ? { signal } : {}),
-    });
-    if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
-    return (await res.json()) as PracticeSet;
-  },
-  /** Live pool breakdown by difficulty and practice status for the test builder (D-135). */
-  customTestPreview: async (
-    input: CustomTestPreviewRequest,
-    signal?: AbortSignal,
-  ): Promise<CustomTestPoolSummary> => {
-    const res = await fetch("/v1/practice/custom/preview", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-      ...(signal ? { signal } : {}),
-    });
-    if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
-    return (await res.json()) as CustomTestPoolSummary;
-  },
   searchFiles: (q: string, signal?: AbortSignal) =>
     get<FileSearch>(`/v1/search/files?q=${encodeURIComponent(q)}`, signal),
   chapterPack: (chapterId: string, signal?: AbortSignal) =>

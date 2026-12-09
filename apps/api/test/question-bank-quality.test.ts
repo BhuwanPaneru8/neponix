@@ -1,4 +1,4 @@
-import { difficultyBandOf, hasContent, submitProblems } from "@elearning/contracts";
+import { bandOf, hasContent, submitProblems } from "@elearning/contracts";
 import { describe, expect, it } from "vitest";
 import { CLASS_11_NODES, CLASS_12_NODES } from "../src/scripts/curriculum/neb-syllabus.js";
 import { ENTRANCE_NODES } from "../src/scripts/curriculum/open-tracks-syllabus.js";
@@ -57,7 +57,7 @@ function validateBank(
       expect(Object.keys(item.answer.whyWrong ?? {}).length).toBeGreaterThanOrEqual(2);
     }
 
-    bands[difficultyBandOf(spec.difficulty)]++;
+    bands[bandOf(spec.difficulty)]++;
     correctIds[spec.correct]++;
   }
 
