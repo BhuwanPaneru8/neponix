@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type DigitalTopicSpec, enrichDigitalTopicLesson } from "../src/scripts/curriculum/helpers.js";
 import { NEB11_WAVE5_TOPICS, NEB12_WAVE5_TOPICS } from "../src/scripts/curriculum/neb-deep-wave5.js";
 import { NEB11_WAVE6_TOPICS, NEB12_WAVE6_TOPICS } from "../src/scripts/curriculum/neb-wave6-complete.js";
+import { NEB11_BUSINESS_TOPICS } from "../src/scripts/curriculum/neb11-business-topics.js";
 import { NEB11_CORE_TOPICS } from "../src/scripts/curriculum/neb11-core-topics.js";
 import { NEB11_REMAINING_TOPICS } from "../src/scripts/curriculum/neb11-remaining-topics.js";
 import { NEB12_CORE_TOPICS } from "../src/scripts/curriculum/neb12-core-topics.js";
@@ -37,6 +38,7 @@ const ALL_TOPIC_BANKS: ReadonlyArray<{ name: string; topics: readonly DigitalTop
   { name: "SEE Nepali Complete", topics: SEE_NEPALI_COMPLETE_TOPICS },
   { name: "SEE Remaining", topics: SEE_REMAINING_TOPICS },
   { name: "NEB 11 Core", topics: NEB11_CORE_TOPICS },
+  { name: "NEB 11 Business Studies", topics: NEB11_BUSINESS_TOPICS },
   { name: "NEB 12 Core", topics: NEB12_CORE_TOPICS },
   { name: "NEB 11 Remaining", topics: NEB11_REMAINING_TOPICS },
   { name: "NEB 12 Remaining", topics: NEB12_REMAINING_TOPICS },
