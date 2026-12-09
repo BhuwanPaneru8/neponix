@@ -19,9 +19,11 @@ import { seedNeb11Wave6Topics, seedNeb12Wave6Topics } from "./curriculum/neb-wav
 import { seedNeb11BusinessTopics } from "./curriculum/neb11-business-topics.js";
 import { seedNeb11CoreTopics } from "./curriculum/neb11-core-topics.js";
 import { seedNeb11RemainingTopics } from "./curriculum/neb11-remaining-topics.js";
+import { seedNeb11SocialTopics } from "./curriculum/neb11-social-topics.js";
 import { seedNeb12BusinessTopics } from "./curriculum/neb12-business-topics.js";
 import { seedNeb12CoreTopics } from "./curriculum/neb12-core-topics.js";
 import { seedNeb12RemainingTopics } from "./curriculum/neb12-remaining-topics.js";
+import { seedNeb12SocialTopics } from "./curriculum/neb12-social-topics.js";
 import {
   seedNebWave11ExtraMocks,
   seedNebWave12LanguageMocks,
@@ -149,6 +151,7 @@ import { seedWave32CapstoneBank } from "./curriculum/wave32-master-capstone-bank
 import { seedWave33MediumHardCoreBank } from "./curriculum/wave33-medium-hard-core-bank.js";
 import { seedWave34EntranceHardBank } from "./curriculum/wave34-entrance-hard-bank.js";
 import { seedWave35NebStemHardBank } from "./curriculum/wave35-neb-stem-hard-bank.js";
+import { seedWave36FullMocks } from "./curriculum/wave36-full-mocks.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
@@ -485,6 +488,15 @@ try {
     stats,
     existingTitles,
   );
+  await seedNeb11SocialTopics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
   await seedNeb11Mocks(
     academics,
     assessment,
@@ -654,6 +666,15 @@ try {
     existingTitles,
   );
   await seedNeb12BusinessTopics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12SocialTopics(
     academics,
     content,
     people,
@@ -949,6 +970,16 @@ try {
     assessment,
     people,
     seeSyllabus,
+    class12,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
+  await seedWave36FullMocks(
+    academics,
+    assessment,
+    people,
+    class11,
     class12,
     openSyllabi,
     stats,
