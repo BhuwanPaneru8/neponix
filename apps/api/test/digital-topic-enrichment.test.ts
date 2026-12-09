@@ -8,6 +8,7 @@ import { NEB11_REMAINING_TOPICS } from "../src/scripts/curriculum/neb11-remainin
 import { NEB12_CORE_TOPICS } from "../src/scripts/curriculum/neb12-core-topics.js";
 import { NEB12_REMAINING_TOPICS } from "../src/scripts/curriculum/neb12-remaining-topics.js";
 import { OPEN_ENGLISH_TOPICS } from "../src/scripts/curriculum/open-english-topics.js";
+import { OPEN_ENTRANCE_BANK_TOPICS } from "../src/scripts/curriculum/open-entrance-banks-lessons.js";
 import { OPEN_ENTRANCE_TOPICS } from "../src/scripts/curriculum/open-entrance-topics.js";
 import { OPEN_FOUNDATIONS_TOPICS } from "../src/scripts/curriculum/open-foundations-topics.js";
 import { OPEN_PROGRAMMING_TOPICS } from "../src/scripts/curriculum/open-programming-topics.js";
@@ -44,6 +45,7 @@ const ALL_TOPIC_BANKS: ReadonlyArray<{ name: string; topics: readonly DigitalTop
   { name: "NEB 11 Wave 6", topics: NEB11_WAVE6_TOPICS },
   { name: "NEB 12 Wave 6", topics: NEB12_WAVE6_TOPICS },
   { name: "Open Entrance", topics: OPEN_ENTRANCE_TOPICS },
+  { name: "Open Entrance Banks", topics: OPEN_ENTRANCE_BANK_TOPICS },
   { name: "Open English", topics: OPEN_ENGLISH_TOPICS },
   { name: "Open Foundations", topics: OPEN_FOUNDATIONS_TOPICS },
   { name: "Open Programming", topics: OPEN_PROGRAMMING_TOPICS },

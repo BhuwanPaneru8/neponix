@@ -2,6 +2,7 @@ import type { AcademicsService } from "../../modules/academics/service.js";
 import type { ContentService } from "../../modules/content/service.js";
 import { publishDigitalTopics, type SeedStats, type StaffPool } from "./helpers.js";
 import { OPEN_ENGLISH_TOPICS } from "./open-english-topics.js";
+import { OPEN_ENTRANCE_BANK_TOPICS } from "./open-entrance-banks-lessons.js";
 import { OPEN_ENTRANCE_TOPICS } from "./open-entrance-topics.js";
 import { OPEN_FOUNDATIONS_TOPICS } from "./open-foundations-topics.js";
 import { OPEN_PROGRAMMING_TOPICS } from "./open-programming-topics.js";
@@ -140,6 +141,16 @@ export async function seedOpenLearningTracks(
     syllabi.entrance.curriculumId,
     syllabi.entrance.nodes,
     WAVE9_CTEVT_CITIZEN_TOPICS,
+    stats,
+    existingTitles,
+  );
+  await publishDigitalTopics(
+    academics,
+    content,
+    people,
+    syllabi.entrance.curriculumId,
+    syllabi.entrance.nodes,
+    OPEN_ENTRANCE_BANK_TOPICS,
     stats,
     existingTitles,
   );

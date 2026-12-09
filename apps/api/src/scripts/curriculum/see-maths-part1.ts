@@ -48,6 +48,514 @@ export async function seedSeeMathsPart1(
   const saq: string[] = [];
   const laq: string[] = [];
 
+  // ── Ch 1: Sets (Topic 1: Venn diagrams, Topic 2: Problems with two sets) ──
+  await pub("compulsory-mathematics-sets-venn-diagrams", "lesson", {
+    kind: "lesson",
+    questionType: null,
+    answer: null,
+    meta: { title: "SEE Math 01 Lesson: Venn Diagrams, Regions & Set Operations" },
+    body: {
+      ne: [
+        p(
+          "{{भेन-चित्र|Venn Diagram}} मा सर्वव्यापक समूह $U$ लाई आयतले र उपसमूहहरू $A$ तथा $B$ लाई वृत्तले देखाइन्छ। दुई खप्टिएका समूहले भेन-चित्रलाई ४ वटा असङ्गत (disjoint) क्षेत्रमा विभाजन गर्छन्: $n_o(A)$, $n(A\\cap B)$, $n_o(B)$ र $n(\\overline{A\\cup B})$।",
+        ),
+        formulaCard(
+          "भेन-चित्र र डि मोर्गनको नियम (Venn Regions & De Morgan's Laws)",
+          "n(U) = n_o(A) + n(A\\cap B) + n_o(B) + n(\\overline{A\\cup B})",
+          [
+            { symbol: "n_o(A) = n(A - B)", meaning: "समूह A मा मात्र पर्ने सदस्य सङ्ख्या" },
+            { symbol: "n(A \\cap B)", meaning: "दुवै समूह A र B मा साझा पर्ने सदस्य सङ्ख्या" },
+            { symbol: "n(\\overline{A\\cup B})", meaning: "दुवै वृत्त बाहिर (कुनैमा नपर्ने) सङ्ख्या" },
+          ],
+          "भेन-चित्रका ४ मध्ये ३ भाग दिइएको बेला छुटेको भाग निकाल्न प्रयोग गर्नुहोस्।",
+        ),
+        table(
+          ["सङ्केत", "अर्थ र पठन", "भेन-चित्र क्षेत्र"],
+          [
+            ["$A \\cup B$", "सङ्घ (Union): $A$ वा $B$ कम्तीमा एकमा", "दुवै वृत्तको पूरै भित्री भाग"],
+            ["$A \\cap B$", "सन्धि (Intersection): $A$ र $B$ दुवैमा", "दुई वृत्त खप्टिएको बीचको भाग"],
+            ["$A - B$ वा $A_o$", "फरक (Difference): $A$ मा मात्र", "$A$ वृत्तबाट $A\\cap B$ घटाएको भाग"],
+            ["$\\overline{A\\cup B}$", "पूरक (Complement): $A$ र $B$ बाहेक", "आयत भित्र तर वृत्त बाहिरको भाग"],
+          ],
+          "भेन-चित्रका आधारभूत समूह क्रियाहरू",
+        ),
+        diagram(
+          {
+            kind: "venn2",
+            universalLabel: "U = 40",
+            aLabel: "A (जोड / Even)",
+            bLabel: "B (३ को गुणन / ×3)",
+            onlyA: "14",
+            both: "6",
+            onlyB: "7",
+            outside: "13",
+          },
+          "अन्तर्क्रियात्मक भेन-चित्र: क्षेत्र थिचेर जाँच्नुहोस्",
+          "$U = \\{1\\dots 40\\}$ मा $n_o(A)=14$, $n(A\\cap B)=6$, $n_o(B)=7$ र बाहिर $13$ सङ्ख्याहरू छन्।",
+        ),
+        callout(
+          "commonMistake",
+          "विद्यार्थीहरूले प्रायः $n(A)$ र $n_o(A)$ लाई एउटै ठान्छन्। सम्झनुहोस्: $n(A)$ भित्र साझा भाग $n(A\\cap B)$ पनि जोडिएको हुन्छ, अर्थात् $n(A) = n_o(A) + n(A\\cap B)$।",
+        ),
+        quickCheck(
+          "माथिको भेन-चित्रअनुसार समूह $B$ को जम्मा सङ्ख्या $n(B)$ र फरक $n(B - A)$ क्रमशः कति हुन् ?",
+          [
+            { id: "a", text: "$n(B) = 7,\\ n(B - A) = 13$" },
+            { id: "b", text: "$n(B) = 13,\\ n(B - A) = 7$" },
+            { id: "c", text: "$n(B) = 13,\\ n(B - A) = 6$" },
+          ],
+          "b",
+          "समूह $B$ मा मात्र पर्ने $n(B - A) = n_o(B) = 7$ हो र पूरै $n(B) = 7 + 6 = 13$ हो।",
+          "$B$ वृत्तको भित्र रहेका दुवै अङ्क ($7$ र $6$) जोड्दा $n(B)$ आउँछ।",
+        ),
+      ],
+      en: [
+        p(
+          "In a {{Venn Diagram|भेन-चित्र}}, a rectangle represents the universal set $U$ and circles represent subsets $A$ and $B$. Two overlapping sets partition the universe into 4 disjoint regions: $n_o(A)$, $n(A\\cap B)$, $n_o(B)$, and $n(\\overline{A\\cup B})$.",
+        ),
+        formulaCard(
+          "Disjoint Venn Regions & Set Identities",
+          "n(U) = n_o(A) + n(A\\cap B) + n_o(B) + n(\\overline{A\\cup B})",
+          [
+            { symbol: "n_o(A) = n(A - B)", meaning: "Elements belonging strictly to A only" },
+            { symbol: "n(A \\cap B)", meaning: "Elements common to both A and B" },
+            { symbol: "n(\\overline{A\\cup B})", meaning: "Elements in U outside both A and B" },
+          ],
+          "Always sum disjoint regions from inside out so overlaps are never counted twice.",
+        ),
+        table(
+          ["Notation", "Meaning", "Venn Region"],
+          [
+            ["$A \\cup B$", "Union: in $A$ or $B$ (at least one)", "Entire area of both circles"],
+            ["$A \\cap B$", "Intersection: in both $A$ and $B$", "Central lens where circles overlap"],
+            ["$A - B$ ($A_o$)", "Difference: in $A$ only", "Left crescent excluding $A\\cap B$"],
+            [
+              "$\\overline{A\\cup B}$",
+              "Complement of union: neither $A$ nor $B$",
+              "Rectangle outside both circles",
+            ],
+          ],
+          "Standard Two-Set Venn Regions",
+        ),
+        diagram(
+          {
+            kind: "venn2",
+            universalLabel: "U = 40",
+            aLabel: "Set A",
+            bLabel: "Set B",
+            onlyA: "14",
+            both: "6",
+            onlyB: "7",
+            outside: "13",
+          },
+          "Interactive Venn Diagram: Tap Any Disjoint Region",
+          "Here $n_o(A) = 14$, $n(A\\cap B) = 6$, $n_o(B) = 7$, and $n(\\overline{A\\cup B}) = 13$ add up to $n(U) = 40$.",
+        ),
+        callout(
+          "commonMistake",
+          "Do not confuse $n(A)$ with $n_o(A)$: the full circle $n(A)$ already includes the overlap $n(A\\cap B)$, so $n(A) = n_o(A) + n(A\\cap B)$.",
+        ),
+        quickCheck(
+          "From the Venn diagram above, what are $n(B)$ and $n(B - A)$ respectively?",
+          [
+            { id: "a", text: "$n(B) = 7,\\ n(B - A) = 13$" },
+            { id: "b", text: "$n(B) = 13,\\ n(B - A) = 7$" },
+            { id: "c", text: "$n(B) = 13,\\ n(B - A) = 6$" },
+          ],
+          "b",
+          "$n(B - A) = n_o(B) = 7$ is the crescent of $B$ alone, while the complete circle is $n(B) = 7 + 6 = 13$.",
+          "Add both numbers inside circle $B$ to get $n(B)$.",
+        ),
+      ],
+    },
+  });
+
+  await pub("compulsory-mathematics-sets-venn-diagrams", "note", {
+    kind: "note",
+    questionType: null,
+    answer: null,
+    meta: { title: "SEE Math 01 Formula Sheet: Venn Diagrams & Disjoint Regions" },
+    body: {
+      ne: [
+        table(
+          ["सम्बन्ध", "सूत्र", "प्रयोग"],
+          [
+            [
+              "असङ्गत क्षेत्र जोड",
+              "$n(U) = n_o(A) + n(A\\cap B) + n_o(B) + n(\\overline{A\\cup B})$",
+              "सबै ४ क्षेत्रको योगफल",
+            ],
+            ["समूह $A$ मात्र", "$n_o(A) = n(A) - n(A\\cap B)$", "साझा भाग हटाउँदा"],
+            [
+              "डि मोर्गन नियम १",
+              "$\\overline{A\\cup B} = \\overline{A} \\cap \\overline{B}$",
+              "कुनैमा पनि नपर्ने भाग",
+            ],
+            [
+              "डि मोर्गन नियम २",
+              "$\\overline{A\\cap B} = \\overline{A} \\cup \\overline{B}$",
+              "दुवैमा सँगै नपर्ने भाग",
+            ],
+          ],
+          "भेन-चित्र र डि मोर्गनका सूत्रहरू",
+        ),
+      ],
+      en: [
+        table(
+          ["Relation", "Formula", "Use Case"],
+          [
+            [
+              "Total Universe",
+              "$n(U) = n_o(A) + n(A\\cap B) + n_o(B) + n(\\overline{A\\cup B})$",
+              "Checks all 4 disjoint counts",
+            ],
+            ["Only A", "$n_o(A) = n(A) - n(A\\cap B)$", "Subtracts overlap from full set"],
+            [
+              "De Morgan I",
+              "$\\overline{A\\cup B} = \\overline{A} \\cap \\overline{B}$",
+              "Complement of union",
+            ],
+            [
+              "De Morgan II",
+              "$\\overline{A\\cap B} = \\overline{A} \\cup \\overline{B}$",
+              "Complement of intersection",
+            ],
+          ],
+          "Venn Diagram & De Morgan Reference",
+        ),
+      ],
+    },
+  });
+
+  await pub("compulsory-mathematics-sets-venn-diagrams", "example", {
+    kind: "lesson",
+    questionType: null,
+    answer: null,
+    meta: { title: "SEE Math 01 Example: Shading & Counting Disjoint Venn Regions" },
+    body: {
+      ne: [
+        p(
+          "यदि $U = \\{1, 2, 3, \\dots, 12\\}$, $A = \\{2, 4, 6, 8, 10\\}$ र $B = \\{3, 6, 9, 12\\}$ भए $n_o(A)$, $n(A\\cap B)$, $n_o(B)$ र $n(\\overline{A\\cup B})$ पत्ता लगाउनुहोस्।",
+        ),
+        step(1, "साझा समूह $A\\cap B = \\{6\\}$ भएकाले $n(A\\cap B) = 1$ हुन्छ।"),
+        step(
+          2,
+          "$A - B = \\{2, 4, 8, 10\\}$ र $B - A = \\{3, 9, 12\\}$ भएकाले $n_o(A) = 4$ तथा $n_o(B) = 3$।",
+        ),
+        step(3, "युनियनको सङ्ख्या $n(A\\cup B) = 4 + 1 + 3 = 8$ हुन्छ।"),
+        step(
+          4,
+          "बाहिरी पूरक $\\overline{A\\cup B} = \\{1, 5, 7, 11\\}$ भएकाले $n(\\overline{A\\cup B}) = 12 - 8 = 4$।",
+        ),
+      ],
+      en: [
+        p(
+          "Given $U = \\{1, 2, 3, \\dots, 12\\}$, $A = \\{2, 4, 6, 8, 10\\}$, and $B = \\{3, 6, 9, 12\\}$, find $n_o(A)$, $n(A\\cap B)$, $n_o(B)$, and $n(\\overline{A\\cup B})$.",
+        ),
+        step(1, "Find the intersection first: $A\\cap B = \\{6\\}$, so $n(A\\cap B) = 1$."),
+        step(
+          2,
+          "Subtract the intersection: $A - B = \\{2, 4, 8, 10\\} \\implies n_o(A) = 4$, and $B - A = \\{3, 9, 12\\} \\implies n_o(B) = 3$.",
+        ),
+        step(3, "Compute the union: $n(A\\cup B) = 4 + 1 + 3 = 8$."),
+        step(
+          4,
+          "Find the outside region: $\\overline{A\\cup B} = \\{1, 5, 7, 11\\}$, so $n(\\overline{A\\cup B}) = 12 - 8 = 4$.",
+        ),
+      ],
+    },
+  });
+
+  await pub("compulsory-mathematics-sets-venn-diagrams", "practice", {
+    kind: "question",
+    questionType: "mcq",
+    meta: {
+      title: "SEE Math 01 Practice: Venn Diagram Disjoint Regions MCQ",
+      marks: 1,
+      difficulty: 2,
+      tags: ["see-maths", "sets", "venn-diagram"],
+    },
+    body: {
+      ne: [
+        p(
+          "एक भेन-चित्रमा $n(U) = 40$, $n_o(A) = 12$, $n(A\\cap B) = 6$ र $n(\\overline{A\\cup B}) = 7$ भए $n(B)$ को मान कति हुन्छ ?",
+        ),
+      ],
+      en: [
+        p(
+          "In a Venn diagram with $n(U) = 40$, $n_o(A) = 12$, $n(A\\cap B) = 6$, and $n(\\overline{A\\cup B}) = 7$, what is $n(B)$?",
+        ),
+      ],
+      options: [
+        opt("a", "$15$", "$15$"),
+        opt("b", "$21$", "$21$"),
+        opt("c", "$18$", "$18$"),
+        opt("d", "$27$", "$27$"),
+      ],
+    },
+    answer: {
+      type: "mcq",
+      correct: "b",
+      whyWrong: whyWrong({
+        a: {
+          ne: "$15$ त केवल $B$ मात्र ($n_o(B)$) हो; पूरै $n(B)$ का लागि साझा $6$ जोड्नुपर्छ।",
+          en: "$15$ is only $n_o(B)$; add the intersection $6$ to get the full set $n(B)$.",
+        },
+        c: {
+          ne: "$18$ त समूह $A$ को कुल सङ्ख्या ($12 + 6$) हो।",
+          en: "$18$ is $n(A) = 12 + 6$, not $n(B)$.",
+        },
+        d: {
+          ne: "$40 - 13$ ले बाहिरी $7$ र साझा $6$ लाई सही हिसाब गर्दैन।",
+          en: "$27$ incorrectly subtracts only $n_o(A)$ or leaves out the outside elements.",
+        },
+      }),
+      explanation: {
+        ne: [
+          p(
+            "$n(A\\cup B) = 40 - 7 = 33$ र $n_o(B) = 33 - (12 + 6) = 15$। त्यसैले $n(B) = n_o(B) + n(A\\cap B) = 15 + 6 = 21$।",
+          ),
+        ],
+        en: [p("$n(A\\cup B) = 40 - 7 = 33$, so $n_o(B) = 33 - (12 + 6) = 15$. Thus $n(B) = 15 + 6 = 21$.")],
+      },
+    },
+  });
+
+  await pub("compulsory-mathematics-sets-two-sets", "lesson", {
+    kind: "lesson",
+    questionType: null,
+    answer: null,
+    meta: { title: "SEE Math 01 Lesson: Cardinality & Word Problems with Two Sets" },
+    body: {
+      ne: [
+        p(
+          "दैनिक सर्वेक्षणमा आधारित दुई समूहका शब्द समस्याहरू (जस्तै चिया/कफी वा फुटबल/भलिबल मन पराउने विद्यार्थी) हल गर्न {{गणना सूत्र|Cardinality Formula}} र प्रतिशत मोडल प्रयोग गरिन्छ।",
+        ),
+        formulaCard(
+          "दुई समूहको गणना र प्रतिशत सूत्र",
+          "n(A\\cup B) = n(A) + n(B) - n(A\\cap B)",
+          [
+            { symbol: "n(U) = 100\\%", meaning: "प्रतिशत प्रश्नमा कुल सर्वव्यापक समूह" },
+            { symbol: "n(A\\cap B)", meaning: "दुवै मन पराउने साझा सङ्ख्या (बीचको भाग)" },
+            { symbol: "n_o(A) + n_o(B)", meaning: "ठ्याक्कै एउटा मात्र मन पराउने सङ्ख्या" },
+          ],
+          "साझा सङ्ख्या वा प्रतिशत दिएको खण्डमा दुई समूहको सर्भे प्रश्न हल गर्न प्रयोग गर्नुहोस्।",
+        ),
+        diagram(
+          {
+            kind: "venn2",
+            universalLabel: "U = 100%",
+            aLabel: "फुटबल (65%)",
+            bLabel: "क्रिकेट (50%)",
+            onlyA: "40%",
+            both: "25%",
+            onlyB: "25%",
+            outside: "10%",
+          },
+          "दुई समूह प्रतिशत मोडल: $65\\% + 50\\% - 90\\% = 25\\%$ दुवै",
+          "१०% बाहिर हुँदा $n(F\\cup C) = 90\\%$, त्यसैले दुवै खेल्ने $25\\%$ हुन्छन्।",
+        ),
+        callout(
+          "commonMistake",
+          "'केवल फुटबल खेल्ने' ($n_o(F)$) र 'फुटबल खेल्ने' ($n(F)$) फरक कुरा हुन्। शब्द समस्यामा 'मात्र (only)' शब्द ध्यान दिएर पढ्नुहोस्।",
+        ),
+        quickCheck(
+          "कुनै सर्वेक्षणमा ६५% ले फुटबल, ५०% ले क्रिकेट र १०% ले कुनै पनि खेल मन पराएनन् भने कति प्रतिशतले दुवै खेल मन पराए ?",
+          [
+            { id: "a", text: "$15\\%$" },
+            { id: "b", text: "$25\\%$" },
+            { id: "c", text: "$90\\%$" },
+          ],
+          "b",
+          "$n(F\\cup C) = 100\\% - 10\\% = 90\\%$ भएकाले $n(F\\cap C) = 65\\% + 50\\% - 90\\% = 25\\%$ हुन्छ।",
+          "पहिला $100\\%$ बाट बाहिरी $10\\%$ घटाई $n(F\\cup C)$ निकाल्नुहोस्।",
+        ),
+      ],
+      en: [
+        p(
+          "Word problems involving two overlapping categories (such as Tea vs. Coffee or Football vs. Cricket surveys) are solved systematically using the {{Two-Set Cardinality Formula|दुई समूहको गणना सूत्र}} and percentage conversion.",
+        ),
+        formulaCard(
+          "Two-Set Cardinality & Percentage Model",
+          "n(A\\cup B) = n(A) + n(B) - n(A\\cap B)",
+          [
+            { symbol: "n(U) = 100\\%", meaning: "Total universal set in percentage problems" },
+            { symbol: "n(A\\cap B)", meaning: "Elements belonging to both categories" },
+            { symbol: "n_o(A) + n_o(B)", meaning: "Elements in exactly one category" },
+          ],
+          "Equate the 'neither' percentage to the given count when total U is unknown.",
+        ),
+        diagram(
+          {
+            kind: "venn2",
+            universalLabel: "U = 100%",
+            aLabel: "Football (65%)",
+            bLabel: "Cricket (50%)",
+            onlyA: "40%",
+            both: "25%",
+            onlyB: "25%",
+            outside: "10%",
+          },
+          "Two-Set Percentage Venn Model (10% Outside -> 25% Overlap)",
+          "With 10% liking neither, $n(F\\cup C) = 90\\%$, leaving $65\\% + 50\\% - 90\\% = 25\\%$ in both.",
+        ),
+        callout(
+          "commonMistake",
+          "Pay close attention to the word 'only': '65% play football' gives $n(F)$, whereas '40% play football only' gives $n_o(F) = n(F) - n(F\\cap C)$.",
+        ),
+        quickCheck(
+          "In a survey, 65% like Football, 50% like Cricket, and 10% like neither. What percentage like both sports?",
+          [
+            { id: "a", text: "$15\\%$" },
+            { id: "b", text: "$25\\%$" },
+            { id: "c", text: "$90\\%$" },
+          ],
+          "b",
+          "$n(F\\cup C) = 100\\% - 10\\% = 90\\%$, so $n(F\\cap C) = 65\\% + 50\\% - 90\\% = 25\\%$.",
+          "Subtract the 10% 'neither' from 100% first to find the union.",
+        ),
+      ],
+    },
+  });
+
+  await pub("compulsory-mathematics-sets-two-sets", "note", {
+    kind: "note",
+    questionType: null,
+    answer: null,
+    meta: { title: "SEE Math 01 Formula Sheet: Two-Set Cardinality & Percentage Rules" },
+    body: {
+      ne: [
+        table(
+          ["प्रकार", "मुख्य समीकरण", "विशेष ध्यान"],
+          [
+            ["सामान्य गणना", "$n(A\\cup B) = n(A) + n(B) - n(A\\cap B)$", "साझा भाग एक पटक घटाइन्छ"],
+            ["केवल $A$ को आधारमा", "$n(A\\cup B) = n_o(A) + n(B)$", "बायाँ अर्धचन्द्र + पूरै $B$"],
+            [
+              "अधिकतम र न्यूनतम मान",
+              "अधिकतम $n(A\\cap B) = \\min(n(A), n(B))$",
+              "न्यूनतम साझा $\\max(0, n(A)+n(B)-n(U))$",
+            ],
+            [
+              "कुल विद्यार्थी निकाल्न",
+              "$\\%\\text{ बाहिर} \\times n(U) = n(\\overline{A\\cup B})$",
+              "$10\\%$ बाहिर = $20$ भए $n(U)=200$",
+            ],
+          ],
+          "दुई समूहका प्रश्न हल गर्ने मुख्य सूत्रहरू",
+        ),
+      ],
+      en: [
+        table(
+          ["Case", "Key Identity", "Exam Tip"],
+          [
+            ["Standard Union", "$n(A\\cup B) = n(A) + n(B) - n(A\\cap B)$", "Overlap is subtracted once"],
+            ["Asymmetric Form", "$n(A\\cup B) = n_o(A) + n(B)$", "Left crescent + full set B"],
+            [
+              "Bounds on Overlap",
+              "$\\max(0, n(A)+n(B)-n(U)) \\le n(A\\cap B) \\le \\min(n(A), n(B))$",
+              "Used in extreme-value MCQs",
+            ],
+            [
+              "Finding Unknown $n(U)$",
+              "$n(U) = \\frac{n(\\overline{A\\cup B})}{100\\% - \\%\\text{ in }(A\\cup B)}$",
+              "Convert 'neither' % to count",
+            ],
+          ],
+          "Two-Set Problem-Solving Formulas",
+        ),
+      ],
+    },
+  });
+
+  await pub("compulsory-mathematics-sets-two-sets", "example", {
+    kind: "lesson",
+    questionType: null,
+    answer: null,
+    meta: { title: "SEE Math 01 Example: Two-Set Percentage Survey (Tea & Coffee)" },
+    body: {
+      ne: [
+        p(
+          "एक विद्यालयका विद्यार्थीहरूको सर्वेक्षणमा ६०% ले चिया ($T$), ५५% ले कफी ($C$), २५% ले दुवै मन पराउँछन् र २० जनाले दुवैमध्ये कुनै पनि मन पराउँदैनन्। जम्मा विद्यार्थी सङ्ख्या $n(U)$ र चिया मात्र मन पराउने सङ्ख्या पत्ता लगाउनुहोस्।",
+        ),
+        step(1, "$n(T\\cup C) = 60\\% + 55\\% - 25\\% = 90\\%$।"),
+        step(2, "कुनै पनि मन नपराउने = $100\\% - 90\\% = 10\\%$।"),
+        step(3, "प्रश्नानुसार $n(U)$ को $10\\% = 20 \\implies n(U) = \\frac{20 \\times 100}{10} = 200$ जना।"),
+        step(4, "चिया मात्र मन पराउने = $60\\% - 25\\% = 35\\%$, अर्थात् $200$ को $35\\% = 70$ जना।"),
+      ],
+      en: [
+        p(
+          "In a school survey, 60% of students like Tea ($T$), 55% like Coffee ($C$), 25% like both, and 20 students like neither. Find the total number of students $n(U)$ and the number who like Tea only.",
+        ),
+        step(1, "Find union percentage: $n(T\\cup C) = 60\\% + 55\\% - 25\\% = 90\\%$."),
+        step(2, "Find 'neither' percentage: $n(\\overline{T\\cup C}) = 100\\% - 90\\% = 10\\%$."),
+        step(
+          3,
+          "Equate to the given count: $10\\%$ of $n(U) = 20 \\implies n(U) = \\frac{20 \\times 100}{10} = 200$ students.",
+        ),
+        step(4, "Tea only = $60\\% - 25\\% = 35\\%$ of $200 = 0.35 \\times 200 = 70$ students."),
+      ],
+    },
+  });
+
+  await pub("compulsory-mathematics-sets-two-sets", "practice", {
+    kind: "question",
+    questionType: "mcq",
+    meta: {
+      title: "SEE Math 01 Practice: Two-Set Percentage Survey MCQ",
+      marks: 1,
+      difficulty: 3,
+      tags: ["see-maths", "sets", "two-sets"],
+    },
+    body: {
+      ne: [
+        p(
+          "८० जना विद्यार्थीमध्ये ५० जनाले बास्केटबल, ४० जनाले भलिबल खेल्छन् र १० जनाले दुवैमध्ये कुनै खेल खेल्दैनन् भने कति जनाले बास्केटबल मात्र ($n_o(B)$) खेल्छन् ?",
+        ),
+      ],
+      en: [
+        p(
+          "Out of 80 students, 50 play basketball, 40 play volleyball, and 10 play neither. How many students play basketball only ($n_o(B)$)?",
+        ),
+      ],
+      options: [
+        opt("a", "$20$ जना", "$20$ students"),
+        opt("b", "$10$ जना", "$10$ students"),
+        opt("c", "$30$ जना", "$30$ students"),
+        opt("d", "$50$ जना", "$50$ students"),
+      ],
+    },
+    answer: {
+      type: "mcq",
+      correct: "c",
+      whyWrong: whyWrong({
+        a: {
+          ne: "$20$ त दुवै खेल खेल्ने विद्यार्थीको सङ्ख्या $n(B\\cap V)$ हो।",
+          en: "$20$ is the overlap $n(B\\cap V)$ who play both sports.",
+        },
+        b: {
+          ne: "$10$ कुनै पनि खेल नखेल्ने विद्यार्थी हुन्।",
+          en: "$10$ is the count of students playing neither sport.",
+        },
+        d: {
+          ne: "$50$ जम्मा बास्केटबल खेल्ने हुन्; यहाँ 'बास्केटबल मात्र' सोधिएको छ।",
+          en: "$50$ is total basketball players $n(B)$; the question asks for basketball only.",
+        },
+      }),
+      explanation: {
+        ne: [
+          p(
+            "$n(B\\cup V) = 80 - 10 = 70$ र दुवै खेल्ने $n(B\\cap V) = 50 + 40 - 70 = 20$। त्यसैले बास्केटबल मात्र $n_o(B) = 50 - 20 = 30$ जना।",
+          ),
+        ],
+        en: [
+          p(
+            "$n(B\\cup V) = 80 - 10 = 70$, so $n(B\\cap V) = 50 + 40 - 70 = 20$. Hence $n_o(B) = 50 - 20 = 30$.",
+          ),
+        ],
+      },
+    },
+  });
+
   // ── Ch 1: Sets (3-set inclusion-exclusion upgrading existing demo chapter) ──
   await pub("compulsory-mathematics-sets-three-sets", "lesson", {
     kind: "lesson",

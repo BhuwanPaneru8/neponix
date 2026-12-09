@@ -144,6 +144,7 @@ import { seedWave29NebDeepBank } from "./curriculum/wave29-neb-deep-bank.js";
 import { seedWave30SeeCoreDeepBank } from "./curriculum/wave30-see-core-deep-bank.js";
 import { seedWave31EntranceMasteryBank } from "./curriculum/wave31-entrance-mastery-bank.js";
 import { seedWave32CapstoneBank } from "./curriculum/wave32-master-capstone-bank.js";
+import { seedWave33MediumHardCoreBank } from "./curriculum/wave33-medium-hard-core-bank.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
@@ -809,6 +810,15 @@ try {
     class11.nodes,
     class12.nodes,
     openSyllabi.entrance.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedWave33MediumHardCoreBank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    class11.nodes,
+    class12.nodes,
     stats,
     existingTitles,
   );
