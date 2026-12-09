@@ -1,5 +1,9 @@
 import { bandOf, hasContent, submitProblems } from "@elearning/contracts";
 import { describe, expect, it } from "vitest";
+import {
+  NEB_CLASS_11_EXTRA_NODES,
+  NEB_CLASS_12_EXTRA_NODES,
+} from "../src/scripts/curriculum/neb-extra-subjects.js";
 import { CLASS_11_NODES, CLASS_12_NODES } from "../src/scripts/curriculum/neb-syllabus.js";
 import { ENTRANCE_NODES } from "../src/scripts/curriculum/open-tracks-syllabus.js";
 import { type BankQuestionSpec, toCreateItem } from "../src/scripts/curriculum/question-bank-helper.js";
@@ -38,6 +42,11 @@ import {
   WAVE37_NEB11_QUESTIONS,
   WAVE37_NEB12_QUESTIONS,
 } from "../src/scripts/curriculum/wave37-neb-management-bio-cs-bank.js";
+import {
+  WAVE38_NEB11_HUM_MGMT_QUESTIONS,
+  WAVE38_NEB12_HUM_MGMT_QUESTIONS,
+  WAVE38_SEE_HUMANITIES_QUESTIONS,
+} from "../src/scripts/curriculum/wave38-see-neb-humanities-mgmt-bank.js";
 
 function validateBank(
   name: string,
@@ -85,11 +94,11 @@ function validateBank(
 }
 
 describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, D-143, D-144)", () => {
-  it("validates Wave 24 SEE through Wave 37 NEB Bio/CS/Acc/Eco question banks (640 MCQs)", () => {
+  it("validates Wave 24 SEE through Wave 38 Humanities/Mgmt question banks (720 MCQs)", () => {
     const seeCodes = new Set(SEE_SYLLABUS_NODES.map((n) => n.code));
     const entranceCodes = new Set(ENTRANCE_NODES.map((n) => n.code));
-    const neb11Codes = new Set(CLASS_11_NODES.map((n) => n.code));
-    const neb12Codes = new Set(CLASS_12_NODES.map((n) => n.code));
+    const neb11Codes = new Set([...CLASS_11_NODES, ...NEB_CLASS_11_EXTRA_NODES].map((n) => n.code));
+    const neb12Codes = new Set([...CLASS_12_NODES, ...NEB_CLASS_12_EXTRA_NODES].map((n) => n.code));
     const seenTitles = new Set<string>();
 
     validateBank("Wave 24 SEE", WAVE24_SEE_QUESTIONS, 48, 12, 8, seeCodes, seenTitles);
@@ -146,6 +155,33 @@ describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, 
     validateBank("Wave 35 NEB 12 STEM", WAVE35_NEB12_STEM_QUESTIONS, 24, 4, 6, neb12Codes, seenTitles);
     validateBank("Wave 37 NEB 11 Bio/CS/Acc/Eco", WAVE37_NEB11_QUESTIONS, 32, 4, 8, neb11Codes, seenTitles);
     validateBank("Wave 37 NEB 12 Bio/CS/Acc/Eco", WAVE37_NEB12_QUESTIONS, 32, 4, 8, neb12Codes, seenTitles);
-    expect(seenTitles.size).toBe(640);
+    validateBank(
+      "Wave 38 SEE Humanities/Mgmt",
+      WAVE38_SEE_HUMANITIES_QUESTIONS,
+      32,
+      4,
+      8,
+      seeCodes,
+      seenTitles,
+    );
+    validateBank(
+      "Wave 38 NEB 11 Hum/Mgmt",
+      WAVE38_NEB11_HUM_MGMT_QUESTIONS,
+      24,
+      4,
+      6,
+      neb11Codes,
+      seenTitles,
+    );
+    validateBank(
+      "Wave 38 NEB 12 Hum/Mgmt",
+      WAVE38_NEB12_HUM_MGMT_QUESTIONS,
+      24,
+      4,
+      6,
+      neb12Codes,
+      seenTitles,
+    );
+    expect(seenTitles.size).toBe(720);
   });
 });
