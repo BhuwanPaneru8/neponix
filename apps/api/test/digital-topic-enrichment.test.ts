@@ -6,6 +6,7 @@ import { NEB11_WAVE6_TOPICS, NEB12_WAVE6_TOPICS } from "../src/scripts/curriculu
 import { NEB11_BUSINESS_TOPICS } from "../src/scripts/curriculum/neb11-business-topics.js";
 import { NEB11_CORE_TOPICS } from "../src/scripts/curriculum/neb11-core-topics.js";
 import { NEB11_REMAINING_TOPICS } from "../src/scripts/curriculum/neb11-remaining-topics.js";
+import { NEB12_BUSINESS_TOPICS } from "../src/scripts/curriculum/neb12-business-topics.js";
 import { NEB12_CORE_TOPICS } from "../src/scripts/curriculum/neb12-core-topics.js";
 import { NEB12_REMAINING_TOPICS } from "../src/scripts/curriculum/neb12-remaining-topics.js";
 import { OPEN_ENGLISH_TOPICS } from "../src/scripts/curriculum/open-english-topics.js";
@@ -40,6 +41,7 @@ const ALL_TOPIC_BANKS: ReadonlyArray<{ name: string; topics: readonly DigitalTop
   { name: "NEB 11 Core", topics: NEB11_CORE_TOPICS },
   { name: "NEB 11 Business Studies", topics: NEB11_BUSINESS_TOPICS },
   { name: "NEB 12 Core", topics: NEB12_CORE_TOPICS },
+  { name: "NEB 12 Business Studies", topics: NEB12_BUSINESS_TOPICS },
   { name: "NEB 11 Remaining", topics: NEB11_REMAINING_TOPICS },
   { name: "NEB 12 Remaining", topics: NEB12_REMAINING_TOPICS },
   { name: "NEB 11 Wave 5", topics: NEB11_WAVE5_TOPICS },

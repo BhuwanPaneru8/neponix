@@ -30,6 +30,10 @@ import {
   WAVE33_SEE_THIN_QUESTIONS,
 } from "../src/scripts/curriculum/wave33-medium-hard-core-bank.js";
 import { WAVE34_ENTRANCE_HARD_QUESTIONS } from "../src/scripts/curriculum/wave34-entrance-hard-bank.js";
+import {
+  WAVE35_NEB11_STEM_QUESTIONS,
+  WAVE35_NEB12_STEM_QUESTIONS,
+} from "../src/scripts/curriculum/wave35-neb-stem-hard-bank.js";
 
 function validateBank(
   name: string,
@@ -77,7 +81,7 @@ function validateBank(
 }
 
 describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, D-143, D-144)", () => {
-  it("validates Wave 24 SEE through Wave 34 Entrance Hard question banks (528 MCQs)", () => {
+  it("validates Wave 24 SEE through Wave 35 NEB STEM Hard question banks (576 MCQs)", () => {
     const seeCodes = new Set(SEE_SYLLABUS_NODES.map((n) => n.code));
     const entranceCodes = new Set(ENTRANCE_NODES.map((n) => n.code));
     const neb11Codes = new Set(CLASS_11_NODES.map((n) => n.code));
@@ -134,6 +138,8 @@ describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, 
       entranceCodes,
       seenTitles,
     );
-    expect(seenTitles.size).toBe(528);
+    validateBank("Wave 35 NEB 11 STEM", WAVE35_NEB11_STEM_QUESTIONS, 24, 4, 6, neb11Codes, seenTitles);
+    validateBank("Wave 35 NEB 12 STEM", WAVE35_NEB12_STEM_QUESTIONS, 24, 4, 6, neb12Codes, seenTitles);
+    expect(seenTitles.size).toBe(576);
   });
 });

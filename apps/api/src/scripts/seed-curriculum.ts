@@ -19,6 +19,7 @@ import { seedNeb11Wave6Topics, seedNeb12Wave6Topics } from "./curriculum/neb-wav
 import { seedNeb11BusinessTopics } from "./curriculum/neb11-business-topics.js";
 import { seedNeb11CoreTopics } from "./curriculum/neb11-core-topics.js";
 import { seedNeb11RemainingTopics } from "./curriculum/neb11-remaining-topics.js";
+import { seedNeb12BusinessTopics } from "./curriculum/neb12-business-topics.js";
 import { seedNeb12CoreTopics } from "./curriculum/neb12-core-topics.js";
 import { seedNeb12RemainingTopics } from "./curriculum/neb12-remaining-topics.js";
 import {
@@ -147,6 +148,7 @@ import { seedWave31EntranceMasteryBank } from "./curriculum/wave31-entrance-mast
 import { seedWave32CapstoneBank } from "./curriculum/wave32-master-capstone-bank.js";
 import { seedWave33MediumHardCoreBank } from "./curriculum/wave33-medium-hard-core-bank.js";
 import { seedWave34EntranceHardBank } from "./curriculum/wave34-entrance-hard-bank.js";
+import { seedWave35NebStemHardBank } from "./curriculum/wave35-neb-stem-hard-bank.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
@@ -651,6 +653,15 @@ try {
     stats,
     existingTitles,
   );
+  await seedNeb12BusinessTopics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
   await seedNebMocks(
     academics,
     assessment,
@@ -834,6 +845,7 @@ try {
     existingTitles,
   );
   await seedWave34EntranceHardBank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave35NebStemHardBank(content, people, class11.nodes, class12.nodes, stats, existingTitles);
   await seedOpenMocks(academics, assessment, people, openSyllabi, stats, existingTitles);
   const bachelorTrack = await seedBachelorCareerTrack(academics, content, people, stats, existingTitles);
   await seedBachelorWave13Topics(
