@@ -160,6 +160,8 @@ import { seedWave39EntranceSet2Bank } from "./curriculum/wave39-entrance-set2-ba
 import { seedWave39EntranceSet2Mocks } from "./curriculum/wave39-entrance-set2-mocks.js";
 import { seedWave40BoardSet2Mocks } from "./curriculum/wave40-board-set2-mocks.js";
 import { seedWave40SeeNebDeep100Bank } from "./curriculum/wave40-see-neb-deep-100-bank.js";
+import { seedWave41Milestone100Mocks } from "./curriculum/wave41-milestone-100-mocks.js";
+import { seedWave41Milestone1000Bank } from "./curriculum/wave41-milestone-1000-bank.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
@@ -895,6 +897,16 @@ try {
     stats,
     existingTitles,
   );
+  await seedWave41Milestone1000Bank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    class11.nodes,
+    class12.nodes,
+    openSyllabi.entrance.nodes,
+    stats,
+    existingTitles,
+  );
   await seedOpenMocks(academics, assessment, people, openSyllabi, stats, existingTitles);
   const bachelorTrack = await seedBachelorCareerTrack(academics, content, people, stats, existingTitles);
   await seedBachelorWave13Topics(
@@ -1036,6 +1048,17 @@ try {
   );
   await seedWave39EntranceSet2Mocks(academics, assessment, people, openSyllabi, stats, existingTitles);
   await seedWave40BoardSet2Mocks(
+    academics,
+    assessment,
+    people,
+    seeSyllabus,
+    class11,
+    class12,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
+  await seedWave41Milestone100Mocks(
     academics,
     assessment,
     people,
