@@ -1,5 +1,5 @@
 import type { DigitalTopicSpec } from "./helpers.js";
-import { callout, list, m, opt, p, step, whyWrong } from "./helpers.js";
+import { callout, diagram, formulaCard, list, m, opt, p, quickCheck, step, whyWrong } from "./helpers.js";
 
 export const SEE_MATHS_TOPICS_PART2: DigitalTopicSpec[] = [
   // ── Ch 9: Indices ──────────────────────────────────────────────────────────
@@ -11,14 +11,48 @@ export const SEE_MATHS_TOPICS_PART2: DigitalTopicSpec[] = [
     prefix: "SEE Math Ch9: Laws of Indices",
     lessonNe: [
       p("{{घाताङ्क|Indices}} का मूल नियमहरूले ठूला घात भएका बीजीय व्यञ्जकलाई सरल बनाउँछन्:"),
-      m(
-        "a^m \\cdot a^n = a^{m+n}, \\quad \\frac{a^m}{a^n} = a^{m-n}, \\quad (a^m)^n = a^{mn}, \\quad a^0 = 1\\;(a\\neq 0), \\quad a^{-m} = \\frac{1}{a^m}",
+      formulaCard(
+        "घाताङ्कका मुख्य नियमहरू (Laws of Indices)",
+        "a^m \\cdot a^n = a^{m+n}, \\quad \\frac{a^m}{a^n} = a^{m-n}, \\quad (a^m)^n = a^{mn}, \\quad a^0 = 1\\;(a\\neq 0)",
+        [
+          { symbol: "a⁻ᵐ = 1/aᵐ", meaning: "ऋणात्मक घातको व्युत्क्रम नियम" },
+          { symbol: "a^(1/n) = ⁿ√a", meaning: "भिन्नात्मक मूल रूप" },
+        ],
+        "पहिले संयुक्त आधारहरू (जस्तै 4 = 2², 27 = 3³) लाई अभाज्य आधारमा बदल्नुहोस्।",
+      ),
+      quickCheck(
+        "यदि $a \\neq 0$ छ भने $5a^0 + (5a)^0$ को मान कति हुन्छ ?",
+        [
+          { id: "a", text: "$2$" },
+          { id: "b", text: "$6$" },
+          { id: "c", text: "$0$" },
+          { id: "d", text: "$1$" },
+        ],
+        "b",
+        "$5a^0 = 5 \\times 1 = 5$ र $(5a)^0 = 1$, अतः योगफल $5 + 1 = 6$।",
       ),
     ],
     lessonEn: [
       p("Core exponent identities simplify algebraic powers and $n$-th roots ($a^{1/n} = \\sqrt[n]{a}$):"),
-      m(
-        "a^m \\cdot a^n = a^{m+n}, \\quad \\frac{a^m}{a^n} = a^{m-n}, \\quad (a^m)^n = a^{mn}, \\quad a^0 = 1\\;(a\\neq 0), \\quad a^{-m} = \\frac{1}{a^m}",
+      formulaCard(
+        "Fundamental Laws of Indices",
+        "a^m \\cdot a^n = a^{m+n}, \\quad \\frac{a^m}{a^n} = a^{m-n}, \\quad (a^m)^n = a^{mn}, \\quad a^0 = 1\\;(a\\neq 0)",
+        [
+          { symbol: "a⁻ᵐ = 1/aᵐ", meaning: "Negative index reciprocal law" },
+          { symbol: "a^(1/n) = ⁿ√a", meaning: "Fractional radical root" },
+        ],
+        "Convert bases to prime powers (e.g., 8 = 2³, 27 = 3³) before adding exponents.",
+      ),
+      quickCheck(
+        "For $a \\neq 0$, evaluate $5a^0 + (5a)^0$.",
+        [
+          { id: "a", text: "$2$" },
+          { id: "b", text: "$6$" },
+          { id: "c", text: "$0$" },
+          { id: "d", text: "$1$" },
+        ],
+        "b",
+        "$5(1) + 1 = 6$ (the exponent $0$ applies only to $a$ in the first term).",
       ),
     ],
     noteNe: [
@@ -409,6 +443,34 @@ export const SEE_MATHS_TOPICS_PART2: DigitalTopicSpec[] = [
         "**समान चापका परिधि कोण:** एउटै चापमा बनेका परिधि कोणहरू बराबर हुन्छन्।",
         "**अर्धवृत्तमा बनेको कोण:** व्यासले परिधिमा सधैँ **$90^\\circ$** कोण बनाउँछ।",
       ]),
+      diagram(
+        {
+          kind: "geometry",
+          shape: "circle",
+          aLabel: "r",
+          bLabel: "जीवा (Chord)",
+        },
+        "वृत्तका मुख्य भागहरू: केन्द्र O, अर्धव्यास (r) र जीवा",
+      ),
+      formulaCard(
+        "वृत्तका मुख्य कोण सम्बन्ध",
+        "\\angle AOB = 2\\angle ACB, \\qquad \\text{अर्धवृत्त कोण} = 90^\\circ",
+        [
+          { symbol: "\\angle AOB", meaning: "केन्द्रीय कोण (Central angle)" },
+          { symbol: "\\angle ACB", meaning: "परिधि कोण (Inscribed angle)" },
+        ],
+        "चाप AB एउटै छ भनी यकिन गरेर मात्र दोब्बर/आधा नियम लगाउनुहोस्।",
+      ),
+      quickCheck(
+        "अर्धवृत्त (Semicircle) भित्र व्यासले परिधिमा बनाउने कोण कति डिग्री हुन्छ ?",
+        [
+          { id: "a", text: "$90^\\circ$" },
+          { id: "b", text: "$180^\\circ$" },
+          { id: "c", text: "$45^\\circ$" },
+        ],
+        "a",
+        "व्यासले केन्द्रमा $180^\\circ$ बनाउने हुनाले परिधि कोण त्यसको आधा अर्थात् $90^\\circ$ हुन्छ।",
+      ),
     ],
     lessonEn: [
       list([
@@ -416,6 +478,34 @@ export const SEE_MATHS_TOPICS_PART2: DigitalTopicSpec[] = [
         "**Same Arc Property:** Inscribed angles subtended by the same arc (in the same segment) are equal.",
         "**Angle in a Semicircle:** Any angle subtended by a diameter on the circumference is **$90^\\circ$**.",
       ]),
+      diagram(
+        {
+          kind: "geometry",
+          shape: "circle",
+          aLabel: "Radius (r)",
+          bLabel: "Chord",
+        },
+        "Circle Anatomy: Centre O, Radius r, and Chord",
+      ),
+      formulaCard(
+        "Central & Inscribed Angle Rules",
+        "\\angle AOB = 2\\angle ACB, \\qquad \\text{Angle in Semicircle} = 90^\\circ",
+        [
+          { symbol: "\\angle AOB", meaning: "Central angle subtended by arc AB" },
+          { symbol: "\\angle ACB", meaning: "Inscribed angle on the same arc AB" },
+        ],
+        "Confirm both angles stand on the exact same arc before doubling or halving.",
+      ),
+      quickCheck(
+        "What is the measure of any angle inscribed inside a semicircle (subtended by a diameter)?",
+        [
+          { id: "a", text: "$90^\\circ$" },
+          { id: "b", text: "$180^\\circ$" },
+          { id: "c", text: "$45^\\circ$" },
+        ],
+        "a",
+        "A diameter forms a straight 180° angle at the centre, so the inscribed angle is half: 90°.",
+      ),
     ],
     noteNe: [p("केन्द्रीय कोण र परिधि कोण एउटै चापमा उभिएको यकिन गर्न चापका दुई छेउबिन्दु $A$ र $B$ हेर्नुहोस्।")],
     noteEn: [p("Match endpoints of the arc carefully so you never mix up major vs minor arc angles.")],
@@ -529,13 +619,61 @@ export const SEE_MATHS_TOPICS_PART2: DigitalTopicSpec[] = [
       m(
         "\\tan\\theta = \\frac{p}{b}, \\qquad \\sin\\theta = \\frac{p}{h}, \\qquad \\cos\\theta = \\frac{b}{h}",
       ),
+      diagram(
+        {
+          kind: "geometry",
+          shape: "rightTriangle",
+          aLabel: "उचाइ (p)",
+          bLabel: "आधार (b)",
+          cLabel: "कर्ण (h)",
+          angleLabel: "θ",
+        },
+        "उचाइ र दूरीको समकोणी त्रिभुज नमुना",
+      ),
+      quickCheck(
+        "यदि टावरको उचाइ $p$ र छाया $b$ बराबर ($p = b$) भए सूर्यको उन्नतांश कोण $\\theta$ कति हुन्छ ?",
+        [
+          { id: "a", text: "$30^\\circ$" },
+          { id: "b", text: "$45^\\circ$" },
+          { id: "c", text: "$60^\\circ$" },
+        ],
+        "b",
+        "$\\tan\\theta = p/b = 1 \\implies \\theta = 45^\\circ$।",
+      ),
     ],
     lessonEn: [
       p(
         "An **Angle of Elevation** tilts *upward* from the observer's horizontal eye line; an **Angle of Depression** tilts *downward*. By alternate interior angles, depression from height equals elevation from ground.",
       ),
-      m(
+      diagram(
+        {
+          kind: "geometry",
+          shape: "rightTriangle",
+          aLabel: "Height (p)",
+          bLabel: "Base (b)",
+          cLabel: "Hypotenuse (h)",
+          angleLabel: "θ",
+        },
+        "Right-Triangle Model for Height & Distance",
+      ),
+      formulaCard(
+        "SEE Standard Tangent Ratios",
         "\\tan 30^\\circ = \\frac{1}{\\sqrt{3}}, \\qquad \\tan 45^\\circ = 1, \\qquad \\tan 60^\\circ = \\sqrt{3}",
+        [
+          { symbol: "p", meaning: "Vertical height opposite angle θ" },
+          { symbol: "b", meaning: "Horizontal ground distance adjacent to θ" },
+        ],
+        "Use tan θ = p / b whenever a problem relates tower height and ground shadow/distance.",
+      ),
+      quickCheck(
+        "When a pole's height equals the length of its shadow ($p = b$), what is the sun's angle of elevation?",
+        [
+          { id: "a", text: "$30^\\circ$" },
+          { id: "b", text: "$45^\\circ$" },
+          { id: "c", text: "$60^\\circ$" },
+        ],
+        "b",
+        "$\\tan\\theta = p/b = 1 \\implies \\theta = 45^\\circ$.",
       ),
     ],
     noteNe: [
@@ -653,15 +791,83 @@ export const SEE_MATHS_TOPICS_PART2: DigitalTopicSpec[] = [
     titleEn: "Grouped Mean, Median & Modal Class",
     prefix: "SEE Math Ch14: Grouped Mean & Median",
     lessonNe: [
-      m("\\bar{X} = \\frac{\\sum f m}{N}, \\qquad M_d = L + \\frac{\\frac{N}{2} - c.f.}{f} \\times h"),
+      formulaCard(
+        "वर्गीकृत मध्यक (Mean) र मध्यका (Median) सूत्र",
+        "\\bar{X} = \\frac{\\sum f m}{N}, \\qquad M_d = L + \\frac{\\frac{N}{2} - c.f.}{f} \\times h",
+        [
+          { symbol: "L, f, h", meaning: "मध्यका वर्गको तल्लो सीमा, बारम्बारता र वर्ग अन्तराल" },
+          { symbol: "c.f.", meaning: "मध्यका वर्गभन्दा **ठीक अघिल्लो वर्गको** संचयी बारम्बारता" },
+        ],
+        "N/2 बराबर वा लगत्तै ठूलो c.f. बाट मध्यका वर्ग छान्नुहोस्।",
+      ),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "freq",
+          bars: [
+            { label: "0–10", value: 4, tone: "neutral" },
+            { label: "10–20", value: 7, tone: "primary" },
+            { label: "20–30 (Modal)", value: 12, tone: "success" },
+            { label: "30–40", value: 5, tone: "primary" },
+            { label: "40–50", value: 2, tone: "neutral" },
+          ],
+        },
+        "वर्गीकृत बारम्बारता स्तम्भचित्र (Class Frequencies)",
+        "सबैभन्दा अग्लो स्तम्भ (20–30) ले बहुलक वर्ग (Modal class) र केन्द्रबिन्दु देखाउँछ।",
+      ),
       p(
         "मध्यका (Median) निकाल्न पहिले संचयी बारम्बारता ($c.f.$) तालिका बनाउनुहोस्, $\\frac{N}{2}$ बाट मध्यका वर्ग छान्नुहोस् र सोभन्दा ठीक माथिको $c.f.$ राख्नुहोस्।",
       ),
+      quickCheck(
+        "वर्गीकृत तथ्याङ्कमा मध्यका सूत्र $L + \\frac{N/2 - c.f.}{f}\\times h$ भित्रको `$c.f.$` कुन वर्गको राखिन्छ ?",
+        [
+          { id: "a", text: "मध्यका वर्गकै $c.f.$" },
+          { id: "b", text: "मध्यका वर्गभन्दा ठीक अघिल्लो (Preceding) वर्गको $c.f.$" },
+          { id: "c", text: "अन्तिम वर्गको कुल योगफल $N$" },
+          { id: "d", text: "पहिलो वर्गको बारम्बारता" },
+        ],
+        "b",
+        "सूत्रमा मध्यका वर्गभन्दा **ठीक माथिको (अघिल्लो) वर्गको संचयी बारम्बारता** प्रयोग गरिन्छ।",
+      ),
     ],
     lessonEn: [
-      m("\\bar{X} = \\frac{\\sum f m}{N}, \\qquad M_d = L + \\frac{\\frac{N}{2} - c.f.}{f} \\times i"),
+      formulaCard(
+        "Grouped Mean & Median Formulas",
+        "\\bar{X} = \\frac{\\sum f m}{N}, \\qquad M_d = L + \\frac{\\frac{N}{2} - c.f.}{f} \\times i",
+        [
+          { symbol: "L, f, i", meaning: "Lower boundary, frequency, and width of median class" },
+          { symbol: "c.f.", meaning: "Cumulative frequency of the class ABOVE median class" },
+        ],
+        "Never plug the median class's own cumulative frequency into cf!",
+      ),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "freq",
+          bars: [
+            { label: "0–10", value: 4, tone: "neutral" },
+            { label: "10–20", value: 7, tone: "primary" },
+            { label: "20–30 (Modal)", value: 12, tone: "success" },
+            { label: "30–40", value: 5, tone: "primary" },
+            { label: "40–50", value: 2, tone: "neutral" },
+          ],
+        },
+        "Sample Grouped Frequency Histogram",
+        "Total frequency N = 30; the modal class (20–30) holds the tallest bar (f = 12).",
+      ),
       p(
         "For grouped Median, build cumulative frequency ($cf$), locate the first class with $cf \\ge N/2$, use $cf$ of the *preceding* class, frequency $f$ and lower boundary $L$ of the median class.",
+      ),
+      quickCheck(
+        "In the grouped median formula, which cumulative frequency `$cf$` do you substitute?",
+        [
+          { id: "a", text: "The median class's own cf" },
+          { id: "b", text: "The cf of the class immediately BEFORE the median class" },
+          { id: "c", text: "Total frequency N" },
+          { id: "d", text: "Highest class frequency" },
+        ],
+        "b",
+        "Always take the cumulative frequency **preceding** the median class.",
       ),
     ],
     noteNe: [
@@ -777,18 +983,60 @@ export const SEE_MATHS_TOPICS_PART2: DigitalTopicSpec[] = [
     titleEn: "Addition & Multiplication Laws of Probability",
     prefix: "SEE Math Ch15: Addition & Multiplication Laws",
     lessonNe: [
+      formulaCard(
+        "सम्भाव्यताका योग र गुणन नियमहरू",
+        "P(A \\cup B) = P(A) + P(B) \\;(\\text{अपवर्जी}), \\qquad P(A \\cap B) = P(A)\\cdot P(B) \\;(\\text{स्वतन्त्र})",
+        [
+          { symbol: "OR / वा", meaning: "परस्पर अपवर्जी हुँदा जोड्नुहोस्" },
+          { symbol: "AND / र", meaning: "स्वतन्त्र घटना सँगै हुँदा गुणन गर्नुहोस्" },
+          { symbol: "P(कम्तीमा १)", meaning: "1 - P(कुनै पनि होइन)" },
+        ],
+        "'कम्तीमा एउटा' सोध्दा सधैँ पूरक सूत्र 1 - P(कुनै पनि होइन) छिटो हुन्छ।",
+      ),
       list([
         "**परस्पर अपवर्जी (Mutually Exclusive) घटना:** $P(A \\text{ or } B) = P(A) + P(B)$ (किनकि $P(A\\cap B) = 0$)।",
         "**स्वतन्त्र (Independent) घटना:** $P(A \\text{ and } B) = P(A) \\times P(B)$।",
         "**पूरक घटना:** $P(\\text{कम्तीमा १}) = 1 - P(\\text{कुनै पनि होइन})$।",
       ]),
+      quickCheck(
+        "निष्पक्ष पासा उफार्दा $5$ **वा** $6$ आउने सम्भाव्यता कति हुन्छ ?",
+        [
+          { id: "a", text: "$\\frac{1}{36}$" },
+          { id: "b", text: "$\\frac{1}{3}$" },
+          { id: "c", text: "$\\frac{1}{6}$" },
+          { id: "d", text: "$\\frac{2}{3}$" },
+        ],
+        "b",
+        "पासामा $5$ र $6$ परस्पर अपवर्जी छन्, अतः $P(5 \\text{ or } 6) = \\frac{1}{6} + \\frac{1}{6} = \\frac{2}{6} = \\frac{1}{3}$।",
+      ),
     ],
     lessonEn: [
+      formulaCard(
+        "Addition & Multiplication Laws of Probability",
+        "P(A \\cup B) = P(A) + P(B) \\;(\\text{mutually exclusive}), \\qquad P(A \\cap B) = P(A)\\cdot P(B) \\;(\\text{independent})",
+        [
+          { symbol: "OR (Union)", meaning: "Add probabilities when events cannot overlap" },
+          { symbol: "AND (Intersection)", meaning: "Multiply independent event probabilities" },
+          { symbol: "At least one", meaning: "1 - P(none)" },
+        ],
+        "Use complement shortcut 1 - P(none) whenever a question asks for 'at least one'.",
+      ),
       list([
         "**Addition Law (Mutually Exclusive):** $P(A \\text{ or } B) = P(A) + P(B)$ (when $A\\cap B = \\emptyset$).",
         "**Multiplication Law (Independent):** $P(A \\text{ and } B) = P(A) \\times P(B)$.",
         "**Complement Shortcut:** $P(\\text{at least one}) = 1 - P(\\text{none})$.",
       ]),
+      quickCheck(
+        "Rolling one fair six-sided die, what is the probability of rolling a **5 OR a 6**?",
+        [
+          { id: "a", text: "$\\frac{1}{36}$" },
+          { id: "b", text: "$\\frac{1}{3}$" },
+          { id: "c", text: "$\\frac{1}{6}$" },
+          { id: "d", text: "$\\frac{2}{3}$" },
+        ],
+        "b",
+        "Events are mutually exclusive: $\\frac{1}{6} + \\frac{1}{6} = \\frac{2}{6} = \\frac{1}{3}$.",
+      ),
     ],
     noteNe: [p("तासको ५२ पत्तीमा ४ सुट (प्रति सुट १३ पत्ती, ४ एक्का र १२ चित्रयुक्त पत्ती J/Q/K) हुन्छन्।")],
     noteEn: [

@@ -1,4 +1,16 @@
-import { callout, type DigitalTopicSpec, list, opt, p, step, table, whyWrong } from "./helpers.js";
+import {
+  callout,
+  type DigitalTopicSpec,
+  diagram,
+  formulaCard,
+  list,
+  opt,
+  p,
+  quickCheck,
+  step,
+  table,
+  whyWrong,
+} from "./helpers.js";
 
 /**
  * SEE Grade 10 Science & Technology — Units 14–19 (Chemistry).
@@ -16,16 +28,55 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
       p(
         "**हेनरी मोज्लेको आधुनिक आवर्त नियम:** तत्वहरूको भौतिक र रासायनिक गुण तिनीहरूको **परमाणु संख्या (Atomic Number)** को आवधिक फलन (Periodic function) हुन्छ। आधुनिक तालिकामा **७ पिरियड (तेर्सो लहर)** र **१८ ग्रुप (ठाडो स्तम्भ)** छन्:",
       ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "s-Block (Groups 1–2)", detail: "अति सक्रिय धातु (Na, Ca)", tone: "primary" },
+            { label: "d-Block (Groups 3–12)", detail: "संक्रमण धातु (Fe, Cu, Zn)", tone: "warning" },
+            { label: "p-Block (Groups 13–18)", detail: "अधातु, उपधातु, हेलोजन, निष्क्रिय ग्यास", tone: "success" },
+            { label: "f-Block (तलको पङ्क्ति)", detail: "ल्यान्थानाइड र एक्टिनाइड", tone: "neutral" },
+          ],
+        },
+        "आधुनिक आवर्त तालिकाका ४ उपकक्ष ब्लक (s, p, d, f Blocks)",
+        "अन्तिम इलेक्ट्रोन जुन उपकक्ष (subshell) मा भरिन्छ, तत्व त्यही ब्लकमा पर्दछ।",
+      ),
       list([
         "**ग्रुप I (अल्काली धातु):** बाहिरी कक्षमा १ इलेक्ट्रोन, अत्यन्त क्रियाशील ($Li, Na, K$) — पानीसँग $H_2$ र क्षार बनाउँछन्।",
         "**ग्रुप II (अल्कलाइन अर्थ धातु):** संयोजकता २ ($Be, Mg, Ca$)।",
         "**ग्रुप XVII (ह्यालोजन):** बाहिरी कक्षमा ७ इलेक्ट्रोन, संयोजकता १, अत्यन्त क्रियाशील अधातु ($F, Cl, Br, I$)।",
         "**ग्रुप XVIII (निष्क्रिय ग्यास):** अष्टक पूरा ($2$ वा $8$), संयोजकता $0$ ($He, Ne, Ar$)।",
       ]),
+      quickCheck(
+        "निम्नमध्ये **ग्रुप XVII (17)** मा पर्ने अत्यन्त सक्रिय अधातु परिवार (Halogens) कुन हो ?",
+        [
+          { id: "a", text: "$Li, Na, K$" },
+          { id: "b", text: "$F, Cl, Br, I$" },
+          { id: "c", text: "$He, Ne, Ar$" },
+          { id: "d", text: "$Be, Mg, Ca$" },
+        ],
+        "b",
+        "**$F, Cl, Br, I$** हेलोजन (नून बनाउने) अधातु परिवार हुन् जसमा ७ संयोजक इलेक्ट्रोन हुन्छन्।",
+      ),
     ],
     lessonEn: [
       p(
         "Moseley's **Modern Periodic Law** arranges all elements by increasing **Atomic Number ($Z$)** across **7 horizontal Periods** (number of electron shells) and **18 vertical Groups** (valence properties):",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "s-Block (Gp 1–2)", detail: "Reactive alkali/alkaline metals", tone: "primary" },
+            { label: "d-Block (Gp 3–12)", detail: "Transition metals (Fe, Cu)", tone: "warning" },
+            { label: "p-Block (Gp 13–18)", detail: "Non-metals, Halogens & Noble gases", tone: "success" },
+            { label: "f-Block (Bottom rows)", detail: "Lanthanides & Actinides", tone: "neutral" },
+          ],
+        },
+        "Four Blocks of the Modern Periodic Table",
+        "An element's block matches the subshell receiving its highest-energy valence electron.",
       ),
       table(
         ["Group", "Family Name", "Valence e- / Valency", "Examples"],
@@ -36,6 +87,17 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
           ["Group 18 (0)", "Noble / Inert Gases", "$8$ ($2$ in $He$) / Valency $0$", "$He, Ne, Ar$"],
         ],
         "Key Families of the Modern Periodic Table",
+      ),
+      quickCheck(
+        "Which set belongs strictly to the **Halogen** family (Group 17 / VIIA)?",
+        [
+          { id: "a", text: "$Li, Na, K$" },
+          { id: "b", text: "$F, Cl, Br, I$" },
+          { id: "c", text: "$He, Ne, Ar$" },
+          { id: "d", text: "$Be, Mg, Ca$" },
+        ],
+        "b",
+        "**Fluorine, Chlorine, Bromine, Iodine** have 7 valence electrons and valency 1.",
       ),
     ],
     noteNe: [
@@ -220,9 +282,45 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
         "**एकल विस्थापन (Single Displacement):** $\\text{Zn} + \\text{H}_2\\text{SO}_4 \\to \\text{ZnSO}_4 + \\text{H}_2\\uparrow$",
         "**दोहोरो विस्थापन / अम्ल–क्षार उदासीनीकरण:** $\\text{NaOH} + \\text{HCl} \\to \\text{NaCl} + \\text{H}_2\\text{O}$ र $\\text{AgNO}_3 + \\text{NaCl} \\to \\text{AgCl}\\downarrow + \\text{NaNO}_3$",
       ]),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "संयोजन (A + B → AB)", detail: "२ पदार्थ जोडिन्छन्", tone: "primary" },
+            { label: "विच्छेदन (AB → A + B)", detail: "ताप/विद्युतले टुट्छ", tone: "warning" },
+            { label: "एकल विस्थापन", detail: "सक्रिय धातुले अर्को हटाउँछ", tone: "success" },
+            { label: "दोहोरो विस्थापन", detail: "आयन साटासाट हुन्छन्", tone: "neutral" },
+          ],
+        },
+        "४ मुख्य रासायनिक प्रतिक्रिया पहिचान गर्ने सजिलो चार्ट",
+      ),
+      quickCheck(
+        "प्रतिक्रिया $\\text{CaCO}_3 \\xrightarrow{\\Delta} \\text{CaO} + \\text{CO}_2$ कुन प्रकारको प्रतिक्रिया हो ?",
+        [
+          { id: "a", text: "संयोजन (Combination)" },
+          { id: "b", text: "विच्छेदन (Decomposition)" },
+          { id: "c", text: "एकल विस्थापन" },
+        ],
+        "b",
+        "एउटै यौगिक तापको कारण दुई सरल यौगिकमा टुक्रिएकाले यो विच्छेदन प्रतिक्रिया हो।",
+      ),
     ],
     lessonEn: [
       p("Classify and balance every SEE equation into one of four core reaction types:"),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Combination", detail: "A + B → AB", tone: "primary" },
+            { label: "Decomposition", detail: "AB → A + B", tone: "warning" },
+            { label: "Single Displacement", detail: "A + BC → AC + B", tone: "success" },
+            { label: "Double Displacement", detail: "AB + CD → AD + CB", tone: "neutral" },
+          ],
+        },
+        "Visual Guide to Identifying the 4 Reaction Types",
+      ),
       table(
         ["Reaction Type", "General Pattern", "Balanced SEE Example"],
         [
@@ -248,6 +346,16 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
           ],
         ],
         "Major Types of Chemical Reactions",
+      ),
+      quickCheck(
+        "Which type of reaction is $\\text{Fe} + \\text{CuSO}_4 \\to \\text{FeSO}_4 + \\text{Cu}$?",
+        [
+          { id: "a", text: "Combination" },
+          { id: "b", text: "Single Displacement" },
+          { id: "c", text: "Double Displacement" },
+        ],
+        "b",
+        "More reactive Iron (Fe) displaces Copper (Cu) from its salt solution.",
       ),
     ],
     noteNe: [
@@ -571,6 +679,25 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
         "**सुकाउने र सङ्कलन:** **चुन ($\\text{CaO}$) टावर** बाट सुकाएर (अम्लसँग प्रतिक्रिया गर्ने भएकाले $H_2SO_4$ प्रयोग हुँदैन), हावाभन्दा हलुका भएकाले **उल्टो ग्यास जार (Downward displacement of air)** मा जम्मा गरिन्छ।",
         "**औद्योगिक ह्याबर विधि:** $\\text{N}_2 + 3\\text{H}_2 \\xrightleftharpoons[200\\text{–}900\\text{ atm},\\; 500^\\circ\\text{C}]{\\text{Fe/Mo}} 2\\text{NH}_3$ (युरिया मल बनाउन)।",
       ]),
+      formulaCard(
+        "ह्याबर विधि (Haber Process) का आदर्श अवस्था",
+        "\\text{N}_2 + 3\\text{H}_2 \\xrightleftharpoons[200\\text{ atm},\\; 450\\text{–}500^\\circ\\text{C}]{\\text{Fe + Mo}} 2\\text{NH}_3",
+        [
+          { symbol: "\\text{Fe + Mo}", meaning: "फलाम उत्प्रेरक र मोलिब्डेनम प्रवर्धक" },
+          { symbol: "1:3", meaning: "नाइट्रोजन र हाइड्रोजनको आयतन अनुपात" },
+        ],
+        "युरिया र एमोनियम सल्फेट जस्ता रासायनिक मल उत्पादनमा।",
+      ),
+      quickCheck(
+        "भिजेको रातो लिटमस कागजलाई एमोनिया ग्यासको जारमा लैजाँदा के रङ्गमा बदलिन्छ ?",
+        [
+          { id: "a", text: "निलो (Blue)" },
+          { id: "b", text: "पहेंलो (Yellow)" },
+          { id: "c", text: "रङ्गहीन (Colourless)" },
+        ],
+        "a",
+        "एमोनिया पानीमा घुलेर क्षारीय $\\text{NH}_4\\text{OH}$ बनाउने भएकाले रातो लिटमस निलो हुन्छ।",
+      ),
     ],
     lessonEn: [
       p(
@@ -584,6 +711,25 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
         "**Test:** Pungent smell; turns **moist red litmus blue**; forms dense white fumes of **$NH_4Cl$** with HCl rod.",
         "**Haber Process:** Industrial synthesis from $\\text{N}_2 + 3\\text{H}_2$ using Iron catalyst (Molybdenum promoter) at $500^\\circ\\text{C}, 200–900\\text{ atm}$ for urea fertilisers.",
       ]),
+      formulaCard(
+        "Industrial Haber Process Conditions",
+        "\\text{N}_2 + 3\\text{H}_2 \\xrightleftharpoons[200\\text{ atm},\\; 450\\text{–}500^\\circ\\text{C}]{\\text{Fe + Mo}} 2\\text{NH}_3",
+        [
+          { symbol: "\\text{Fe / Mo}", meaning: "Iron catalyst with Molybdenum promoter" },
+          { symbol: "1 : 3", meaning: "Molar volume ratio of N₂ to H₂" },
+        ],
+        "Essential industrial synthesis used to manufacture urea fertiliser.",
+      ),
+      quickCheck(
+        "Why is ammonia collected by downward displacement of air rather than over water?",
+        [
+          { id: "a", text: "It is heavier than air" },
+          { id: "b", text: "It is lighter than air and extremely soluble in water" },
+          { id: "c", text: "It freezes in water" },
+        ],
+        "b",
+        "Ammonia is lighter than air (vapour density 8.5 vs 14.4) and dissolves readily in water.",
+      ),
     ],
     noteNe: [
       p(
@@ -665,6 +811,24 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
       p(
         "कच्चा खनिज (Mineral) बाट नाफामूलक तरिकाले शुद्ध धातु निकाल्न मिल्ने खनिज नै **धाउ (Ore)** हो। SEE परीक्षामा सोधिने प्रमुख धाउहरू:",
       ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "१. चूर्ण बनाउने (Crushing)", detail: "धाउ धुलो पार्ने", tone: "neutral" },
+            {
+              label: "२. सङ्केन्द्रण (Concentration)",
+              detail: "माटो/ग्याङ्ग हटाउने (Froth/Gravity)",
+              tone: "primary",
+            },
+            { label: "३. अक्साइड रूपान्तरण", detail: "Roasting / Calcination", tone: "warning" },
+            { label: "४. अपचयन र शुद्धीकरण", detail: "Smelting / Electrolysis", tone: "success" },
+          ],
+        },
+        "धातु निष्कासन (Metallurgy) का ४ मुख्य चरण",
+        "सल्फाइड धाउका लागि अक्सिजनमा Roasting र कार्बोनेट धाउका लागि अक्सिजन बिना Calcination गरिन्छ।",
+      ),
       table(
         ["धातु", "प्रमुख धाउहरू", "नेपालमा पाइने स्थान"],
         [
@@ -691,10 +855,35 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
         ],
         "प्रमुख धातु र तिनका धाउहरू",
       ),
+      quickCheck(
+        "**चाल्कोपाइराइट ($\\text{CuFeS}_2$)** र **बक्साइट ($\\text{Al}_2\\text{O}_3\\cdot 2\\text{H}_2\\text{O}$)** क्रमशः कुन-कुन धातुका मुख्य धाउ हुन् ?",
+        [
+          { id: "a", text: "फलाम र चाँदी" },
+          { id: "b", text: "तामा र एल्युमिनियम" },
+          { id: "c", text: "चाँदी र फलाम" },
+          { id: "d", text: "एल्युमिनियम र तामा" },
+        ],
+        "b",
+        "चाल्कोपाइराइट **तामा (Copper)** को र बक्साइट **एल्युमिनियम (Aluminium)** को मुख्य धाउ हो।",
+      ),
     ],
     lessonEn: [
       p(
         "An **ore** is a mineral from which a metal can be extracted profitably. Memorise the four essential SEE metals and their chief ores:",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "1. Crushing", detail: "Pulverize mined ore", tone: "neutral" },
+            { label: "2. Concentration", detail: "Remove gangue (Gravity / Froth)", tone: "primary" },
+            { label: "3. Conversion to Oxide", detail: "Roasting (O₂) / Calcination", tone: "warning" },
+            { label: "4. Reduction & Refining", detail: "Smelting / Electrolysis", tone: "success" },
+          ],
+        },
+        "General Metallurgy Extraction Workflow",
+        "Froth flotation specifically concentrates sulfide ores like Chalcopyrite (CuFeS₂).",
       ),
       table(
         ["Metal", "Chief Ore(s) & Formula", "Industrial Extraction Method"],
@@ -721,6 +910,17 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
           ],
         ],
         "Key Ores & Extraction Methods for SEE",
+      ),
+      quickCheck(
+        "Which method concentrates sulfide ores like **Chalcopyrite ($\\text{CuFeS}_2$)** by wetting gangue with water and ore with pine oil?",
+        [
+          { id: "a", text: "Magnetic separation" },
+          { id: "b", text: "Froth flotation" },
+          { id: "c", text: "Fractional distillation" },
+          { id: "d", text: "Electroplating" },
+        ],
+        "b",
+        "**Froth flotation** buoys hydrophobic sulfide particles up in frothy oil bubbles.",
       ),
     ],
     noteNe: [
@@ -879,6 +1079,15 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
       p(
         "कार्बन र हाइड्रोजन मात्र मिलेर बनेका यौगिक **हाइड्रोकार्बन** हुन्। कार्बन–कार्बन बन्धनका आधारमा ३ समजातीय श्रेणी (Homologous series) हुन्छन्:",
       ),
+      formulaCard(
+        "हाइड्रोकार्बन समजातीय श्रेणी सामान्य सूत्र",
+        "\\text{Alkane: } C_nH_{2n+2}, \\qquad \\text{Alkene: } C_nH_{2n}, \\qquad \\text{Alkyne: } C_nH_{2n-2}",
+        [
+          { symbol: "सन्तृप्त (Alkane)", meaning: "एकल बन्धन (C–C), जस्तै CH₄, C₂H₆" },
+          { symbol: "असन्तृप्त (Alkene/Alkyne)", meaning: "C=C वा C≡C (ब्रोमिन पानी रङ्गहीन बनाउँछन्)" },
+        ],
+        "हरेक क्रमिक सदस्यबीच -CH₂- (परमाणु भार 14) को अन्तर हुन्छ।",
+      ),
       table(
         ["श्रेणी", "सामान्य सूत्र", "बन्धन प्रकार", "प्रमुख उदाहरण"],
         [
@@ -903,10 +1112,30 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
         ],
         "हाइड्रोकार्बन समजातीय श्रेणी तालिका",
       ),
+      quickCheck(
+        "कुन हाइड्रोकार्बन ग्यासले रातो-खैरो **ब्रोमिन पानी (Bromine water)** लाई तुरुन्तै रङ्गहीन बनाउँछ ?",
+        [
+          { id: "a", text: "मिथेन ($\\text{CH}_4$)" },
+          { id: "b", text: "इथेन ($\\text{C}_2\\text{H}_6$)" },
+          { id: "c", text: "इथिन ($\\text{C}_2\\text{H}_4$ — असन्तृप्त)" },
+          { id: "d", text: "प्रोपेन ($\\text{C}_3\\text{H}_8$)" },
+        ],
+        "c",
+        "**इथिन ($\\text{C}_2\\text{H}_4$)** मा $C=C$ द्विबन्ध हुने भएकाले यो असन्तृप्त हो र ब्रोमिन पानी रङ्गहीन बनाउँछ।",
+      ),
     ],
     lessonEn: [
       p(
         "Hydrocarbons form **homologous series** where successive members differ by a **$-\\text{CH}_2-$** unit:",
+      ),
+      formulaCard(
+        "Hydrocarbon General Formulas",
+        "\\text{Alkane: } C_nH_{2n+2}, \\qquad \\text{Alkene: } C_nH_{2n}, \\qquad \\text{Alkyne: } C_nH_{2n-2}",
+        [
+          { symbol: "Alkanes (Paraffins)", meaning: "Saturated single C–C bonds (low reactivity)" },
+          { symbol: "Alkenes / Alkynes", meaning: "Unsaturated double/triple bonds (decolorize Br₂ water)" },
+        ],
+        "Note n = 1 exists only for Methane (CH₄); Alkenes and Alkynes start at n = 2.",
       ),
       table(
         ["Series", "General Formula", "Bonding & Nature", "Examples ($n=2, 3$)"],
@@ -931,6 +1160,17 @@ export const SEE_SCIENCE_TOPICS_CHEM: DigitalTopicSpec[] = [
           ],
         ],
         "SEE Hydrocarbon Formulas & Bonding",
+      ),
+      quickCheck(
+        "Which gas decolorizes reddish-brown **bromine water**, proving unsaturation ($C=C$)?",
+        [
+          { id: "a", text: "Methane ($\\text{CH}_4$)" },
+          { id: "b", text: "Ethane ($\\text{C}_2\\text{H}_6$)" },
+          { id: "c", text: "Ethene ($\\text{C}_2\\text{H}_4$)" },
+          { id: "d", text: "Propane ($\\text{C}_3\\text{H}_8$)" },
+        ],
+        "c",
+        "**Ethene ($\\text{C}_2\\text{H}_4$)** undergoes addition across its $C=C$ double bond, turning bromine water colourless.",
       ),
     ],
     noteNe: [

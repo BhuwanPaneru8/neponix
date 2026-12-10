@@ -3,11 +3,15 @@ import type { ContentService } from "../../modules/content/service.js";
 import {
   callout,
   type DigitalTopicSpec,
+  diagram,
+  explorer,
+  formulaCard,
   list,
   m,
   opt,
   p,
   publishDigitalTopics,
+  quickCheck,
   type SeedStats,
   type StaffPool,
   step,
@@ -350,14 +354,65 @@ export const SEE_OPTMATH_TOPICS: DigitalTopicSpec[] = [
     prefix: "SEE Opt Math 4: Lines & Pair of Lines",
     lessonNe: [
       p("झुकाव $m_1$ र $m_2$ भएका दुई रेखा बिचको कोण $\\theta$ र समघाती जोडा रेखा $ax^2 + 2hxy + by^2 = 0$:"),
-      m(
-        "\\tan\\theta = \\left|\\frac{m_1 - m_2}{1 + m_1 m_2}\\right|, \\qquad \\text{लम्ब भए: } m_1 m_2 = -1 \\text{ वा } a + b = 0",
+      formulaCard(
+        "दुई रेखा बिचको कोण र लम्ब सर्त",
+        "\\tan\\theta = \\left|\\frac{m_1 - m_2}{1 + m_1 m_2}\\right|, \\qquad m_1 m_2 = -1 \\text{ (लम्ब)}",
+        [
+          { symbol: "m₁, m₂", meaning: "दुई सरलरेखाको झुकाव (Slopes)" },
+          { symbol: "a + b = 0", meaning: "समघाती जोडा रेखा लम्ब हुने सर्त" },
+          { symbol: "h² = ab", meaning: "जोडा रेखा संयोगी वा समानान्तर हुने सर्त" },
+        ],
+        "कुनै दुई रेखा परस्पर लम्ब छन् वा तिनीहरूबीचको न्यून कोण निकाल्न प्रयोग गर्नुहोस्।",
       ),
       p("जोडा रेखा समानान्तर वा संयोगी भए **$h^2 = ab$**, र दुवै लम्ब भए **$a + b = 0$** हुन्छ।"),
+      explorer(
+        "linearGraph",
+        "अन्तरक्रियात्मक रेखा र झुकाव अन्वेषक",
+        "झुकाव $m$ र अवरोध $c$ परिवर्तन गरी रेखाको कोण र दिशानिर्देश अवलोकन गर्नुहोस्।",
+      ),
+      quickCheck(
+        "यदि दुई सरलरेखाको झुकाव $m_1 = \\frac{2}{3}$ र $m_2 = -\\frac{3}{2}$ छ भने तिनीहरूबीचको कोण कति हुन्छ ?",
+        [
+          { id: "a", text: "$0^\\circ$ (समानान्तर)" },
+          { id: "b", text: "$45^\\circ$" },
+          { id: "c", text: "$90^\\circ$ (परस्पर लम्ब)" },
+          { id: "d", text: "$60^\\circ$" },
+        ],
+        "c",
+        "$m_1 \\cdot m_2 = \\frac{2}{3} \\times (-\\frac{3}{2}) = -1$ हुने भएकाले रेखाहरू परस्पर लम्ब ($90^\\circ$) हुन्छन्।",
+        "$m_1 \\cdot m_2$ गुणन गरेर हेर्नुहोस्।",
+      ),
     ],
     lessonEn: [
       p(
         "Acute angle between lines with slopes $m_1, m_2$ satisfies $\\tan\\theta = \\left|\\frac{m_1 - m_2}{1 + m_1 m_2}\\right|$. For origin-passing pair $ax^2 + 2hxy + by^2 = 0$: **Perpendicular iff $a + b = 0$**; **Coincident iff $h^2 = ab$**.",
+      ),
+      formulaCard(
+        "Angle & Pair of Straight Lines",
+        "\\tan\\theta = \\left|\\frac{m_1 - m_2}{1 + m_1 m_2}\\right|, \\qquad a + b = 0 \\;(\\theta = 90^\\circ)",
+        [
+          { symbol: "m₁, m₂", meaning: "Slopes of the two straight lines" },
+          { symbol: "m₁·m₂ = -1", meaning: "Condition for perpendicular lines" },
+          { symbol: "h² = ab", meaning: "Coincident / parallel lines in homogeneous pair" },
+        ],
+        "Use when finding acute angles or verifying perpendicularity/parallelism.",
+      ),
+      explorer(
+        "linearGraph",
+        "Interactive Slope & Intercept Explorer",
+        "Adjust slope m and y-intercept c to visualize steepness and line orientation.",
+      ),
+      quickCheck(
+        "If slopes of two lines are $m_1 = 2/3$ and $m_2 = -3/2$, what is the angle between them?",
+        [
+          { id: "a", text: "$0^\\circ$ (Parallel)" },
+          { id: "b", text: "$45^\\circ$" },
+          { id: "c", text: "$90^\\circ$ (Perpendicular)" },
+          { id: "d", text: "$60^\\circ$" },
+        ],
+        "c",
+        "Since $m_1 \\cdot m_2 = (2/3)(-3/2) = -1$, the lines intersect at $90^\\circ$.",
+        "Check the product m1 * m2.",
       ),
     ],
     noteNe: [p("$y = mx + c$ रूपमा लैजाँदा $Ax + By + C = 0$ को झुकाव $m = -\\frac{A}{B}$ हुन्छ।")],
@@ -405,10 +460,72 @@ export const SEE_OPTMATH_TOPICS: DigitalTopicSpec[] = [
         "**सामान्य रूप:** $x^2 + y^2 + 2gx + 2fy + c = 0 \\implies$ केन्द्र **$(-g, -f)$**, अर्धव्यास **$r = \\sqrt{g^2 + f^2 - c}$**।",
         "**व्यासका छेउ बिन्दु $(x_1, y_1)$ र $(x_2, y_2)$:** $(x - x_1)(x - x_2) + (y - y_1)(y - y_2) = 0$।",
       ]),
+      diagram(
+        {
+          kind: "geometry",
+          shape: "circle",
+          aLabel: "केन्द्र (-g, -f)",
+          bLabel: "अर्धव्यास r",
+          cLabel: "परिधि (x, y)",
+        },
+        "वृत्तको केन्द्र र अर्धव्यास ज्यामिति",
+        "केन्द्र $(h,k)$ बाट परिधिको हरेक बिन्दु समान दूरी $r$ मा रहन्छ।",
+      ),
+      formulaCard(
+        "वृत्तको सामान्य समीकरण सूत्र",
+        "x^2 + y^2 + 2gx + 2fy + c = 0 \\implies C(-g, -f), \\; r = \\sqrt{g^2 + f^2 - c}",
+        [
+          { symbol: "(-g, -f)", meaning: "वृत्तको केन्द्रको निर्देशाङ्क" },
+          { symbol: "r", meaning: "अर्धव्यास (वास्तविक हुन g² + f² ≥ c)" },
+        ],
+        "$x^2$ र $y^2$ का गुणांक १ बनाएपछि मात्र $g, f, c$ तुलना गर्नुहोस्।",
+      ),
+      quickCheck(
+        "वृत्त $x^2 + y^2 - 4x + 10y + 13 = 0$ को केन्द्र र अर्धव्यास कति हुन्छ ?",
+        [
+          { id: "a", text: "केन्द्र $(2, -5)$, अर्धव्यास $4$" },
+          { id: "b", text: "केन्द्र $(-2, 5)$, अर्धव्यास $4$" },
+          { id: "c", text: "केन्द्र $(4, -10)$, अर्धव्यास $\\sqrt{13}$" },
+          { id: "d", text: "केन्द्र $(2, -5)$, अर्धव्यास $16$" },
+        ],
+        "a",
+        "$g=-2, f=5, c=13 \\implies$ केन्द्र $(2, -5)$ र $r = \\sqrt{4 + 25 - 13} = \\sqrt{16} = 4$।",
+      ),
     ],
     lessonEn: [
       p(
         "From the general circle equation $x^2 + y^2 + 2gx + 2fy + c = 0$, read the **centre $(-g, -f)$** (half and negate linear coefficients!) and **radius $r = \\sqrt{g^2 + f^2 - c}$**.",
+      ),
+      diagram(
+        {
+          kind: "geometry",
+          shape: "circle",
+          aLabel: "Centre (-g, -f)",
+          bLabel: "Radius r",
+          cLabel: "Point (x, y)",
+        },
+        "Circle Centre & Radius Geometry",
+        "Every point (x, y) on the circle stays at fixed distance r from Centre (-g, -f).",
+      ),
+      formulaCard(
+        "Standard & General Circle Equations",
+        "(x - h)^2 + (y - k)^2 = r^2, \\qquad r = \\sqrt{g^2 + f^2 - c}",
+        [
+          { symbol: "(h, k) = (-g, -f)", meaning: "Coordinates of the centre" },
+          { symbol: "r", meaning: "Radius of the circle" },
+        ],
+        "Divide by the common coefficient of x² and y² before reading g, f, c.",
+      ),
+      quickCheck(
+        "Find the centre and radius of $x^2 + y^2 - 4x + 10y + 13 = 0$.",
+        [
+          { id: "a", text: "Centre $(2, -5)$, radius $4$" },
+          { id: "b", text: "Centre $(-2, 5)$, radius $4$" },
+          { id: "c", text: "Centre $(4, -10)$, radius $\\sqrt{13}$" },
+          { id: "d", text: "Centre $(2, -5)$, radius $16$" },
+        ],
+        "a",
+        "$g=-2, f=5, c=13 \\implies$ centre $(2, -5)$ and $r = \\sqrt{4 + 25 - 13} = 4$.",
       ),
     ],
     noteNe: [

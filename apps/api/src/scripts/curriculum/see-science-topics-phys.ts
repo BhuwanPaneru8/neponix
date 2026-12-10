@@ -1,4 +1,18 @@
-import { callout, type DigitalTopicSpec, list, m, opt, p, step, table, whyWrong } from "./helpers.js";
+import {
+  callout,
+  type DigitalTopicSpec,
+  diagram,
+  explorer,
+  formulaCard,
+  list,
+  m,
+  opt,
+  p,
+  quickCheck,
+  step,
+  table,
+  whyWrong,
+} from "./helpers.js";
 
 /**
  * SEE Grade 10 Science & Technology — Units 7–13 (Physics, Astronomy & ICT).
@@ -21,18 +35,79 @@ export const SEE_SCIENCE_TOPICS_PHYS: DigitalTopicSpec[] = [
         "**ध्रुव (Poles) vs भूमध्यरेखा (Equator):** पृथ्वी ध्रुवमा चेप्टो ($R$ सानो) भएकाले **$g$ ध्रुवमा अधिकतम ($9.83\\text{ m/s}^2$)** र **भूमध्यरेखामा न्यूनतम ($9.78\\text{ m/s}^2$)** हुन्छ।",
         "**उचाइ (Altitude):** पृथ्वीको सतहबाट $h$ उचाइमा जाँदा $g' = \\frac{GM}{(R+h)^2}$ अनुसार $g$ घट्छ।",
       ]),
+      formulaCard(
+        "गुरुत्वप्रवेग र गुरुत्वाकर्षण सूत्र",
+        "g = \\frac{GM}{R^2}",
+        [
+          { symbol: "G", meaning: "सार्वत्रिक गुरुत्वाकर्षण स्थिराङ्क ($6.67 \\times 10^{-11}$)" },
+          { symbol: "M, R", meaning: "ग्रहको पिण्ड र अर्धव्यास" },
+        ],
+        "गुरुत्वप्रवेगको मान स्थान र उचाइअनुसार तुलना गर्न।",
+      ),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "m/s²",
+          bars: [
+            { label: "पृथ्वीको ध्रुव (Poles)", value: 9.83, tone: "primary" },
+            { label: "भूमध्यरेखा (Equator)", value: 9.78, tone: "primary" },
+            { label: "सगरमाथा शिखर (Mt. Everest)", value: 9.77, tone: "warning" },
+            { label: "चन्द्रमा सतह (Moon)", value: 1.62, tone: "neutral" },
+          ],
+        },
+        "विभिन्न स्थानमा गुरुत्वप्रवेग (g) को तुलना",
+      ),
+      quickCheck(
+        "यदि एक व्यक्ति सगरमाथाको शिखरमा जान्छ भने उसको कुन परिमाण परिवर्तन हुन्छ ?",
+        [
+          { id: "a", text: "पिण्ड (Mass)" },
+          { id: "b", text: "तौल (Weight)" },
+          { id: "c", text: "पिण्ड र तौल दुवै" },
+        ],
+        "b",
+        "उचाइ बढ्दा $g$ घट्ने भएकाले तौल ($W = mg$) घट्छ, तर पिण्ड सधैँ स्थिर रहन्छ।",
+      ),
     ],
     lessonEn: [
       p(
         "Newton's **Universal Law of Gravitation** relates gravitational force $F$ and surface acceleration $g$ to planetary mass $M$ and radius $R$ (independent of falling object mass $m$):",
       ),
-      m(
-        "F = \\frac{G m_1 m_2}{d^2} \\;(G = 6.67 \\times 10^{-11}\\text{ N}\\cdot\\text{m}^2/\\text{kg}^2), \\qquad g = \\frac{GM}{R^2}",
+      formulaCard(
+        "Universal Gravitation & Surface Gravity",
+        "F = \\frac{G m_1 m_2}{d^2}, \\qquad g = \\frac{GM}{R^2}",
+        [
+          { symbol: "G", meaning: "6.67 × 10⁻¹¹ N·m²/kg²" },
+          { symbol: "M, R", meaning: "Mass and radius of the planet" },
+        ],
+        "Remember: g depends on the planet's M and R, never on the falling object's mass m.",
       ),
       list([
         "**Why $g$ varies on Earth:** Earth's equatorial bulge makes $R_{\\text{pole}} < R_{\\text{eq}}$, so **$g_{\\text{pole}} \\approx 9.83\\text{ m/s}^2 > g_{\\text{eq}} \\approx 9.78\\text{ m/s}^2$**.",
         "**With Altitude $h$:** Moving upward weakens gravity as $g' = \\frac{GM}{(R+h)^2}$; **Weight $W = mg$** changes with location while **Mass $m$** stays constant.",
       ]),
+      diagram(
+        {
+          kind: "barChart",
+          unit: "m/s²",
+          bars: [
+            { label: "Earth Poles", value: 9.83, tone: "primary" },
+            { label: "Earth Equator", value: 9.78, tone: "primary" },
+            { label: "Mt. Everest Summit", value: 9.77, tone: "warning" },
+            { label: "Moon Surface", value: 1.62, tone: "neutral" },
+          ],
+        },
+        "Acceleration Due to Gravity (g) by Location",
+      ),
+      quickCheck(
+        "When an astronaut travels from Earth to the Moon, which quantity stays exactly the same?",
+        [
+          { id: "a", text: "Weight (W)" },
+          { id: "b", text: "Mass (m)" },
+          { id: "c", text: "Both W and m" },
+        ],
+        "b",
+        "Mass measures the amount of matter and stays constant everywhere; weight W = mg drops to 1/6 on the Moon.",
+      ),
     ],
     noteNe: [
       callout(
@@ -178,20 +253,82 @@ export const SEE_SCIENCE_TOPICS_PHYS: DigitalTopicSpec[] = [
       p(
         "**पास्कलको नियम:** बन्द भाँडोमा राखिएको तरलमा कुनै एक भागमा दिइएको चाप घटबढ नभई सबै दिशामा लम्ब रूपले बराबर प्रसारण हुन्छ।",
       ),
-      m("P_1 = P_2 \\implies \\frac{F_1}{A_1} = \\frac{F_2}{A_2}"),
+      formulaCard(
+        "पास्कलको नियम र बल प्रवर्धन सूत्र",
+        "P_1 = P_2 \\implies \\frac{F_1}{A_1} = \\frac{F_2}{A_2}, \\qquad F_2 = F_1 \\times \\frac{A_2}{A_1}",
+        [
+          { symbol: "F₁, A₁", meaning: "सानो पिस्टनको बल र क्षेत्रफल" },
+          { symbol: "F₂, A₂", meaning: "ठूलो पिस्टनमा प्राप्त भार र क्षेत्रफल" },
+        ],
+        "अर्धव्यास दिँदा A = πr² भएकाले क्षेत्रफलको अनुपात (r₂/r₁)² प्रयोग गर्न सकिन्छ।",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "सानो पिस्टन (A₁)", detail: "सानो बल F₁ लगाइन्छ", tone: "primary" },
+            { label: "समान तरल चाप P", detail: "P = F₁ / A₁ सबैतिर बराबर फैलन्छ", tone: "warning" },
+            { label: "ठूलो पिस्टन (A₂)", detail: "भार F₂ = P × A₂ (बल गुणक A₂/A₁)", tone: "success" },
+          ],
+        },
+        "हाइड्रोलिक बल प्रवर्धन (Force Multiplication) प्रक्रिया",
+        "चाप समान रहने हुनाले क्षेत्रफल जति गुणा ठूलो हुन्छ, बल पनि त्यति नै गुणा बढ्छ।",
+      ),
       p(
         "सानो पिस्टन ($A_1$) मा सानो बल $F_1$ लगाउँदा ठुलो पिस्टन ($A_2$) ले **$F_2 = F_1 \\times \\frac{A_2}{A_1}$** ठुलो भार उचाल्छ (हाइड्रोलिक लिफ्ट, ब्रेक, ज्याक)।",
+      ),
+      quickCheck(
+        "हाइड्रोलिक प्रेसमा $A_2 = 10\\,A_1$ भए $50\\text{ N}$ बल लगाउँदा कति भार उचाल्न सकिन्छ ?",
+        [
+          { id: "a", text: "$5\\text{ N}$" },
+          { id: "b", text: "$50\\text{ N}$" },
+          { id: "c", text: "$500\\text{ N}$" },
+          { id: "d", text: "$5,000\\text{ N}$" },
+        ],
+        "c",
+        "$F_2 = F_1 \\times (A_2/A_1) = 50 \\times 10 = 500\\text{ N}$।",
       ),
     ],
     lessonEn: [
       p(
         "**Pascal's Law:** Pressure applied to any enclosed, incompressible fluid is transmitted equally and undiminished in all directions throughout the fluid:",
       ),
-      m(
-        "\\frac{F_1}{A_1} = \\frac{F_2}{A_2} \\qquad \\left(\\text{Force multiplier} = \\frac{A_2}{A_1}\\right)",
+      formulaCard(
+        "Pascal's Law & Hydraulic Force Multiplier",
+        "P_1 = P_2 \\implies \\frac{F_1}{A_1} = \\frac{F_2}{A_2} \\qquad \\left(\\text{Force gain} = \\frac{A_2}{A_1}\\right)",
+        [
+          { symbol: "F₁ / A₁", meaning: "Input pressure on small piston" },
+          { symbol: "F₂ / A₂", meaning: "Equal pressure lifting heavy load on large piston" },
+        ],
+        "Area A₁ and A₂ just need identical units (both cm² or both m²).",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Small Piston (A₁)", detail: "Apply modest force F₁", tone: "primary" },
+            { label: "Enclosed Liquid", detail: "Equal pressure P = F₁/A₁ transmitted", tone: "warning" },
+            { label: "Large Piston (A₂)", detail: "Delivers large force F₂ = P × A₂", tone: "success" },
+          ],
+        },
+        "Hydraulic Force Multiplication Flow",
+        "Multiplying piston area by k multiplies output lifting force by k.",
       ),
       p(
         "Small area $A_1$ with modest effort $F_1$ lifts heavy load $F_2$ on large piston $A_2$—powering hydraulic car lifts, hydraulic brakes, and presses.",
+      ),
+      quickCheck(
+        "In a hydraulic press with $A_2 = 10\\,A_1$, an input effort of $50\\text{ N}$ lifts what maximum load?",
+        [
+          { id: "a", text: "$5\\text{ N}$" },
+          { id: "b", text: "$50\\text{ N}$" },
+          { id: "c", text: "$500\\text{ N}$" },
+          { id: "d", text: "$5,000\\text{ N}$" },
+        ],
+        "c",
+        "Force multiplies by area ratio $A_2/A_1 = 10$, giving $50 \\times 10 = 500\\text{ N}$.",
       ),
     ],
     noteNe: [
@@ -417,22 +554,78 @@ export const SEE_SCIENCE_TOPICS_PHYS: DigitalTopicSpec[] = [
       p(
         "$1\\text{ kg}$ वस्तुको तापक्रम $1^\\circ\\text{C}$ (वा $1\\text{ K}$) ले बढाउन चाहिने ताप शक्ति नै **विशिष्ट ताप धारण क्षमता ($s$)** हो (एकाइ: $\\text{J/kg}\\cdot^\\circ\\text{C}$)।",
       ),
-      m(
-        "Q = m s \\Delta t, \\qquad \\text{गुमेको ताप} = \\text{प्राप्त ताप} \\;(m_1 s_1 \\Delta t_1 = m_2 s_2 \\Delta t_2)",
+      formulaCard(
+        "ताप समीकरण र क्यालोरिमितिको सिद्धान्त",
+        "Q = m s \\Delta t, \\qquad m_1 s_1 \\Delta t_1 = m_2 s_2 \\Delta t_2",
+        [
+          { symbol: "s (पानी)", meaning: "4200 J/kg·°C (सबैभन्दा उच्चमध्ये एक)" },
+          { symbol: "Δt", meaning: "तापक्रम परिवर्तन (|t₂ - t₁|)" },
+        ],
+        "मिश्रणमा तातो वस्तुले गुमाएको ताप = चिसो वस्तुले पाएको ताप प्रयोग गर्नुहोस्।",
       ),
-      p(
-        "पानीको विशिष्ट ताप **$4200\\text{ J/kg}\\cdot^\\circ\\text{C}$** अत्यधिक उच्च हुने भएकाले कारको रेडियटर र तातोपानीको थैलीमा पानी प्रयोग गरिन्छ।",
+      diagram(
+        {
+          kind: "barChart",
+          unit: "J/kg·°C",
+          bars: [
+            { label: "पानी (Water)", value: 4200, tone: "primary" },
+            { label: "वनस्पति तेल (Oil)", value: 2100, tone: "success" },
+            { label: "फलाम (Iron)", value: 460, tone: "warning" },
+            { label: "तामा (Copper)", value: 380, tone: "neutral" },
+          ],
+        },
+        "विशिष्ट ताप धारण क्षमता तुलना (J/kg·°C)",
+        "पानीको विशिष्ट ताप उच्च भएकाले यो ढिलो तात्छ र ढिलो सेलाउँछ — रेडिएटरमा उत्तम।",
+      ),
+      quickCheck(
+        "बराबर पिण्ड भएका पानी ($4200$) र तामा ($380$) मा समान घाम लाग्दा कुन छिटो तात्छ ?",
+        [
+          { id: "a", text: "पानी छिटो तात्छ" },
+          { id: "b", text: "तामा छिटो तात्छ" },
+          { id: "c", text: "दुवै बराबर गतिमा तात्छन्" },
+          { id: "d", text: "ताप नचाहिने भएकाले तामा तात्दैन" },
+        ],
+        "b",
+        "तामाको विशिष्ट ताप क्षमता ($380$) धेरै कम भएकाले थोरै तापमै तापक्रम छिटो बढ्छ।",
       ),
     ],
     lessonEn: [
       p(
         "**Specific Heat Capacity ($s$)** is the heat energy required to raise the temperature of $1\\text{ kg}$ of a substance by $1^\\circ\\text{C}$ ($1\\text{ K}$):",
       ),
-      m(
-        "Q = m s \\Delta t \\qquad \\left(s_{\\text{water}} = 4200\\text{ J/kg}\\cdot^\\circ\\text{C}\\right)",
+      formulaCard(
+        "Heat Equation & Principle of Calorimetry",
+        "Q = m s \\Delta t, \\qquad \\text{Heat lost} = \\text{Heat gained}",
+        [
+          { symbol: "s (Water)", meaning: "4200 J/kg·°C (excellent engine coolant)" },
+          { symbol: "Δt", meaning: "Positive temperature change" },
+        ],
+        "Low specific heat capacity means faster heating and cooling per Joule supplied.",
       ),
-      p(
-        "**Principle of Calorimetry:** In an insulated mixture, $\\text{Heat lost by hot body} = \\text{Heat gained by cold body}$. Because water has huge $s = 4200$, it heats and cools slowly—moderating coastal climates and cooling engines efficiently.",
+      diagram(
+        {
+          kind: "barChart",
+          unit: "J/kg·°C",
+          bars: [
+            { label: "Water", value: 4200, tone: "primary" },
+            { label: "Cooking Oil", value: 2100, tone: "success" },
+            { label: "Iron", value: 460, tone: "warning" },
+            { label: "Copper", value: 380, tone: "neutral" },
+          ],
+        },
+        "Specific Heat Capacity Comparison (J/kg·°C)",
+        "Water absorbs nearly 11× more heat per °C than copper, moderating coastal climates.",
+      ),
+      quickCheck(
+        "Equal masses of water ($4200$) and copper ($380$) receive equal heat. Which warms up **faster**?",
+        [
+          { id: "a", text: "Water" },
+          { id: "b", text: "Copper" },
+          { id: "c", text: "Both warm at the exact same rate" },
+          { id: "d", text: "Neither changes temperature" },
+        ],
+        "b",
+        "Lower specific heat capacity ($380\\text{ J/kg}\\cdot^\\circ\\text{C}$) yields a much larger $\\Delta t = Q/(ms)$.",
       ),
     ],
     noteNe: [
@@ -591,12 +784,35 @@ export const SEE_SCIENCE_TOPICS_PHYS: DigitalTopicSpec[] = [
         ],
         "आँखाका प्रमुख दृष्टिदोष र सुधार",
       ),
+      explorer(
+        "lensFormula",
+        "कन्भेक्स लेन्स र प्रतिबिम्ब प्रयोगशाला",
+        "वस्तु दूरी (u) र फोकस दूरी (f) बदलेर प्रतिबिम्ब कहिले वास्तविक वा आभासी बन्छ हेर्नुहोस्।",
+      ),
+      quickCheck(
+        "फोकल लम्बाइ $25\\text{ cm}$ भएको कन्भेक्स लेन्सको शक्ति (Power) कति डायोप्टर हुन्छ ?",
+        [
+          { id: "a", text: "$+4\\text{ D}$" },
+          { id: "b", text: "$-4\\text{ D}$" },
+          { id: "c", text: "$+0.04\\text{ D}$" },
+        ],
+        "a",
+        "$f = 25\\text{ cm} = 0.25\\text{ m}$, त्यसैले $P = \\frac{1}{0.25} = +4\\text{ D}$।",
+      ),
     ],
     lessonEn: [
       p(
         "Use the **thin-lens formula** (with real-positive sign convention where convex $f > 0$ and concave $f < 0$) and **lens power $P$ in Dioptres ($\\text{D}$)**:",
       ),
-      m("\\frac{1}{f} = \\frac{1}{u} + \\frac{1}{v}, \\qquad P = \\frac{1}{f\\text{ (in metres)}}"),
+      formulaCard(
+        "Thin-Lens Formula & Power",
+        "\\frac{1}{f} = \\frac{1}{u} + \\frac{1}{v}, \\qquad P = \\frac{1}{f\\text{ (in m)}}",
+        [
+          { symbol: "u, v", meaning: "Object and image distances from optical centre" },
+          { symbol: "P", meaning: "Lens power in Dioptres (D)" },
+        ],
+        "Always convert focal length f into metres before computing Power P.",
+      ),
       table(
         ["Eye Defect", "Symptom & Root Cause", "Corrective Spectacle Lens"],
         [
@@ -612,6 +828,21 @@ export const SEE_SCIENCE_TOPICS_PHYS: DigitalTopicSpec[] = [
           ],
         ],
         "SEE Vision Defects Summary",
+      ),
+      explorer(
+        "lensFormula",
+        "Convex Lens Ray-Diagram Lab",
+        "Move the object inside and outside F to observe real inverted vs. virtual magnified images.",
+      ),
+      quickCheck(
+        "What is the power of a convex lens of focal length $25\\text{ cm}$?",
+        [
+          { id: "a", text: "$+4\\text{ D}$" },
+          { id: "b", text: "$-4\\text{ D}$" },
+          { id: "c", text: "$+0.04\\text{ D}$" },
+        ],
+        "a",
+        "$f = 0.25\\text{ m}$ (positive for convex), so $P = 1/0.25 = +4\\text{ D}$.",
       ),
     ],
     noteNe: [
@@ -765,13 +996,49 @@ export const SEE_SCIENCE_TOPICS_PHYS: DigitalTopicSpec[] = [
       m(
         "\\text{खपत युनिट} = \\frac{\\text{संख्या} \\times \\text{वाट (W)} \\times \\text{दैनिक घण्टा} \\times \\text{दिन}}{1000}",
       ),
+      explorer(
+        "ohmsLaw",
+        "ओमको नियम र विद्युत परिपथ प्रयोगशाला",
+        "भोल्टेज (V) र अवरोध (R) बदलेर करेन्ट (I) र सामर्थ्य (P = VI) कसरी बदलिन्छ हेर्नुहोस्।",
+      ),
+      quickCheck(
+        "यदि $12\\text{ V}$ को ब्याट्रीमा $4\\ \\Omega$ को अवरोध जोडियो भने कति करेन्ट बग्छ ?",
+        [
+          { id: "a", text: "$3\\text{ A}$" },
+          { id: "b", text: "$48\\text{ A}$" },
+          { id: "c", text: "$0.33\\text{ A}$" },
+        ],
+        "a",
+        "$I = V/R = 12/4 = 3\\text{ A}$।",
+      ),
     ],
     lessonEn: [
       p(
         "**Electrical Power** $P = VI = I^2R = \\frac{V^2}{R}$ is measured in Watts ($\\text{W}$), while domestic electricity meters bill energy in **kilowatt-hours ($\\text{kWh}$ = Units)**:",
       ),
-      m(
-        "1\\text{ Unit} = 1\\text{ kWh} = 3.6 \\times 10^6\\text{ J}, \\qquad \\text{Units} = \\frac{N \\times P_{\\text{(W)}} \\times t_{\\text{(hours/day)}} \\times \\text{days}}{1000}",
+      formulaCard(
+        "Electrical Power & Energy Units",
+        "P = V I, \\qquad \\text{Units (kWh)} = \\frac{N \\times P_{\\text{(W)}} \\times t_{\\text{(h/day)}} \\times \\text{days}}{1000}",
+        [
+          { symbol: "1\\text{ Unit}", meaning: "1 kWh = 3.6 × 10⁶ Joules" },
+          { symbol: "I = V/R", meaning: "Ohm's law relating voltage, current, and resistance" },
+        ],
+        "Calculating household electricity bills and safe fuse ratings.",
+      ),
+      explorer(
+        "ohmsLaw",
+        "Ohm's Law & Power Lab",
+        "Slide Voltage (V) and Resistance (R) to see current and bulb brightness change live.",
+      ),
+      quickCheck(
+        "If a $12\\text{ V}$ battery is connected across a $4\\ \\Omega$ resistor, what current flows?",
+        [
+          { id: "a", text: "$3\\text{ A}$" },
+          { id: "b", text: "$48\\text{ A}$" },
+          { id: "c", text: "$0.33\\text{ A}$" },
+        ],
+        "a",
+        "By Ohm's law, $I = V / R = 12 / 4 = 3\\text{ A}$ (and $P = 12 \\times 3 = 36\\text{ W}$).",
       ),
     ],
     noteNe: [

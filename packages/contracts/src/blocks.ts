@@ -17,6 +17,90 @@ const Inlines = z.array(Inline).max(500);
 
 const CALLOUT_VARIANTS = ["note", "tip", "commonMistake", "keyPoint", "warning"] as const;
 
+export const DiagramTone = z.enum(["primary", "success", "warning", "danger", "neutral"]);
+export type DiagramTone = z.infer<typeof DiagramTone>;
+
+export const DiagramSpec = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("venn2"),
+    universalLabel: z.string().max(40).optional(),
+    aLabel: z.string().min(1).max(60),
+    bLabel: z.string().min(1).max(60),
+    onlyA: z.string().min(1).max(60),
+    both: z.string().min(1).max(60),
+    onlyB: z.string().min(1).max(60),
+    outside: z.string().max(60).optional(),
+  }),
+  z.object({
+    kind: z.literal("coordinate"),
+    xRange: z.tuple([z.number().finite(), z.number().finite()]),
+    yRange: z.tuple([z.number().finite(), z.number().finite()]),
+    curves: z
+      .array(
+        z.object({
+          label: z.string().min(1).max(80),
+          points: z
+            .array(z.tuple([z.number().finite(), z.number().finite()]))
+            .min(2)
+            .max(200),
+          tone: DiagramTone.optional(),
+        }),
+      )
+      .min(1)
+      .max(6),
+    points: z
+      .array(z.object({ x: z.number().finite(), y: z.number().finite(), label: z.string().min(1).max(60) }))
+      .max(12)
+      .optional(),
+  }),
+  z.object({
+    kind: z.literal("flowchart"),
+    direction: z.enum(["vertical", "horizontal"]).optional(),
+    steps: z
+      .array(
+        z.object({
+          label: z.string().min(1).max(100),
+          detail: z.string().max(200).optional(),
+          tone: DiagramTone.optional(),
+        }),
+      )
+      .min(2)
+      .max(8),
+  }),
+  z.object({
+    kind: z.literal("barChart"),
+    unit: z.string().max(24).optional(),
+    bars: z
+      .array(
+        z.object({
+          label: z.string().min(1).max(60),
+          value: z.number().finite(),
+          tone: DiagramTone.optional(),
+        }),
+      )
+      .min(2)
+      .max(10),
+  }),
+  z.object({
+    kind: z.literal("geometry"),
+    shape: z.enum(["rightTriangle", "circle", "parallelLines"]),
+    aLabel: z.string().max(40).optional(),
+    bLabel: z.string().max(40).optional(),
+    cLabel: z.string().max(40).optional(),
+    angleLabel: z.string().max(40).optional(),
+  }),
+]);
+export type DiagramSpec = z.infer<typeof DiagramSpec>;
+
+export const ExplorerKind = z.enum([
+  "linearGraph",
+  "compoundInterest",
+  "ohmsLaw",
+  "quadratic",
+  "lensFormula",
+]);
+export type ExplorerKind = z.infer<typeof ExplorerKind>;
+
 const LeafBlockSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("heading"),
@@ -40,6 +124,39 @@ const LeafBlockSchema = z.discriminatedUnion("type", [
     headers: z.array(Inlines).min(1).max(10),
     rows: z.array(z.array(Inlines).min(1).max(10)).min(1).max(50),
     caption: Inlines.optional(),
+  }),
+  z.object({
+    type: z.literal("formulaCard"),
+    title: z.string().min(1).max(200),
+    latex: z.string().min(1).max(4000),
+    variables: z
+      .array(z.object({ symbol: z.string().min(1).max(100), meaning: z.string().min(1).max(300) }))
+      .max(12)
+      .optional(),
+    whenToUse: z.string().min(1).max(400).optional(),
+  }),
+  z.object({
+    type: z.literal("diagram"),
+    title: z.string().min(1).max(200).optional(),
+    caption: Inlines.optional(),
+    spec: DiagramSpec,
+  }),
+  z.object({
+    type: z.literal("quickCheck"),
+    prompt: Inlines,
+    options: z
+      .array(z.object({ id: z.string().regex(/^[a-z0-9]{1,8}$/), text: Inlines }))
+      .min(2)
+      .max(6),
+    correct: z.string().regex(/^[a-z0-9]{1,8}$/),
+    explanation: Inlines,
+    hint: Inlines.optional(),
+  }),
+  z.object({
+    type: z.literal("explorer"),
+    kind: ExplorerKind,
+    title: z.string().min(1).max(200),
+    description: z.string().max(400).optional(),
   }),
 ]);
 
@@ -92,6 +209,14 @@ function blockHasContent(block: Block): boolean {
       return block.items.some(inlinesHaveContent);
     case "table":
       return block.headers.some(inlinesHaveContent) || block.rows.some((r) => r.some(inlinesHaveContent));
+    case "formulaCard":
+      return block.title.trim().length > 0 && block.latex.trim().length > 0;
+    case "diagram":
+      return true;
+    case "quickCheck":
+      return inlinesHaveContent(block.prompt) && block.options.length >= 2;
+    case "explorer":
+      return block.title.trim().length > 0;
     case "callout":
     case "workedStep":
       return block.blocks.some(blockHasContent);

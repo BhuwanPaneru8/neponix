@@ -5,16 +5,25 @@ import { createAssessmentService } from "../modules/assessment/service.js";
 import { createContentService } from "../modules/content/service.js";
 import { createIdentityService } from "../modules/identity/service.js";
 import { seedBachelorCareerTrack } from "./curriculum/bachelor-career-topics.js";
-import { createSeedStats, getDevStaff, loadExistingItemTitles } from "./curriculum/helpers.js";
+import {
+  cleanupSeedStaffInProduction,
+  createSeedStats,
+  getDevStaff,
+  loadExistingItemTitles,
+} from "./curriculum/helpers.js";
 import { seedNebClass11 } from "./curriculum/neb-class11.js";
 import { seedNebClass12 } from "./curriculum/neb-class12.js";
 import { seedNeb11Wave5Topics, seedNeb12Wave5Topics } from "./curriculum/neb-deep-wave5.js";
 import { ensureNebClass11Syllabus, ensureNebClass12Syllabus } from "./curriculum/neb-syllabus.js";
 import { seedNeb11Wave6Topics, seedNeb12Wave6Topics } from "./curriculum/neb-wave6-complete.js";
+import { seedNeb11BusinessTopics } from "./curriculum/neb11-business-topics.js";
 import { seedNeb11CoreTopics } from "./curriculum/neb11-core-topics.js";
 import { seedNeb11RemainingTopics } from "./curriculum/neb11-remaining-topics.js";
+import { seedNeb11SocialTopics } from "./curriculum/neb11-social-topics.js";
+import { seedNeb12BusinessTopics } from "./curriculum/neb12-business-topics.js";
 import { seedNeb12CoreTopics } from "./curriculum/neb12-core-topics.js";
 import { seedNeb12RemainingTopics } from "./curriculum/neb12-remaining-topics.js";
+import { seedNeb12SocialTopics } from "./curriculum/neb12-social-topics.js";
 import {
   seedNebWave11ExtraMocks,
   seedNebWave12LanguageMocks,
@@ -130,17 +139,44 @@ import {
   seedNeb12Wave23Topics,
   seedSeeWave23Topics,
 } from "./curriculum/wave23-launch-600.js";
+import { seedWave24SeeQuestionBank } from "./curriculum/wave24-see-question-bank.js";
+import { seedWave25EntranceQuestionBank } from "./curriculum/wave25-entrance-question-bank.js";
+import { seedWave26NebQuestionBank } from "./curriculum/wave26-neb-question-bank.js";
+import { seedWave27SeeElectivesQuestionBank } from "./curriculum/wave27-see-electives-question-bank.js";
+import { seedWave28EntranceDeepBank } from "./curriculum/wave28-entrance-deep-bank.js";
+import { seedWave29NebDeepBank } from "./curriculum/wave29-neb-deep-bank.js";
+import { seedWave30SeeCoreDeepBank } from "./curriculum/wave30-see-core-deep-bank.js";
+import { seedWave31EntranceMasteryBank } from "./curriculum/wave31-entrance-mastery-bank.js";
+import { seedWave32CapstoneBank } from "./curriculum/wave32-master-capstone-bank.js";
+import { seedWave33MediumHardCoreBank } from "./curriculum/wave33-medium-hard-core-bank.js";
+import { seedWave34EntranceHardBank } from "./curriculum/wave34-entrance-hard-bank.js";
+import { seedWave35NebStemHardBank } from "./curriculum/wave35-neb-stem-hard-bank.js";
+import { seedWave36FullMocks } from "./curriculum/wave36-full-mocks.js";
+import { seedWave37NebMgmtBioCsBank } from "./curriculum/wave37-neb-management-bio-cs-bank.js";
+import { seedWave37SeeNebFullMocks } from "./curriculum/wave37-see-neb-full-mocks.js";
+import { seedWave38HumEntranceMocks } from "./curriculum/wave38-humanities-entrance-mocks.js";
+import { seedWave38SeeNebHumMgmtBank } from "./curriculum/wave38-see-neb-humanities-mgmt-bank.js";
+import { seedWave39EntranceSet2Bank } from "./curriculum/wave39-entrance-set2-bank.js";
+import { seedWave39EntranceSet2Mocks } from "./curriculum/wave39-entrance-set2-mocks.js";
+import { seedWave40BoardSet2Mocks } from "./curriculum/wave40-board-set2-mocks.js";
+import { seedWave40SeeNebDeep100Bank } from "./curriculum/wave40-see-neb-deep-100-bank.js";
+import { seedWave41Milestone100Mocks } from "./curriculum/wave41-milestone-100-mocks.js";
+import { seedWave41Milestone1000Bank } from "./curriculum/wave41-milestone-1000-bank.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
  * with recreated bilingual lessons, formula sheets, worked examples, interactive practice items,
  * and timed board/SEE mock papers.
  *
- * Safe to run repeatedly (100% idempotent). Refuses to run when `NODE_ENV=production`.
+ * Safe to run repeatedly (100% idempotent). Refuses to run when `NODE_ENV=production` unless
+ * `ALLOW_PROD_SEED=1` is explicitly provided (in which case synthetic seed staff accounts are stripped
+ * of roles/credentials and suspended in `finally`).
  */
 const config = loadConfig();
-if (config.NODE_ENV === "production") {
-  console.error("seed-curriculum refuses to run with NODE_ENV=production");
+if (config.NODE_ENV === "production" && process.env.ALLOW_PROD_SEED !== "1") {
+  console.error(
+    "seed-curriculum refuses to run with NODE_ENV=production (set ALLOW_PROD_SEED=1 to override)",
+  );
   process.exit(1);
 }
 
@@ -453,6 +489,24 @@ try {
     stats,
     existingTitles,
   );
+  await seedNeb11BusinessTopics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb11SocialTopics(
+    academics,
+    content,
+    people,
+    class11.curriculumId,
+    class11.nodes,
+    stats,
+    existingTitles,
+  );
   await seedNeb11Mocks(
     academics,
     assessment,
@@ -621,6 +675,24 @@ try {
     stats,
     existingTitles,
   );
+  await seedNeb12BusinessTopics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedNeb12SocialTopics(
+    academics,
+    content,
+    people,
+    class12.curriculumId,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
   await seedNebMocks(
     academics,
     assessment,
@@ -776,6 +848,65 @@ try {
     stats,
     existingTitles,
   );
+  await seedWave24SeeQuestionBank(content, people, seeSyllabus.nodes, stats, existingTitles);
+  await seedWave27SeeElectivesQuestionBank(content, people, seeSyllabus.nodes, stats, existingTitles);
+  await seedWave30SeeCoreDeepBank(content, people, seeSyllabus.nodes, stats, existingTitles);
+  await seedWave26NebQuestionBank(content, people, class11.nodes, class12.nodes, stats, existingTitles);
+  await seedWave29NebDeepBank(content, people, class11.nodes, class12.nodes, stats, existingTitles);
+  await seedWave25EntranceQuestionBank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave28EntranceDeepBank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave31EntranceMasteryBank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave32CapstoneBank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    class11.nodes,
+    class12.nodes,
+    openSyllabi.entrance.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedWave33MediumHardCoreBank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    class11.nodes,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedWave34EntranceHardBank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave35NebStemHardBank(content, people, class11.nodes, class12.nodes, stats, existingTitles);
+  await seedWave37NebMgmtBioCsBank(content, people, class11.nodes, class12.nodes, stats, existingTitles);
+  await seedWave38SeeNebHumMgmtBank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    class11.nodes,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedWave39EntranceSet2Bank(content, people, openSyllabi.entrance.nodes, stats, existingTitles);
+  await seedWave40SeeNebDeep100Bank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    class11.nodes,
+    class12.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedWave41Milestone1000Bank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    class11.nodes,
+    class12.nodes,
+    openSyllabi.entrance.nodes,
+    stats,
+    existingTitles,
+  );
   await seedOpenMocks(academics, assessment, people, openSyllabi, stats, existingTitles);
   const bachelorTrack = await seedBachelorCareerTrack(academics, content, people, stats, existingTitles);
   await seedBachelorWave13Topics(
@@ -884,10 +1015,67 @@ try {
     stats,
     existingTitles,
   );
+  await seedWave36FullMocks(
+    academics,
+    assessment,
+    people,
+    class11,
+    class12,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
+  await seedWave37SeeNebFullMocks(
+    academics,
+    assessment,
+    people,
+    seeSyllabus,
+    class11,
+    class12,
+    stats,
+    existingTitles,
+  );
+  await seedWave38HumEntranceMocks(
+    academics,
+    assessment,
+    people,
+    seeSyllabus,
+    class11,
+    class12,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
+  await seedWave39EntranceSet2Mocks(academics, assessment, people, openSyllabi, stats, existingTitles);
+  await seedWave40BoardSet2Mocks(
+    academics,
+    assessment,
+    people,
+    seeSyllabus,
+    class11,
+    class12,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
+  await seedWave41Milestone100Mocks(
+    academics,
+    assessment,
+    people,
+    seeSyllabus,
+    class11,
+    class12,
+    openSyllabi,
+    stats,
+    existingTitles,
+  );
 
   console.log(
-    `Nepal Learning Hub (SEE 10, NEB 11/12 & Open Learning Tracks) ready — nodes (+${stats.nodesCreated} created, ${stats.nodesExisting} existing), items (+${stats.itemsCreated} published, ${stats.itemsSkipped} existing), mocks (+${stats.mocksCreated} published, ${stats.mocksSkipped} existing)`,
+    `Nepal Learning Hub (SEE 10, NEB 11/12 & Open Learning Tracks) ready — nodes (+${stats.nodesCreated} created, ${stats.nodesExisting} existing), items (+${stats.itemsCreated} published, ${stats.itemsUpdated} updated, ${stats.itemsSkipped} existing), mocks (+${stats.mocksCreated} published, ${stats.mocksSkipped} existing)`,
   );
 } finally {
+  if (config.NODE_ENV === "production") {
+    await cleanupSeedStaffInProduction(db);
+  }
   await db.close();
 }

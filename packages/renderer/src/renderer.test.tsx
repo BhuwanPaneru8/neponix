@@ -148,4 +148,77 @@ describe("BlocksView", () => {
     expect(placeholder.textContent).toContain("Image unavailable offline");
     expect(getByText("Figure 1")).toBeTruthy();
   });
+
+  it("renders formulaCard, interactive Venn diagram, quickCheck, and live explorer (D-136)", () => {
+    const { container, getByRole, getByText, queryByText } = render(
+      <BlocksView
+        locale="en"
+        blocks={[
+          {
+            type: "formulaCard",
+            title: "Ohm's Law",
+            latex: "V = IR",
+            variables: [{ symbol: "I", meaning: "Current in Amperes" }],
+            whenToUse: "Calculating voltage, current, or resistance in a DC circuit.",
+          },
+          {
+            type: "diagram",
+            title: "Class Survey",
+            spec: {
+              kind: "venn2",
+              aLabel: "Maths",
+              bLabel: "Science",
+              onlyA: "18",
+              both: "12",
+              onlyB: "10",
+              outside: "5",
+            },
+          },
+          {
+            type: "quickCheck",
+            prompt: [{ t: "text", v: "If V = 12 V and R = 4 Ω, what is I?" }],
+            options: [
+              { id: "a", text: [{ t: "text", v: "3 A" }] },
+              { id: "b", text: [{ t: "text", v: "48 A" }] },
+            ],
+            correct: "a",
+            hint: [{ t: "text", v: "Divide voltage by resistance." }],
+            explanation: [{ t: "text", v: "I = V / R = 12 / 4 = 3 A." }],
+          },
+          {
+            type: "explorer",
+            kind: "ohmsLaw",
+            title: "Ohm's Law Simulator",
+            description: "Adjust V and R sliders.",
+          },
+        ]}
+      />,
+    );
+
+    // FormulaCard
+    expect(getByText("Ohm's Law")).toBeTruthy();
+    expect(getByText("Current in Amperes")).toBeTruthy();
+
+    // Interactive Venn diagram chip toggle
+    const bothChip = getByRole("button", { name: /Both Maths & Science: 12/ });
+    fireEvent.click(bothChip);
+    expect(bothChip.getAttribute("aria-pressed")).toBe("true");
+
+    // Interactive QuickCheck: hint toggle, wrong then retry then right
+    fireEvent.click(getByRole("button", { name: "Show hint" }));
+    expect(getByText("Divide voltage by resistance.")).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "48 A" }));
+    expect(getByText("Not quite:")).toBeTruthy();
+    expect(getByText("I = V / R = 12 / 4 = 3 A.")).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Try again" }));
+    expect(queryByText("Not quite:")).toBeNull();
+    fireEvent.click(getByRole("button", { name: "3 A" }));
+    expect(getByText("Correct!")).toBeTruthy();
+
+    // Live Explorer slider interaction
+    expect(getByText("I = V/R = 3.00 A")).toBeTruthy();
+    const vSlider = container.querySelector('input[type="range"]') as HTMLInputElement;
+    fireEvent.change(vSlider, { target: { value: "20" } });
+    expect(getByText("I = V/R = 5.00 A")).toBeTruthy();
+  });
 });

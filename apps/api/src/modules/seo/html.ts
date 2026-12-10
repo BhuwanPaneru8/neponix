@@ -68,6 +68,18 @@ function blockHtml(block: Block): string {
       const caption = block.caption?.length ? `<caption>${inlinesHtml(block.caption)}</caption>` : "";
       return `<table>${caption}<thead>${head}</thead><tbody>${rows.join("")}</tbody></table>`;
     }
+    case "formulaCard":
+      return `<div><h3>${escapeHtml(block.title)}</h3><div>${mathHtml(block.latex, true)}</div></div>`;
+    case "diagram":
+      return `<figure>${block.title ? `<h3>${escapeHtml(block.title)}</h3>` : ""}${
+        block.caption?.length ? `<figcaption>${inlinesHtml(block.caption)}</figcaption>` : ""
+      }</figure>`;
+    case "quickCheck":
+      return `<div><p>${inlinesHtml(block.prompt)}</p></div>`;
+    case "explorer":
+      return `<div><h3>${escapeHtml(block.title)}</h3>${
+        block.description ? `<p>${escapeHtml(block.description)}</p>` : ""
+      }</div>`;
     case "callout":
     case "workedStep":
       return `<div>${blocksHtml(block.blocks)}</div>`;

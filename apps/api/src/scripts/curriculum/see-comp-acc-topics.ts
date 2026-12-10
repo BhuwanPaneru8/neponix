@@ -2,10 +2,13 @@ import type { AcademicsService } from "../../modules/academics/service.js";
 import type { ContentService } from "../../modules/content/service.js";
 import {
   type DigitalTopicSpec,
+  diagram,
+  formulaCard,
   list,
   opt,
   p,
   publishDigitalTopics,
+  quickCheck,
   type SeedStats,
   type StaffPool,
   step,
@@ -28,10 +31,60 @@ export const SEE_COMP_ACC_TOPICS: DigitalTopicSpec[] = [
       p(
         "कम्प्युटर नेटवर्कमा उपकरण जोड्ने ढाँचा (**Bus, Star, Ring, Mesh**) र तार/ताररहित माध्यमहरू (**Twisted pair, Coaxial, Fibre optic, Wi-Fi, Satellite**) प्रमुख छन्। स्टार टोपोलोजी (Hub/Switch) सबैभन्दा लोकप्रिय छ, तर Hub बिग्रिए पूरै नेटवर्क रोकिन्छ।",
       ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Application (HTTP/DNS)", detail: "ब्राउजर र प्रयोगकर्ता सेवा", tone: "primary" },
+            { label: "Transport (TCP/UDP)", detail: "प्याकेट विभाजन र पोर्ट", tone: "warning" },
+            { label: "Network (IP / Router)", detail: "IP ठेगाना र मार्ग निर्धारण", tone: "success" },
+            { label: "Physical/Link (Switch)", detail: "UTP / Fibre तार र सिग्नल", tone: "neutral" },
+          ],
+        },
+        "TCP/IP डेटा सञ्चार प्रवाह तहहरू",
+        "पठाउने कम्प्युटरबाट डेटा क्रमशः प्याकेट र बिटमा बदलिई Switch/Router हुँदै गन्तव्यमा पुग्छ।",
+      ),
+      quickCheck(
+        "दोहोरिने डोमेन नाम (जस्तै `example.com`) लाई IP ठेगानामा रूपान्तरण गर्ने प्रोटोकल कुन हो ?",
+        [
+          { id: "a", text: "FTP" },
+          { id: "b", text: "SMTP" },
+          { id: "c", text: "DNS" },
+          { id: "d", text: "POP3" },
+        ],
+        "c",
+        "**DNS (Domain Name System)** ले पढ्न सजिलो डोमेन नामलाई मेसिनले बुझ्ने IP ठेगानामा बदल्छ।",
+      ),
     ],
     lessonEn: [
       p(
         "**Guided media** (UTP, Coaxial, fastest **Fibre Optic** using light TIR) vs **Unguided media** (Radio/Wi-Fi, Microwave line-of-sight, Satellite). **Switch** forwards packets intelligently by MAC address while **Router** connects different networks using IP addresses.",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Application (HTTP/DNS)", detail: "User apps & name lookup", tone: "primary" },
+            { label: "Transport (TCP/UDP)", detail: "Reliable segments & ports", tone: "warning" },
+            { label: "Internet (IP / Router)", detail: "IP addressing & routing", tone: "success" },
+            { label: "Link / Physical", detail: "Switch MAC frames & Fibre/UTP", tone: "neutral" },
+          ],
+        },
+        "TCP/IP Encapsulation Stack Flow",
+        "Switches route locally via MAC addresses; Routers connect separate IP networks.",
+      ),
+      quickCheck(
+        "Which protocol translates human-readable domain names (like `neponix.org`) into numerical IP addresses?",
+        [
+          { id: "a", text: "FTP" },
+          { id: "b", text: "SMTP" },
+          { id: "c", text: "DNS" },
+          { id: "d", text: "POP3" },
+        ],
+        "c",
+        "**DNS (Domain Name System)** resolves domain names into IP addresses.",
       ),
     ],
     noteNe: [
@@ -999,15 +1052,83 @@ export const SEE_COMP_ACC_TOPICS: DigitalTopicSpec[] = [
     titleEn: "Trading Account, Profit & Loss A/c & Balance Sheet",
     prefix: "SEE Accountancy 4: Final Accounts",
     lessonNe: [
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Trial Balance", detail: "डेबिट र क्रेडिट शेष", tone: "neutral" },
+            { label: "Trading Account", detail: "प्रत्यक्ष खर्च → कुल नाफा (GP)", tone: "primary" },
+            { label: "Profit & Loss A/c", detail: "अप्रत्यक्ष खर्च → खुद नाफा (NP)", tone: "warning" },
+            { label: "Balance Sheet", detail: "सम्पत्ति = दायित्व + पुँजी", tone: "success" },
+          ],
+        },
+        "अन्तिम खाता (Final Accounts) तयार गर्ने क्रम",
+        "ट्रेडिङको कुल नाफा P&L मा जान्छ र P&L को खुद नाफा वासलातको पुँजीमा जोडिन्छ।",
+      ),
+      formulaCard(
+        "अन्तिम खाताका प्रमुख समीकरणहरू",
+        "\\text{GP} = \\text{Net Sales} - \\text{COGS}, \\qquad \\text{Assets} = \\text{Capital} + \\text{NP} + \\text{Liabilities}",
+        [
+          { symbol: "GP / NP", meaning: "कुल नाफा (Trading) र खुद नाफा (P&L)" },
+          { symbol: "Closing Stock", meaning: "ट्रेडिङको Cr. र वासलातको चालु सम्पत्ति दुवैमा पर्छ" },
+        ],
+        "प्रत्येक समायोजन (Adjustments) दुई स्थानमा चढाउन नबिर्सनुहोस्।",
+      ),
       list([
         "**१. ट्रेडिङ खाता (Trading A/c):** प्रत्यक्ष खर्च (Purchases, Wages, Carriage Inward) र Sales बाट **कुल नाफा (Gross Profit)** निकाल्छ।",
         "**२. नाफा–नोक्सान खाता (P&L A/c):** अप्रत्यक्ष खर्च (Salary, Rent, Depreciation) घटाई **खुद नाफा (Net Profit)** निकाल्छ।",
         "**३. वासलात (Balance Sheet — सम्पत्ति = दायित्व + पुँजी):** कुनै निश्चित मितिमा संस्थाको वित्तीय स्थिति देखाउँछ (Closing Stock ट्रेडिङको Cr. र वासलातको सम्पत्ति दुवैमा पर्छ!)।",
       ]),
+      quickCheck(
+        "**Carriage Inward** (सामान ल्याउने ढुवानी भाडा) कुन खाताको डेबिट पक्षमा राखिन्छ ?",
+        [
+          { id: "a", text: "Trading Account" },
+          { id: "b", text: "Profit & Loss Account" },
+          { id: "c", text: "Balance Sheet (Assets)" },
+          { id: "d", text: "Suspense Account" },
+        ],
+        "a",
+        "कच्चा/खरिद सामान गोदामसम्म ल्याउने प्रत्यक्ष खर्च भएकाले **Trading Account** मा राखिन्छ (बिक्री पुर्‍याउने Carriage Outward चाहिँ P&L मा)।",
+      ),
     ],
     lessonEn: [
       p(
         "**Final Accounts** progress cleanly through three statements: **Trading A/c** (`Sales + Closing Stock - COGS = Gross Profit`) $\\to$ **P&L A/c** (`Gross Profit + Indirect Income - Indirect Expenses = Net Profit`) $\\to$ **Balance Sheet** (`Assets = Capital + Net Profit + Liabilities`).",
+      ),
+      diagram(
+        {
+          kind: "flowchart",
+          direction: "horizontal",
+          steps: [
+            { label: "Trial Balance", detail: "Verified ledger balances", tone: "neutral" },
+            { label: "Trading Account", detail: "Direct costs → Gross Profit", tone: "primary" },
+            { label: "Profit & Loss A/c", detail: "Indirect costs → Net Profit", tone: "warning" },
+            { label: "Balance Sheet", detail: "Assets = Equity + Liabilities", tone: "success" },
+          ],
+        },
+        "Final Accounts Flow",
+        "Every end-of-year adjustment hits one income-statement item and one Balance Sheet item.",
+      ),
+      formulaCard(
+        "Core Final Accounts Equations",
+        "\\text{GP} = \\text{Net Sales} - \\text{COGS}, \\qquad \\text{Assets} = \\text{Capital} + \\text{NP} + \\text{Liabilities}",
+        [
+          { symbol: "Carriage Inward", meaning: "Direct buying cost → Trading A/c Dr." },
+          { symbol: "Carriage Outward", meaning: "Selling distribution cost → P&L A/c Dr." },
+        ],
+        "Verify Assets = Liabilities + Capital + Net Profit at the end.",
+      ),
+      quickCheck(
+        "Where is **Carriage Inward** (freight paid on purchases) debited?",
+        [
+          { id: "a", text: "Trading Account" },
+          { id: "b", text: "Profit & Loss Account" },
+          { id: "c", text: "Balance Sheet Assets" },
+          { id: "d", text: "Balance Sheet Liabilities" },
+        ],
+        "a",
+        "**Carriage Inward** is a direct purchase expense, debited to **Trading Account** (Carriage Outward goes to P&L).",
       ),
     ],
     noteNe: [
