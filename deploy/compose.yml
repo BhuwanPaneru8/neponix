@@ -51,6 +51,8 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Neponix <no-reply@neponix.com>}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Optional invite code for Studio self-registration; empty keeps signup open.
+      STUDIO_SIGNUP_INVITE_CODE: ${STUDIO_SIGNUP_INVITE_CODE:-}
     volumes:
       - media:/data/media
     networks: [internal, edge]
