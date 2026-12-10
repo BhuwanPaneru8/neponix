@@ -34,6 +34,11 @@ COPY --from=build /app/apps/api/dist apps/api/dist
 RUN rm -f apps/api/dist/scripts/seed-*.js apps/api/dist/scripts/seed-*.js.map && rm -rf apps/api/dist/scripts/curriculum
 COPY apps/api/drizzle apps/api/drizzle
 WORKDIR /app/apps/api
+# System fonts (Latin + Devanagari) for sharp/librsvg dynamic Open Graph preview cards.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core fonts-lohit-deva \
+  && fc-cache -f \
+  && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /data/media && chown -R node:node /data
 USER node
 EXPOSE 4010

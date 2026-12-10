@@ -40,4 +40,17 @@ describe("ShareButton", () => {
     );
     expect(await screen.findByRole("button", { name: "Copied" })).toBeTruthy();
   });
+
+  it("supports a custom button label such as Challenge a friend", () => {
+    render(
+      <ShareButton
+        title="Sets"
+        text="Can you beat my score?"
+        url="https://neponix.com/practice/custom"
+        label="Challenge a friend"
+        variant="button"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Challenge a friend" })).toBeTruthy();
+  });
 });

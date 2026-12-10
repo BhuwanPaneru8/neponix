@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import type { Outline } from "@elearning/contracts";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { LearnService } from "../learn/service.js";
 import { llmsTxt } from "./llms.js";
+import { ogImagePath, parseChallengeBeat, parseNodeList, renderOgPng, resolveOgCard } from "./og-image.js";
 import { injectPage, type RenderedPage, renderPage } from "./pages.js";
 import {
   robotsTxt,
@@ -61,6 +63,55 @@ export function seoRoutes(
     app.get("/seo/sitemap.xml", { schema: { hide: true } }, async (_req, reply) =>
       xml(reply, sitemapIndexXml(siteUrl, await sitemaps())),
     );
+    // Compact memory-bounded cache (~2 MB max on 1 GB VM) for generated 1200x630 Open Graph PNGs.
+    const ogCache = new PageCache<{ png: Buffer; etag: string }>(60, 30 * 60_000);
+    app.get<{ Querystring: { path?: string; beat?: string; nodes?: string } }>(
+      "/seo/og.png",
+      { schema: { hide: true } },
+      async (req, reply) => {
+        const raw = typeof req.query.path === "string" ? req.query.path : "/";
+        const path = raw.startsWith("/") && raw.length <= 300 ? raw.split(/[?#]/)[0] || "/" : "/";
+        const beat = parseChallengeBeat(typeof req.query.beat === "string" ? req.query.beat : undefined);
+        const nodes = parseNodeList(typeof req.query.nodes === "string" ? req.query.nodes : undefined);
+        const beatStr = beat ? `${beat.score}/${beat.max}` : undefined;
+        const nodesStr = nodes.length > 0 ? nodes.join(",") : undefined;
+        const key = ogImagePath(path, {
+          ...(nodesStr ? { nodes: nodesStr } : {}),
+          ...(beatStr ? { beat: beatStr } : {}),
+        });
+
+        let entry = ogCache.get(key);
+        if (!entry) {
+          const query = new URLSearchParams();
+          if (nodesStr) query.set("nodes", nodesStr);
+          if (beatStr) query.set("beat", beatStr);
+          const card = await resolveOgCard(learn, path, query);
+          if (!card) return reply.callNotFound();
+          const png = await renderOgPng(card);
+          const etag = `W/"${createHash("sha256").update(png).digest("hex").slice(0, 16)}"`;
+          entry = { png, etag };
+          ogCache.set(key, entry);
+        }
+
+        const cacheHeader = "public, max-age=86400, stale-while-revalidate=604800";
+        const ifNoneMatch = req.headers["if-none-match"];
+        if (
+          typeof ifNoneMatch === "string" &&
+          ifNoneMatch
+            .split(",")
+            .map((v) => v.trim())
+            .includes(entry.etag)
+        ) {
+          return reply.code(304).header("etag", entry.etag).header("cache-control", cacheHeader).send();
+        }
+        return reply
+          .type("image/png")
+          .header("cache-control", cacheHeader)
+          .header("etag", entry.etag)
+          .header("x-content-type-options", "nosniff")
+          .send(entry.png);
+      },
+    );
     app.get<{ Params: { name: string } }>("/seo/:name", { schema: { hide: true } }, async (req, reply) => {
       const list = (await sitemaps()).get(req.params.name);
       if (!list) return reply.callNotFound();
@@ -104,11 +155,20 @@ export function seoRoutes(
       async (req, reply) => {
         const raw = typeof req.query.path === "string" ? req.query.path : "/";
         const path = raw.startsWith("/") && raw.length <= 300 ? raw.split(/[?#]/)[0] || "/" : "/";
-        let page: RenderedPage | null = cache.get(path) ?? null;
+        const isPractice = path.startsWith("/practice/");
+        let page: RenderedPage | null = isPractice ? null : (cache.get(path) ?? null);
         try {
           if (!page) {
-            page = await renderPage(learn, path, siteUrl);
-            cache.set(path, page);
+            if (isPractice) {
+              const pageQuery = new URLSearchParams();
+              for (const [k, v] of Object.entries(req.query as Record<string, unknown>)) {
+                if (k !== "path" && typeof v === "string") pageQuery.set(k, v);
+              }
+              page = await renderPage(learn, path, siteUrl, pageQuery);
+            } else {
+              page = await renderPage(learn, path, siteUrl);
+              cache.set(path, page);
+            }
           }
         } catch (error) {
           // Content could not be read (database busy or down): the plain app still works.

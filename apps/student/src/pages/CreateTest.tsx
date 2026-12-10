@@ -3,8 +3,10 @@ import type { DifficultyBand, OutlineNode, PracticeFocus } from "@elearning/cont
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
+import { ShareButton } from "../components/ShareButton.js";
 import { Breadcrumbs, Skeleton } from "../components/ui.js";
 import { api } from "../lib/api.js";
+import { buildChallengeUrl } from "../lib/challenge.js";
 import { useAllOutlines } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { historyOf, useLedger } from "../lib/ledger.js";
@@ -108,6 +110,18 @@ export function CreateTest() {
     ? counted.matched
     : chapters.filter((c) => chosen.has(c.id)).reduce((n, c) => n + c.counts.practice, 0);
   const allChosen = chapters.length > 0 && chapters.every((c) => chosen.has(c.id));
+
+  const subjectName = subject ? shortName(titleOf(subject)) : t("testsTitle");
+  const challengeUrl = buildChallengeUrl(window.location.origin, {
+    nodeId: "custom",
+    searchParams: new URLSearchParams({
+      nodes: currentNodes.join(","),
+      count: String(count),
+      minutes: String(minutes),
+      ...(levelList.length > 0 ? { difficulty: levelList.join(",") } : {}),
+    }),
+    title: subjectName,
+  });
 
   const pickSubject = (s: OutlineNode | undefined) => {
     if (!s) return;
@@ -317,13 +331,27 @@ export function CreateTest() {
               </>
             )}
           </p>
-          <button
-            type="submit"
-            className="button button--primary button--lg"
-            disabled={chosen.size === 0 || counted?.matched === 0}
-          >
-            {t("builderStart", { n: Math.min(count, available || count) })}
-          </button>
+          <div className="builder__actions">
+            <button
+              type="submit"
+              className="button button--primary button--lg"
+              disabled={chosen.size === 0 || counted?.matched === 0}
+            >
+              {t("builderStart", { n: Math.min(count, available || count) })}
+            </button>
+            {challengeUrl && counted?.matched !== 0 ? (
+              <ShareButton
+                title={subjectName}
+                text={t("challengeBuilderShareText", {
+                  n: Math.min(count, available || count),
+                  subject: subjectName,
+                })}
+                url={challengeUrl}
+                label={t("challengeFriendBtn")}
+                variant="button"
+              />
+            ) : null}
+          </div>
           <p className="builder__hint">{t("builderHow")}</p>
         </div>
       </form>

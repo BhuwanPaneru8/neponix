@@ -107,7 +107,14 @@ describe("sitemap and robots.txt (D-068, D-137)", () => {
     const robots = robotsTxt("https://neponix.example");
     expect(robots).toContain("Sitemap: https://neponix.example/sitemap.xml");
     expect(robots).toContain("Disallow: /me");
-    for (const path of ["/v1/catalog", "/v1/nodes/", "/v1/chapters/", "/v1/files/", "/v1/media/documents/"])
+    for (const path of [
+      "/v1/catalog",
+      "/v1/nodes/",
+      "/v1/chapters/",
+      "/v1/files/",
+      "/v1/media/documents/",
+      "/v1/seo/og.png",
+    ])
       expect(robots).toContain(`Allow: ${path}`);
     expect(robots).toContain("Disallow: /v1/");
     expect(robots).not.toMatch(/Allow: \/v1\/(me\/|sync|auth\/sign|classrooms|studio)/);
@@ -120,6 +127,7 @@ describe("sitemap and robots.txt (D-068, D-137)", () => {
     expect(apiNotForResults("/v1/media/documents/abc.pdf")).toBe(true);
     expect(apiNotForResults("/v1/media/images/abc/480.webp")).toBe(false);
     expect(apiNotForResults("/v1/media/documents/abc/preview-640.webp")).toBe(false);
+    expect(apiNotForResults("/v1/seo/og.png?path=/gpa-calculator")).toBe(false);
     expect(apiNotForResults("/v1/seo/page?path=/")).toBe(false);
     expect(apiNotForResults("/learn/x")).toBe(false);
   });
@@ -229,5 +237,23 @@ describe.skipIf(!testDatabaseUrl)("SEO endpoints", () => {
     const robots = await app.inject({ method: "GET", url: "/v1/seo/robots.txt" });
     expect(robots.headers["content-type"]).toContain("text/plain");
     expect(robots.body).toContain("Sitemap: https://neponix.example/sitemap.xml");
+    expect(robots.body).toContain("Allow: /v1/seo/og.png");
+
+    const og = await app.inject({ method: "GET", url: "/v1/seo/og.png?path=/gpa-calculator" });
+    expect(og.statusCode).toBe(200);
+    expect(og.headers["content-type"]).toContain("image/png");
+    expect(og.headers["cache-control"]).toContain("public, max-age=86400");
+    expect(typeof og.headers.etag).toBe("string");
+    expect(og.rawPayload.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+
+    const og304 = await app.inject({
+      method: "GET",
+      url: "/v1/seo/og.png?path=/gpa-calculator",
+      headers: { "if-none-match": String(og.headers.etag) },
+    });
+    expect(og304.statusCode).toBe(304);
+
+    const ogMissing = await app.inject({ method: "GET", url: "/v1/seo/og.png?path=/does-not-exist" });
+    expect(ogMissing.statusCode).toBe(404);
   });
 });

@@ -827,4 +827,12 @@ export const enPages = {
   examCalTestsLink: "Practice tests",
   examCalWindowNote:
     "Countdowns show typical annual exam windows in Bikram Sambat. Confirm final routines from official NEB, TU IOE, MEC or PSC notices.",
+  // Quiz challenges
+  challengeFriendBtn: "Challenge a friend",
+  challengeBanner: "Friend's target: {score}/{max} ({pct}%) — beat this score!",
+  challengeBeat: "You beat your friend's score! ({score}/{max} vs {target}/{targetMax})",
+  challengeTied: "You matched your friend's score! ({score}/{max})",
+  challengeBehind: "Friend's target was {target}/{targetMax} — try again to beat it!",
+  challengeShareText: "I scored {score}/{max} on {title} on Neponix. Can you beat my score?",
+  challengeBuilderShareText: "Take my {n}-question {subject} quiz challenge on Neponix!",
 } as const;

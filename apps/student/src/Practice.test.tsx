@@ -410,6 +410,27 @@ describe("practice session", () => {
     expect(screen.getByText("Strong")).toBeTruthy();
     expect(screen.getByText("Needs work")).toBeTruthy();
   });
+
+  it("shows friend's target banner and lets a learner beat a shared quiz challenge", async () => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === `/v1/nodes/${topic}/practice`) {
+        return Response.json({ questions: [questions[0]] });
+      }
+      return base(input, init);
+    });
+
+    const user = userEvent.setup();
+    render(<App initialPath={`/practice/${topic}?beat=0/1`} />);
+
+    expect(await screen.findByText(/Friend's target: 0\/1 \(0%\)/)).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: /4/ }));
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    await user.click(await screen.findByRole("button", { name: /See results/ }));
+
+    expect(await screen.findByText(/You beat your friend's score! \(1\/1 vs 0\/1\)/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Challenge a friend" })).toBeTruthy();
+  });
 });
 
 describe("uuidv7", () => {

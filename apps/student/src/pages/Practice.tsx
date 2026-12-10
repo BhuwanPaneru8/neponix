@@ -13,13 +13,31 @@ import type {
 import { computeTopicMastery, dueTopics } from "@elearning/contracts/mastery";
 import { BlocksView, InlinesView } from "@elearning/renderer";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, CheckCircle2, Eye, Minus, PencilLine, RotateCcw, X, XCircle } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Eye,
+  Minus,
+  PencilLine,
+  RotateCcw,
+  Trophy,
+  X,
+  XCircle,
+} from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ConfirmSheet } from "../components/ConfirmSheet.js";
 import { ReportButton } from "../components/ReportSheet.js";
+import { ShareButton } from "../components/ShareButton.js";
 import { Button, EmptyState, ErrorState, ScoreRing } from "../components/ui.js";
 import { api } from "../lib/api.js";
+import {
+  buildChallengeUrl,
+  evaluateChallenge,
+  parseChallenge,
+  type QuizChallenge,
+} from "../lib/challenge.js";
 import { firstParagraph, pick } from "../lib/content.js";
 import { fetchPracticeSetWithOfflineFallback, useNodePage } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
@@ -80,6 +98,8 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   const focusParam = params.get("focus") as PracticeFocus | null;
   const customFocus: PracticeFocus = focusParam && FOCUSES.includes(focusParam) ? focusParam : "smart";
   const minutes = custom ? Math.min(180, Math.max(0, Number(params.get("minutes")) || 0)) : 0;
+  const challenge = useMemo(() => parseChallenge(params), [params]);
+  const customTitle = params.get("title")?.trim();
   const virtual = retry || revision || today || custom;
   // Today's set is chosen once, when its syllabus is known, and then kept for the whole session.
   const live = useTodayPlan();
@@ -185,7 +205,7 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
   }, [timeLeft, finished, sessionId]);
 
   const title = custom
-    ? { ne: "तपाईंको परीक्षा", en: "Your test" }
+    ? { ne: customTitle || "तपाईंको परीक्षा", en: customTitle || "Your test" }
     : today
       ? { ne: "आजको अभ्यास", en: "Today's practice" }
       : revision
@@ -257,6 +277,9 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
         backTo={backTo}
         backLabel={backLabel}
         onAgain={onAgain}
+        nodeId={nodeId}
+        searchParams={params}
+        challenge={challenge}
       />
     );
 
@@ -273,6 +296,18 @@ function PracticeRun({ nodeId, onAgain }: { nodeId: string; onAgain: () => void 
         timeLeft={timeLeft}
       />
       <div className="focus__body">
+        {challenge ? (
+          <div className="challenge-banner" role="status">
+            <Trophy size={16} aria-hidden />
+            <span>
+              {t("challengeBanner", {
+                score: challenge.score,
+                max: challenge.max,
+                pct: Math.round((challenge.score / challenge.max) * 100),
+              })}
+            </span>
+          </div>
+        ) : null}
         <p className="focus__count">
           {t("questionOf", { n: index + 1, total: questions.length })}
           {question.meta.marks ? (
@@ -795,6 +830,9 @@ function Results({
   backTo,
   backLabel,
   onAgain,
+  nodeId,
+  searchParams,
+  challenge,
 }: {
   title: string;
   questions: Question[];
@@ -802,6 +840,9 @@ function Results({
   backTo: string;
   backLabel: string;
   onAgain: () => void;
+  nodeId: string;
+  searchParams: URLSearchParams;
+  challenge: QuizChallenge | null;
 }) {
   const { t, locale } = useT();
   const { auto, self } = sessionScore(responses);
@@ -812,12 +853,43 @@ function Results({
   const message = pct >= 0.8 ? t("resultsGreat") : pct >= 0.5 ? t("resultsGood") : t("resultsLow");
   const hasMistakes = responses.some((r) => r.score < r.maxScore);
   const byItem = useMemo(() => new Map(responses.map((r) => [r.itemId, r])), [responses]);
+  const outcome = challenge && totalMax > 0 ? evaluateChallenge(challenge, totalScore, totalMax) : null;
+  const shareUrl =
+    totalMax > 0
+      ? buildChallengeUrl(window.location.origin, {
+          nodeId,
+          searchParams,
+          score: totalScore,
+          max: totalMax,
+          title,
+        })
+      : null;
 
   return (
     <div className="focus">
       <div className="focus__body results">
         <p className="results__eyebrow">{title}</p>
         <h1 className="results__title">{t("resultsTitle")}</h1>
+        {challenge && outcome ? (
+          <div className={`challenge-outcome is-${outcome}`} role="status">
+            <Trophy size={18} aria-hidden />
+            <span>
+              {t(
+                outcome === "beat"
+                  ? "challengeBeat"
+                  : outcome === "tied"
+                    ? "challengeTied"
+                    : "challengeBehind",
+                {
+                  score: totalScore,
+                  max: totalMax,
+                  target: challenge.score,
+                  targetMax: challenge.max,
+                },
+              )}
+            </span>
+          </div>
+        ) : null}
         <div className="results__score">
           <ScoreRing
             value={pct}
@@ -879,6 +951,15 @@ function Results({
         </ol>
 
         <div className="results__actions">
+          {shareUrl ? (
+            <ShareButton
+              title={title}
+              text={t("challengeShareText", { score: totalScore, max: totalMax, title })}
+              url={shareUrl}
+              label={t("challengeFriendBtn")}
+              variant="button"
+            />
+          ) : null}
           {hasMistakes ? (
             <Link to="/practice/mistakes" className="button button--primary button--block">
               <RotateCcw size={18} aria-hidden /> {t("practiceMistakes")}

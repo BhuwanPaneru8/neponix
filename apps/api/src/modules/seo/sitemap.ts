@@ -179,6 +179,7 @@ export const PUBLIC_API_PATHS = [
   "/v1/mocks",
   "/v1/media/images/",
   "/v1/media/documents/",
+  "/v1/seo/og.png",
   "/v1/auth/get-session",
   "/v1/auth-options",
 ];

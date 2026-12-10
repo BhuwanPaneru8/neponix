@@ -13,6 +13,7 @@ import { CONTACT_EMAIL } from "@elearning/contracts/site";
 import { AppError } from "../../lib/errors.js";
 import type { LearnService } from "../learn/service.js";
 import { clip, escapeHtml, firstText, localizedHtml } from "./html.js";
+import { OG_HEIGHT, OG_WIDTH, ogImagePath, resolvePracticeChallenge } from "./og-image.js";
 import { PRIVATE_PATHS } from "./sitemap.js";
 
 /**
@@ -37,6 +38,8 @@ export interface RenderedPage {
   body: string;
   /** The page's own link-preview image (a path on this site); absent keeps the site's. */
   image?: { path: string; width: number; height: number; alt: string };
+  /** Link-preview URL override for shareable pages marked noindex (where canonical is omitted). */
+  ogUrl?: string;
 }
 
 type Learn = Pick<
@@ -146,6 +149,17 @@ const plain = (path: string, noindex = false): RenderedPage => ({
   noindex,
   jsonLd: [],
   body: "",
+});
+
+const ogImage = (
+  path: string,
+  alt: string,
+  extra?: { beat?: string; nodes?: string },
+): NonNullable<RenderedPage["image"]> => ({
+  path: ogImagePath(path, extra),
+  width: OG_WIDTH,
+  height: OG_HEIGHT,
+  alt,
 });
 
 const isNotFound = (e: unknown) => e instanceof AppError && e.status === 404;
@@ -357,6 +371,7 @@ function gpaCalculatorPage(siteUrl: string): RenderedPage {
     description,
     path: "/gpa-calculator",
     noindex: false,
+    image: ogImage("/gpa-calculator", title),
     jsonLd: [
       crumbs.ld,
       {
@@ -405,6 +420,7 @@ function examCalendarPage(siteUrl: string): RenderedPage {
     description,
     path: "/exam-calendar",
     noindex: false,
+    image: ogImage("/exam-calendar", title),
     jsonLd: [
       crumbs.ld,
       {
@@ -512,6 +528,7 @@ async function examsPage(learn: Learn, siteUrl: string): Promise<RenderedPage> {
     description,
     path: "/exams",
     noindex: false,
+    image: ogImage("/exams", "Timed mock tests for SEE and NEB"),
     jsonLd: ld,
     body: article(crumbs.html, "Mock tests", subtitle, section("Mock tests by class", programLinks)),
   };
@@ -530,6 +547,7 @@ async function testsPage(learn: Learn, siteUrl: string): Promise<RenderedPage> {
     description,
     path: "/tests",
     noindex: false,
+    image: ogImage("/tests", "Practice tests for Class 10, 11 and 12 on Neponix"),
     jsonLd: [
       crumbs.ld,
       {
@@ -587,6 +605,7 @@ async function modelPapersPage(learn: Learn, siteUrl: string): Promise<RenderedP
     description,
     path: "/model-papers",
     noindex: false,
+    image: ogImage("/model-papers", "Board model question papers with solutions on Neponix"),
     jsonLd: [
       crumbs.ld,
       {
@@ -648,6 +667,7 @@ async function classPage(learn: Learn, code: string, siteUrl: string): Promise<R
     ),
     path: classHref(program),
     noindex: false,
+    image: ogImage(classHref(program), `${name}: notes, model papers and practice`),
     jsonLd: [crumbs.ld, itemListLd],
     body: article(
       crumbs.html,
@@ -699,6 +719,7 @@ async function subjectPage(learn: Learn, id: string, siteUrl: string): Promise<R
     path: subjectHref(subject),
     // A subject with no chapters or files yet is a thin page: kept out of results until it has some.
     noindex: page.children.length === 0 && files.length === 0,
+    image: ogImage(subjectHref(subject), `${className(program)} ${shortName(en(subject))} on Neponix`),
     jsonLd: [crumbs.ld, courseLd],
     body: article(
       crumbs.html,
@@ -770,6 +791,10 @@ async function chapterPage(learn: Learn, id: string, siteUrl: string): Promise<R
     description,
     path: chapterHref(res.chapter),
     noindex: empty,
+    image: ogImage(
+      chapterHref(res.chapter),
+      `${en(res.chapter)} · ${className(program)} ${shortName(subjectName)}`.replace(/\s+/g, " ").trim(),
+    ),
     jsonLd: [crumbs.ld, chapterLd],
     body: article(
       crumbs.html,
@@ -833,6 +858,10 @@ async function topicPage(learn: Learn, id: string, siteUrl: string): Promise<Ren
     path: topicHref(page.node),
     // "Coming soon" topics have nothing to read yet: never a thin page in results.
     noindex: reading.length === 0 && files.length === 0,
+    image: ogImage(
+      topicHref(page.node),
+      `${en(page.node)} · ${className(program)} ${shortName(subjectName)}`.replace(/\s+/g, " ").trim(),
+    ),
     jsonLd: ld,
     body: article(
       crumbs.html,
@@ -966,10 +995,67 @@ async function filePage(learn: Learn, id: string, siteUrl: string): Promise<Rend
   };
 }
 
+async function practiceChallengePage(
+  learn: Learn,
+  path: string,
+  query?: URLSearchParams,
+): Promise<RenderedPage> {
+  const [, , rawTarget, extra] = path.split("/");
+  if (!rawTarget || extra !== undefined) return plain(path, true);
+  let target: string;
+  try {
+    target = decodeURIComponent(rawTarget);
+  } catch {
+    return plain(path, true);
+  }
+  const info = await resolvePracticeChallenge(learn, target, query);
+  if (!info) return plain(path, true);
+
+  const beatValue = info.beat ? `${info.beat.score}/${info.beat.max}` : undefined;
+  const nodesValue = info.nodes.length > 0 ? info.nodes.join(",") : undefined;
+  const title = beatValue ? `Can you beat ${beatValue}? · ${info.title}` : `Quiz challenge · ${info.title}`;
+  const contextSuffix = info.eyebrow ? ` (${info.eyebrow})` : "";
+  const description = clip(
+    info.beat
+      ? `A friend scored ${beatValue} (${info.beat.percent}%) on ${info.title}${contextSuffix}. Take the quiz and try to beat their score on Neponix.`
+      : `Practise ${info.title}${contextSuffix} with instant answers and explanations on Neponix.`,
+  );
+  const ogParams = new URLSearchParams();
+  if (nodesValue) ogParams.set("nodes", nodesValue);
+  if (beatValue) ogParams.set("beat", beatValue);
+  const qs = ogParams.toString();
+  return {
+    status: 200,
+    title,
+    description,
+    path: null,
+    noindex: true,
+    ogUrl: `${path}${qs ? `?${qs}` : ""}`,
+    image: ogImage(path, title, {
+      ...(nodesValue ? { nodes: nodesValue } : {}),
+      ...(beatValue ? { beat: beatValue } : {}),
+    }),
+    jsonLd: [],
+    body: "",
+  };
+}
+
 /** The page for one address. Unknown addresses and missing content are 404s, never empty 200s. */
-export async function renderPage(learn: Learn, rawPath: string, siteUrl: string): Promise<RenderedPage> {
+export async function renderPage(
+  learn: Learn,
+  rawPath: string,
+  siteUrl: string,
+  query?: URLSearchParams,
+): Promise<RenderedPage> {
   const base = siteUrl.replace(/\/+$/, "");
   const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : rawPath;
+  if (path.startsWith("/practice/")) {
+    try {
+      return await practiceChallengePage(learn, path, query);
+    } catch {
+      return plain(path, true);
+    }
+  }
   if (PRIVATE_PATHS.some((p) => path === p.replace(/\/$/, "") || path.startsWith(p)))
     return plain(path, true);
   if (path === "/about") return aboutPage(base);
@@ -1061,6 +1147,7 @@ export function injectPage(
   } else {
     // A page with no canonical address must not claim the home page's.
     html = html.replace(/\s*<link rel="canonical" href="[^"]*"\s*\/?>/, "");
+    if (page.ogUrl) replaceMeta("property", "og:url", `${base}${page.ogUrl}`);
   }
   if (page.image) {
     const imageUrl = `${base}${page.image.path}`;

@@ -253,10 +253,20 @@ describe("rendered pages (D-084)", () => {
     expect(cls.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "ItemList"]);
     // Search engines see the same names as students: "CDC 2081 syllabus", "Class 10 (SEE)".
     expect(cls.body).toContain("CDC 2081 syllabus");
+    expect(cls.image).toMatchObject({
+      width: 1200,
+      height: 630,
+      path: "/v1/seo/og.png?path=%2Fclasses%2Fsee-grade-10",
+    });
 
     const subj = await renderPage(mockLearn, `/subjects/${subId}`, "https://neponix.example");
     expect(subj.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "Course"]);
     expect(subj.jsonLd[1]?.isAccessibleForFree).toBe(true);
+    expect(subj.image).toMatchObject({
+      width: 1200,
+      height: 630,
+      path: `/v1/seo/og.png?path=${encodeURIComponent(`/subjects/compulsory-mathematics-${subId}`)}`,
+    });
 
     // Old id-only addresses move permanently to the readable one (D-137).
     expect(subj.status).toBe(301);
@@ -314,6 +324,11 @@ describe("rendered pages (D-084)", () => {
     const chap = await renderPage(mockLearn, `/chapters/sets-${chId}`, "https://neponix.example");
     expect(chap.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "LearningResource"]);
     expect(chap.jsonLd[1]?.learningResourceType).toBe("Chapter");
+    expect(chap.image).toMatchObject({
+      width: 1200,
+      height: 630,
+      path: `/v1/seo/og.png?path=${encodeURIComponent(`/chapters/sets-${chId}`)}`,
+    });
 
     const exams = await renderPage(mockLearn, "/exams", "https://neponix.example");
     expect(exams.status).toBe(200);
@@ -380,6 +395,11 @@ describe("rendered pages (D-084)", () => {
     expect(gpa.title).toContain("GPA Calculator");
     expect(gpa.body).toContain("Official CDC 2078 Letter Grading Scale");
     expect(gpa.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "WebApplication"]);
+    expect(gpa.image).toMatchObject({
+      width: 1200,
+      height: 630,
+      path: "/v1/seo/og.png?path=%2Fgpa-calculator",
+    });
 
     const examCalendar = await renderPage(mockLearn, "/exam-calendar", "https://neponix.example");
     expect(examCalendar.status).toBe(200);
@@ -387,5 +407,76 @@ describe("rendered pages (D-084)", () => {
     expect(examCalendar.title).toContain("Nepal Exam Calendar");
     expect(examCalendar.body).toContain("Major Nepal Board &amp; Entrance Exam Windows");
     expect(examCalendar.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "WebApplication"]);
+    expect(examCalendar.image).toMatchObject({
+      width: 1200,
+      height: 630,
+      path: "/v1/seo/og.png?path=%2Fexam-calendar",
+    });
+
+    // Shareable quiz challenge links get rich social metadata while remaining noindex.
+    const practiceMock = {
+      ...mockLearn,
+      nodePage: async (id?: string) =>
+        id === chId
+          ? {
+              node: { ...chapterNode, counts },
+              path: [
+                {
+                  id: subId,
+                  kind: "subject" as const,
+                  code: subjectNode.code,
+                  titleNe: subjectNode.titleNe,
+                  titleEn: subjectNode.titleEn,
+                },
+              ],
+              children: [],
+              items: [],
+            }
+          : mockLearn.nodePage(),
+    };
+    const challenge = await renderPage(
+      practiceMock,
+      `/practice/${chId}`,
+      "https://neponix.example",
+      new URLSearchParams({ beat: "8/10", title: "UNTRUSTED PHISHING" }),
+    );
+    expect(challenge.status).toBe(200);
+    expect(challenge.noindex).toBe(true);
+    expect(challenge.path).toBeNull();
+    expect(challenge.title).toBe("Can you beat 8/10? · Sets");
+    expect(challenge.description).toContain("8/10 (80%)");
+    expect(challenge.ogUrl).toBe(`/practice/${chId}?beat=8%2F10`);
+    expect(challenge.image).toMatchObject({
+      width: 1200,
+      height: 630,
+      path: `/v1/seo/og.png?path=${encodeURIComponent(`/practice/${chId}`)}&beat=8%2F10`,
+    });
+    const challengeHtml = injectPage(SHELL, challenge, "https://neponix.example", `/practice/${chId}`);
+    expect(challengeHtml).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(challengeHtml).not.toContain('rel="canonical"');
+    expect(challengeHtml).toContain(
+      `<meta property="og:url" content="https://neponix.example/practice/${chId}?beat=8%2F10" />`,
+    );
+    expect(challengeHtml).toContain(
+      `<meta property="og:image" content="https://neponix.example/v1/seo/og.png?path=${encodeURIComponent(`/practice/${chId}`)}&amp;beat=8%2F10" />`,
+    );
+    expect(challengeHtml).toContain(
+      `<meta name="twitter:image" content="https://neponix.example/v1/seo/og.png?path=${encodeURIComponent(`/practice/${chId}`)}&amp;beat=8%2F10" />`,
+    );
+
+    const customChallenge = await renderPage(
+      practiceMock,
+      "/practice/custom",
+      "https://neponix.example",
+      new URLSearchParams({ nodes: `${chId},${subId}`, beat: "7/10" }),
+    );
+    expect(customChallenge.noindex).toBe(true);
+    expect(customChallenge.title).toBe("Can you beat 7/10? · Sets + 1 more");
+    expect(customChallenge.ogUrl).toBe(
+      `/practice/custom?nodes=${encodeURIComponent(`${chId},${subId}`)}&beat=7%2F10`,
+    );
+    expect(customChallenge.image?.path).toBe(
+      `/v1/seo/og.png?path=%2Fpractice%2Fcustom&nodes=${encodeURIComponent(`${chId},${subId}`)}&beat=7%2F10`,
+    );
   });
 });
