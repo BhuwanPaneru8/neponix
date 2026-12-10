@@ -1,0 +1,38 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  font-family: "Inter", "Helvetica Neue", Arial, "Noto Sans Devanagari", sans-serif;
+  color: #1d1d1f;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.logo {
+  fill: #1d1d1f;
+  display: block;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.ne {
+  font-family: "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
+}
+.blue {
+  color: #0b63ce;
+}
+.qr svg,
+.qr img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.url {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}

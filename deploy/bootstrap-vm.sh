@@ -49,6 +49,7 @@ fi
 echo "==> Backup directory and nightly job (02:30 Nepal time = 20:45 UTC)"
 sudo mkdir -p /var/backups/neponix && sudo chown "$USER" /var/backups/neponix
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-( crontab -l 2>/dev/null | grep -v neponix-backup; echo "45 20 * * * $REPO_DIR/deploy/backup.sh >> /var/backups/neponix/backup.log 2>&1 # neponix-backup" ) | crontab -
+# A fresh VM has no crontab: `crontab -l` and `grep -v` both exit 1, which would stop this script (set -e).
+( { crontab -l 2>/dev/null || true; } | { grep -v neponix-backup || true; }; echo "45 20 * * * $REPO_DIR/deploy/backup.sh >> /var/backups/neponix/backup.log 2>&1 # neponix-backup" ) | crontab -
 
 echo "Done. Log out and back in (docker group), create deploy/.env.production, then run deploy/deploy.sh"
