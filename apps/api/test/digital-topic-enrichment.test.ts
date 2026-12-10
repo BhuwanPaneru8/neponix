@@ -19,6 +19,7 @@ import { OPEN_PROGRAMMING_TOPICS } from "../src/scripts/curriculum/open-programm
 import { SEE_ACCOUNT_COMPLETE_TOPICS } from "../src/scripts/curriculum/see-account-complete.js";
 import { SEE_COMP_ACC_TOPICS } from "../src/scripts/curriculum/see-comp-acc-topics.js";
 import { SEE_ENGLISH_COMPLETE_TOPICS } from "../src/scripts/curriculum/see-english-complete.js";
+import { SEE_HPE_POP_TOPICS } from "../src/scripts/curriculum/see-hpe-pop-topics.js";
 import { SEE_MATHS_TOPICS_PART1 } from "../src/scripts/curriculum/see-maths-topics-1.js";
 import { SEE_MATHS_TOPICS_PART2 } from "../src/scripts/curriculum/see-maths-topics-2.js";
 import { SEE_NEPALI_COMPLETE_TOPICS } from "../src/scripts/curriculum/see-nepali-complete.js";
@@ -40,6 +41,7 @@ const ALL_TOPIC_BANKS: ReadonlyArray<{ name: string; topics: readonly DigitalTop
   { name: "SEE English Complete", topics: SEE_ENGLISH_COMPLETE_TOPICS },
   { name: "SEE Nepali Complete", topics: SEE_NEPALI_COMPLETE_TOPICS },
   { name: "SEE Remaining", topics: SEE_REMAINING_TOPICS },
+  { name: "SEE HPE & Population", topics: SEE_HPE_POP_TOPICS },
   { name: "NEB 11 Core", topics: NEB11_CORE_TOPICS },
   { name: "NEB 11 Business Studies", topics: NEB11_BUSINESS_TOPICS },
   { name: "NEB 11 Social Studies", topics: NEB11_SOCIAL_TOPICS },

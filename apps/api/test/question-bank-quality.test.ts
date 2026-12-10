@@ -62,6 +62,14 @@ import {
   WAVE41_NEB12_SET3_QUESTIONS,
   WAVE41_SEE_SET3_QUESTIONS,
 } from "../src/scripts/curriculum/wave41-milestone-1000-bank.js";
+import {
+  WAVE42_BACHELOR_QUESTIONS,
+  WAVE42_ENGLISH_QUESTIONS,
+  WAVE42_FOUNDATIONS_QUESTIONS,
+  WAVE42_PRIMARY_QUESTIONS,
+  WAVE42_PROGRAMMING_QUESTIONS,
+  WAVE42_SEE_HPE_POP_QUESTIONS,
+} from "../src/scripts/curriculum/wave42-platform-completion-bank.js";
 
 function validateBank(
   name: string,
@@ -109,11 +117,41 @@ function validateBank(
 }
 
 describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, D-143, D-144)", () => {
-  it("validates Wave 24 SEE through Wave 41 Milestone-1000 question banks (1000 MCQs)", () => {
+  it("validates Wave 24 SEE through Wave 42 Platform-Completion question banks (1100 MCQs)", () => {
     const seeCodes = new Set(SEE_SYLLABUS_NODES.map((n) => n.code));
     const entranceCodes = new Set(ENTRANCE_NODES.map((n) => n.code));
     const neb11Codes = new Set([...CLASS_11_NODES, ...NEB_CLASS_11_EXTRA_NODES].map((n) => n.code));
     const neb12Codes = new Set([...CLASS_12_NODES, ...NEB_CLASS_12_EXTRA_NODES].map((n) => n.code));
+    const primaryCodes = new Set([
+      "pri-math-core",
+      "pri-science-core",
+      "pri-english-core",
+      "pri-nepali-social-core",
+    ]);
+    const foundationsCodes = new Set([
+      "fnd-math-numbers",
+      "fnd-math-algebra",
+      "fnd-math-geometry",
+      "fnd-sci-matter",
+      "fnd-sci-physics",
+      "fnd-sci-biology",
+      "fnd-ble-core",
+    ]);
+    const englishCodes = new Set([
+      "eng-g-tenses-verbs",
+      "eng-g-voice-speech",
+      "eng-g-clauses-tags",
+      "eng-w-academic-pro",
+      "eng-w-speaking-vocab",
+    ]);
+    const programmingCodes = new Set([
+      "prog-py-basics",
+      "prog-py-applied",
+      "prog-web-core",
+      "prog-core-dev",
+      "prog-office-core",
+    ]);
+    const bachelorCodes = new Set(["bac-cs-core", "bac-mgmt-core", "bac-career-core"]);
     const seenTitles = new Set<string>();
 
     validateBank("Wave 24 SEE", WAVE24_SEE_QUESTIONS, 48, 12, 8, seeCodes, seenTitles);
@@ -254,6 +292,20 @@ describe("question bank quality gate (D-137, D-138, D-139, D-140, D-141, D-142, 
       entranceCodes,
       seenTitles,
     );
-    expect(seenTitles.size).toBe(1000);
+    validateBank(
+      "Wave 42 SEE HPE & Population",
+      WAVE42_SEE_HPE_POP_QUESTIONS,
+      20,
+      4,
+      5,
+      seeCodes,
+      seenTitles,
+    );
+    validateBank("Wave 42 Primary Basic", WAVE42_PRIMARY_QUESTIONS, 16, 4, 4, primaryCodes, seenTitles);
+    validateBank("Wave 42 Foundations", WAVE42_FOUNDATIONS_QUESTIONS, 16, 4, 4, foundationsCodes, seenTitles);
+    validateBank("Wave 42 English", WAVE42_ENGLISH_QUESTIONS, 16, 4, 4, englishCodes, seenTitles);
+    validateBank("Wave 42 Programming", WAVE42_PROGRAMMING_QUESTIONS, 16, 4, 4, programmingCodes, seenTitles);
+    validateBank("Wave 42 Bachelor", WAVE42_BACHELOR_QUESTIONS, 16, 4, 4, bachelorCodes, seenTitles);
+    expect(seenTitles.size).toBe(1100);
   });
 });
