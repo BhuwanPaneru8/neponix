@@ -48,6 +48,7 @@ import { seedSeeAccountEcon } from "./curriculum/see-account-econ.js";
 import { seedSeeCompAccTopics } from "./curriculum/see-comp-acc-topics.js";
 import { seedSeeComputer } from "./curriculum/see-computer.js";
 import { seedSeeEnglishComplete } from "./curriculum/see-english-complete.js";
+import { seedSeeHpePopTopics } from "./curriculum/see-hpe-pop-topics.js";
 import { seedSeeLanguagesSocial } from "./curriculum/see-languages-social.js";
 import { seedSeeMaths } from "./curriculum/see-maths.js";
 import { seedSeeMathsTopics } from "./curriculum/see-maths-topics.js";
@@ -162,6 +163,8 @@ import { seedWave40BoardSet2Mocks } from "./curriculum/wave40-board-set2-mocks.j
 import { seedWave40SeeNebDeep100Bank } from "./curriculum/wave40-see-neb-deep-100-bank.js";
 import { seedWave41Milestone100Mocks } from "./curriculum/wave41-milestone-100-mocks.js";
 import { seedWave41Milestone1000Bank } from "./curriculum/wave41-milestone-1000-bank.js";
+import { seedWave42PlatformCompletionBank } from "./curriculum/wave42-platform-completion-bank.js";
+import { seedWave42PlatformCompletionMocks } from "./curriculum/wave42-platform-completion-mocks.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
@@ -266,6 +269,15 @@ try {
     existingTitles,
   );
   await seedSeeNepaliComplete(
+    academics,
+    content,
+    people,
+    seeSyllabus.curriculumId,
+    seeSyllabus.nodes,
+    stats,
+    existingTitles,
+  );
+  await seedSeeHpePopTopics(
     academics,
     content,
     people,
@@ -963,6 +975,18 @@ try {
     stats,
     existingTitles,
   );
+  await seedWave42PlatformCompletionBank(
+    content,
+    people,
+    seeSyllabus.nodes,
+    primaryTrack.nodes,
+    openSyllabi.foundations.nodes,
+    openSyllabi.english.nodes,
+    openSyllabi.programming.nodes,
+    bachelorTrack.nodes,
+    stats,
+    existingTitles,
+  );
   await seedWave10ExtraMocks(
     academics,
     assessment,
@@ -1066,6 +1090,17 @@ try {
     class11,
     class12,
     openSyllabi,
+    stats,
+    existingTitles,
+  );
+  await seedWave42PlatformCompletionMocks(
+    academics,
+    assessment,
+    people,
+    seeSyllabus,
+    primaryTrack,
+    openSyllabi,
+    bachelorTrack,
     stats,
     existingTitles,
   );

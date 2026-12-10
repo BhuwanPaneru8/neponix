@@ -955,7 +955,7 @@ export const SEE_SYLLABUS_NODES: SyllabusNodeDef[] = [
     titleEn: "Unit 3.3: File Handling in QBASIC",
   },
 
-  // 10–11. Optional subjects that so far hold Neponix model papers only (D-118, D-128)
+  // 10–11. Optional Health & Physical Education and Population Education (complete chapters, D-152)
   {
     code: "health-physical-education",
     parentCode: null,
@@ -964,11 +964,67 @@ export const SEE_SYLLABUS_NODES: SyllabusNodeDef[] = [
     titleEn: "Health and Physical Education",
   },
   {
+    code: "hpe-01-body-fitness",
+    parentCode: "health-physical-education",
+    kind: "chapter",
+    titleNe: "एकाइ १: मानव शरीर प्रणाली र शारीरिक तन्दुरुस्ती",
+    titleEn: "Unit 1: Human Body Systems & Physical Fitness",
+  },
+  {
+    code: "hpe-02-nutrition-diseases",
+    parentCode: "health-physical-education",
+    kind: "chapter",
+    titleNe: "एकाइ २: सन्तुलित पोषण र सर्ने/नसर्ने रोग नियन्त्रण",
+    titleEn: "Unit 2: Balanced Nutrition & Disease Prevention",
+  },
+  {
+    code: "hpe-03-first-aid-safety",
+    parentCode: "health-physical-education",
+    kind: "chapter",
+    titleNe: "एकाइ ३: प्राथमिक उपचार, सुरक्षा र सामुदायिक स्वास्थ्य",
+    titleEn: "Unit 3: First Aid, Safety & Community Health",
+  },
+  {
+    code: "hpe-04-sports-yoga",
+    parentCode: "health-physical-education",
+    kind: "chapter",
+    titleNe: "एकाइ ४: एथलेटिक्स, खेलकुद नियम र योगाभ्यास",
+    titleEn: "Unit 4: Athletics, Sports Rules & Yoga Practice",
+  },
+  {
     code: "population-education",
     parentCode: null,
     kind: "subject",
     titleNe: "जनसङ्ख्या शिक्षा",
     titleEn: "Population Education",
+  },
+  {
+    code: "pop-01-demography-indicators",
+    parentCode: "population-education",
+    kind: "chapter",
+    titleNe: "एकाइ १: जनसाङ्ख्यिक सूचक र जनसङ्ख्या परिवर्तनका तत्वहरू",
+    titleEn: "Unit 1: Demographic Indicators & Population Change",
+  },
+  {
+    code: "pop-02-population-environment",
+    parentCode: "population-education",
+    kind: "chapter",
+    titleNe: "एकाइ २: जनसङ्ख्या, वातावरण र दिगो विकास",
+    titleEn: "Unit 2: Population, Environment & Sustainable Development",
+  },
+  {
+    code: "pop-03-reproductive-health",
+    parentCode: "population-education",
+    kind: "chapter",
+    titleNe: "एकाइ ३: किशोरावस्था, प्रजनन स्वास्थ्य र सुरक्षित मातृत्व",
+    titleEn: "Unit 3: Adolescence, Reproductive Health & Safe Motherhood",
+  },
+  {
+    code: "pop-04-population-management",
+    parentCode: "population-education",
+    kind: "chapter",
+    titleNe: "एकाइ ४: जनसङ्ख्या व्यवस्थापन, बसाइँसराइ र गुणस्तरीय जीवन",
+    titleEn: "Unit 4: Population Management, Migration & Quality of Life",
   },
 ];
 
