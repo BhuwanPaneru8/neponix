@@ -102,7 +102,7 @@ export function FilePage() {
     );
   if (!data || !file || !title || !place || !info)
     return (
-      <div className="container page-head" aria-busy="true">
+      <div className="container page-head route-fallback" aria-busy="true">
         <div className="skeleton skeleton--line" style={{ width: "30%" }} />
         <div className="skeleton skeleton--title" />
         <div className="skeleton skeleton--card" />

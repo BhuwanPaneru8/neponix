@@ -27,6 +27,12 @@ async function openVennLesson(page: Page) {
     .first()
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Compulsory Mathematics" })).toBeVisible();
+  // A subject opens on its PDF notes; the lessons are under Digital notes (D-161).
+  await page
+    .getByRole("navigation", { name: /Ways to study/ })
+    .getByRole("link", { name: /Digital notes/ })
+    .click();
+  await expect(page).toHaveURL(/\?view=digital$/);
   await page.getByRole("link", { name: "Venn diagrams" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Venn diagrams" })).toBeVisible();
 }
@@ -46,6 +52,10 @@ test("J-A: first visit to the first lesson, without an account", async ({ page }
   await page
     .getByRole("link", { name: /Compulsory Mathematics/ })
     .first()
+    .click();
+  await page
+    .getByRole("navigation", { name: /Ways to study/ })
+    .getByRole("link", { name: /Digital notes/ })
     .click();
   await page.getByRole("link", { name: "Venn diagrams" }).first().click();
 
@@ -207,6 +217,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       .click();
     await expect(page.getByRole("heading", { level: 1, name: "Compulsory Mathematics" })).toBeVisible();
     await check("subject");
+    for (const tab of ["Model papers", "Practice & tests", "Digital notes"]) {
+      const tabs = page.getByRole("navigation", { name: /Ways to study/ });
+      await tabs.getByRole("link", { name: new RegExp(tab) }).click();
+      await expect(tabs.getByRole("link", { name: new RegExp(tab) })).toHaveAttribute("aria-current", "page");
+      await check(`subject: ${tab}`);
+    }
     await page.getByRole("link", { name: "Venn diagrams" }).first().click();
     await expect(page.locator(".katex").first()).toBeVisible();
     await check("lesson");
@@ -246,6 +262,18 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.locator("main a[href^='/chapters/']").first().click();
     await expect(page.getByRole("heading", { level: 1, name: "Sets" })).toBeVisible();
     await check("chapter page");
+    const chapterTabs = page.getByRole("navigation", { name: "Ways to study this chapter" });
+    for (const tab of ["Digital notes", "Practice & tests"]) {
+      await chapterTabs.getByRole("link", { name: new RegExp(tab) }).click();
+      await check(`chapter: ${tab}`);
+    }
+    // Back returns to the previous tab: each tab is its own address (D-161).
+    await page.goBack();
+    await expect(chapterTabs.getByRole("link", { name: /Digital notes/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await chapterTabs.getByRole("link", { name: /PDF notes/ }).click();
     // The PDF reader (D-134) over the chapter page, and the PDF really served as a PDF.
     const fileHref = (await page.locator("main a[href^='/files/']").first().getAttribute("href")) ?? "";
     await page.locator("main a[href^='/files/']").first().click();
@@ -266,6 +294,15 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { level: 1, name: /formula sheet/i })).toBeVisible();
     await check("file page");
+    await page.goto("/blog");
+    await expect(page.getByRole("heading", { level: 1, name: "Study guides and exam tips" })).toBeVisible();
+    await check("blog");
+    await page
+      .getByRole("link", { name: /How to Get A\+ in SEE/ })
+      .first()
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: /How to Get A\+ in SEE/ })).toBeVisible();
+    await check("blog post");
     await page.goto("/privacy");
     await check("privacy");
     await page.goto("/gpa-calculator");
@@ -311,7 +348,7 @@ test("M5: downloads a chapter pack and reads its lesson offline", async ({ page,
   await expect(page.getByRole("heading", { level: 1, name: "Venn diagrams" })).toBeVisible();
   await expect(page.locator(".katex").first()).toBeVisible();
   // The chapter page is rebuilt from the downloaded pack (D-075).
-  await page.goto(chapterHref);
+  await page.goto(`${chapterHref}?view=digital`);
   await expect(page.getByRole("heading", { level: 1, name: "Sets" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Key points" })).toBeVisible();
   await context.setOffline(false);
@@ -386,4 +423,22 @@ test("D-113: sets weekly learning goal in Me and tracks completed work on Home a
   await page.goto("/progress");
   const progressGoal = page.getByRole("region", { name: "Weekly goal" });
   await expect(progressGoal.getByText("1 of 15 this week")).toBeVisible();
+});
+
+test("D-162: the blog is in the menu, and each guide leads into the matching resources", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator(".mobile-menu").getByRole("link", { name: "Blog", exact: true }).click();
+  await expect(page).toHaveURL(/\/blog$/);
+  await page
+    .getByRole("link", { name: /SEE Compulsory Maths/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: /SEE Compulsory Maths/ })).toBeVisible();
+  // Its maths is drawn, and its quicklinks point at the live Class 10 maths pages (D-161 tabs).
+  await expect(page.locator(".katex").first()).toBeVisible();
+  const links = page.getByRole("region", { name: "Continue on Neponix" });
+  await links.getByRole("link", { name: /Compulsory Maths digital notes/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Compulsory Mathematics" })).toBeVisible();
+  await expect(page).toHaveURL(/\?view=digital$/);
 });

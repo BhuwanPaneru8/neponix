@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { FileList, isPaper, sortFiles } from "../components/FileRow.js";
 import { Breadcrumbs, ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
+import { firstWithContent, ViewTabs } from "../components/ViewTabs.js";
 import { useCanonicalAddress, usePageId } from "../lib/address.js";
 import { api, HttpError } from "../lib/api.js";
 import { useCurriculum, useNodeFiles, useNodePage, useOfflinePacks, useOutlineOf } from "../lib/data.js";
@@ -18,6 +19,8 @@ import { usePrefs } from "../lib/prefs.js";
 import { classPath, programInfo, shortName, sortPrograms } from "../lib/programs.js";
 import { useDocumentTitle, usePageMeta } from "../lib/title.js";
 import { MockCard } from "./Exams.js";
+
+type SubjectView = "notes" | "digital" | "papers" | "practice";
 
 const MASTERY_LABEL: Record<MasteryStatus, StringKey> = {
   weak: "masteryWeak",
@@ -111,7 +114,7 @@ export function SubjectPage() {
     );
   if (nodePage.isPending || outline.isPending)
     return (
-      <div className="container page-head">
+      <div className="container page-head route-fallback">
         <Skeleton lines={6} />
       </div>
     );
@@ -127,9 +130,21 @@ export function SubjectPage() {
     computeTopicMastery(allResponses(sessions)).map((m) => [m.nodeId, m]),
   );
   const chapters = subject.children.filter((c) => c.kind === "chapter");
+  // Four tabs in the order the founder set (D-161); each has its own address. An address without a
+  // tab opens the first one with something in it. "?view=learn" is the old name of Digital notes.
   const wanted = params.get("view");
-  const view: "learn" | "notes" | "practice" | "papers" =
-    wanted === "notes" || wanted === "practice" || wanted === "papers" ? wanted : "learn";
+  const view: SubjectView =
+    wanted === "notes" || wanted === "digital" || wanted === "papers" || wanted === "practice"
+      ? wanted
+      : wanted === "learn"
+        ? "digital"
+        : firstWithContent<SubjectView>(
+            [
+              ["notes", subject.counts.resources > 0],
+              ["digital", topics.length > 0],
+            ],
+            "digital",
+          );
 
   const handleDownload = async (chapterId: string) => {
     setFailedId(null);
@@ -187,34 +202,38 @@ export function SubjectPage() {
       </div>
 
       <div className="container page-body stack-lg">
-        <nav className="view-tabs" aria-label={t("subjectViews")}>
-          {(
-            [
-              ["learn", "", t("viewLearn"), plural(topics.length, "topic", "topics")],
-              ["notes", "?view=notes", t("viewNotes"), plural(subject.counts.resources, "PDF", "PDFs")],
-              [
-                "practice",
-                "?view=practice",
-                t("viewPractice"),
-                plural(subject.counts.practice, "question", "questions"),
-              ],
-              ["papers", "?view=papers", t("viewPapers"), t("viewPapersCount")],
-            ] as const
-          ).map(([key, query, name, count]) => (
-            <Link
-              key={key}
-              to={`${subjectPath(subject)}${query}`}
-              replace
-              className="view-tabs__tab"
-              aria-current={view === key ? "page" : undefined}
-            >
-              <span className="view-tabs__name">{name}</span>
-              <span className="view-tabs__count">{count}</span>
-            </Link>
-          ))}
-        </nav>
+        <ViewTabs
+          label={t("subjectViews")}
+          current={view}
+          tabs={[
+            {
+              key: "notes",
+              to: `${subjectPath(subject)}?view=notes`,
+              name: t("viewPdf"),
+              count: plural(subject.counts.resources, "PDF", "PDFs"),
+            },
+            {
+              key: "digital",
+              to: `${subjectPath(subject)}?view=digital`,
+              name: t("viewDigital"),
+              count: plural(topics.length, "topic", "topics"),
+            },
+            {
+              key: "papers",
+              to: `${subjectPath(subject)}?view=papers`,
+              name: t("viewPapers"),
+              count: t("viewPapersCount"),
+            },
+            {
+              key: "practice",
+              to: `${subjectPath(subject)}?view=practice`,
+              name: t("viewTests"),
+              count: plural(subject.counts.practice, "question", "questions"),
+            },
+          ]}
+        />
 
-        {view === "learn" ? (
+        {view === "digital" ? (
           <section aria-labelledby="chapters-title">
             <h2 id="chapters-title" className="h2">
               {t("viewLearnTitle")}
@@ -295,84 +314,68 @@ function SubjectNotes({
   );
 }
 
-/** Practice for the whole subject, chapter by chapter, and a test built from it (D-133). */
+/**
+ * Practice for the whole subject, chapter by chapter, a test built from it (D-133), and the
+ * subject's timed mock tests (D-161).
+ */
 function SubjectPractice({ subject }: { subject: OutlineNode }) {
   const { t } = useT();
   const chapters = subject.children.filter((c) => c.counts.practice > 0);
-  if (subject.counts.practice === 0) return <p className="muted">{t("viewPracticeEmpty")}</p>;
-  return (
-    <div className="stack-lg">
-      <div className="ways">
-        <Link to={`/practice/${subject.id}`} className="tile tile--outline ways__tile">
-          <span className="tile__kicker">
-            {plural(Math.min(subject.counts.practice, 20), "question", "questions")}
-          </span>
-          <span className="tile__title tile__title--sm">{t("practiceWholeSubject")}</span>
-          <span className="tile__text">{t("practiceWholeSubjectText")}</span>
-          <span className="tile__link">{t("practiceStart")}</span>
-        </Link>
-        <Link to={`/tests/create?subject=${subject.id}`} className="tile tile--outline ways__tile">
-          <span className="tile__kicker">{t("testsCreateKicker")}</span>
-          <span className="tile__title tile__title--sm">{t("testsCreateTitle")}</span>
-          <span className="tile__text">{t("testsCreateFromSubject")}</span>
-          <span className="tile__link">{t("testsCreateLink")}</span>
-        </Link>
-      </div>
-      <section aria-labelledby="practice-chapters-title">
-        <h2 id="practice-chapters-title" className="h3">
-          {t("practiseByChapter")}
-        </h2>
-        <ol className="list">
-          {chapters.map((chapter) => (
-            <li key={chapter.id}>
-              <Link to={`/practice/${chapter.id}`} className="list-row">
-                <span className="list-row__num">{subject.children.indexOf(chapter) + 1}</span>
-                <span className="list-row__body">
-                  <span className="list-row__title">{titleOf(chapter)}</span>
-                </span>
-                <span className="list-row__end">
-                  {plural(chapter.counts.practice, "question", "questions")}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
-  );
-}
-
-/** Model papers with their solutions, and timed mock tests, for one subject (D-133). */
-function SubjectPapers({ subjectId }: { subjectId: string }) {
-  const { t } = useT();
-  const files = useNodeFiles(subjectId);
   const mocks = useQuery({
-    queryKey: ["mocks", subjectId],
-    queryFn: ({ signal }) => api.mocks(subjectId, signal),
+    queryKey: ["mocks", subject.id],
+    queryFn: ({ signal }) => api.mocks(subject.id, signal),
     staleTime: 5 * 60_000,
     retry: false,
   });
-  if (files.error) return <ErrorState onRetry={() => void files.refetch()} />;
-  if (!files.data) return <Skeleton lines={6} />;
-  const papers = files.data.groups
-    .flatMap((g) => g.items)
-    .filter(isPaper)
-    .sort((a, b) => (a.meta.title ?? "").localeCompare(b.meta.title ?? "", "en", { numeric: true }));
   const tests = mocks.data ?? [];
-  if (papers.length === 0 && tests.length === 0) return <p className="muted">{t("viewPapersEmpty")}</p>;
+  if (subject.counts.practice === 0 && tests.length === 0) {
+    return mocks.isPending ? <Skeleton lines={4} /> : <p className="muted">{t("viewPracticeEmpty")}</p>;
+  }
   return (
     <div className="stack-lg">
-      {papers.length > 0 ? (
-        <section aria-labelledby="papers-list-title">
-          <h2 id="papers-list-title" className="h3">
-            {t("hubPapersTitle")}
-          </h2>
-          <FileList files={papers.map((item) => ({ item }))} shortTitles />
-        </section>
+      {subject.counts.practice > 0 ? (
+        <>
+          <div className="ways">
+            <Link to={`/practice/${subject.id}`} className="tile tile--outline ways__tile">
+              <span className="tile__kicker">
+                {plural(Math.min(subject.counts.practice, 20), "question", "questions")}
+              </span>
+              <span className="tile__title tile__title--sm">{t("practiceWholeSubject")}</span>
+              <span className="tile__text">{t("practiceWholeSubjectText")}</span>
+              <span className="tile__link">{t("practiceStart")}</span>
+            </Link>
+            <Link to={`/tests/create?subject=${subject.id}`} className="tile tile--outline ways__tile">
+              <span className="tile__kicker">{t("testsCreateKicker")}</span>
+              <span className="tile__title tile__title--sm">{t("testsCreateTitle")}</span>
+              <span className="tile__text">{t("testsCreateFromSubject")}</span>
+              <span className="tile__link">{t("testsCreateLink")}</span>
+            </Link>
+          </div>
+          <section aria-labelledby="practice-chapters-title">
+            <h2 id="practice-chapters-title" className="h3">
+              {t("practiseByChapter")}
+            </h2>
+            <ol className="list">
+              {chapters.map((chapter) => (
+                <li key={chapter.id}>
+                  <Link to={`/practice/${chapter.id}`} className="list-row">
+                    <span className="list-row__num">{subject.children.indexOf(chapter) + 1}</span>
+                    <span className="list-row__body">
+                      <span className="list-row__title">{titleOf(chapter)}</span>
+                    </span>
+                    <span className="list-row__end">
+                      {plural(chapter.counts.practice, "question", "questions")}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </>
       ) : null}
       {tests.length > 0 ? (
-        <section aria-labelledby="papers-mocks-title">
-          <h2 id="papers-mocks-title" className="h3">
+        <section aria-labelledby="practice-mocks-title">
+          <h2 id="practice-mocks-title" className="h3">
             {t("navExams")}
           </h2>
           <div className="card-grid card-grid--3">
@@ -383,6 +386,27 @@ function SubjectPapers({ subjectId }: { subjectId: string }) {
         </section>
       ) : null}
     </div>
+  );
+}
+
+/** Model papers with their solutions for one subject (D-133); mock tests are under Practice & tests (D-161). */
+function SubjectPapers({ subjectId }: { subjectId: string }) {
+  const { t } = useT();
+  const files = useNodeFiles(subjectId);
+  if (files.error) return <ErrorState onRetry={() => void files.refetch()} />;
+  if (!files.data) return <Skeleton lines={6} />;
+  const papers = files.data.groups
+    .flatMap((g) => g.items)
+    .filter(isPaper)
+    .sort((a, b) => (a.meta.title ?? "").localeCompare(b.meta.title ?? "", "en", { numeric: true }));
+  if (papers.length === 0) return <p className="muted">{t("viewPapersEmpty")}</p>;
+  return (
+    <section aria-labelledby="papers-list-title">
+      <h2 id="papers-list-title" className="h3">
+        {t("hubPapersTitle")}
+      </h2>
+      <FileList files={papers.map((item) => ({ item }))} shortTitles />
+    </section>
   );
 }
 

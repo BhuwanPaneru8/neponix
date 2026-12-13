@@ -50,8 +50,10 @@ export function CreateTest() {
   const [focus, setFocus] = useState<PracticeFocus>(asked && FOCUSES.includes(asked) ? asked : "smart");
   const ledger = useLedger();
 
-  // Open ready for a subject when asked (from a subject's Practice tab), else the first class.
+  // Open ready for a subject when asked (from a subject's Practice tab), else the first class. A
+  // chapter's Practice & tests tab also names the chapter, which is then the only one ticked (D-161).
   const wanted = params.get("subject");
+  const onlyChapter = params.get("chapter");
   // biome-ignore lint/correctness/useExhaustiveDependencies: choose once, when the syllabus arrives.
   useEffect(() => {
     if (programCode || classes.length === 0) return;
@@ -62,7 +64,8 @@ export function CreateTest() {
     const subject = first.subjects.find((s) => s.id === wanted) ?? first.subjects[0];
     if (subject) {
       setSubjectId(subject.id);
-      setChosen(new Set(chaptersOf(subject).map((c) => c.id)));
+      const chapters = chaptersOf(subject).map((c) => c.id);
+      setChosen(new Set(onlyChapter && chapters.includes(onlyChapter) ? [onlyChapter] : chapters));
     }
   }, [classes.length]);
 

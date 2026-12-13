@@ -1,4 +1,6 @@
 import type {
+  BlogIndex,
+  BlogPost,
   BuildTestInput,
   BuildTestResponse,
   Catalog,
@@ -67,6 +69,10 @@ async function get<T>(path: string, signal?: AbortSignal, credentials?: RequestC
 
 export const api = {
   catalog: (signal?: AbortSignal) => get<Catalog>("/v1/catalog", signal),
+  /** The blog (D-162): every post's summary, and one post with its quicklinks. */
+  blog: (signal?: AbortSignal) => get<BlogIndex>("/v1/blog", signal),
+  blogPost: (slug: string, signal?: AbortSignal) =>
+    get<BlogPost>(`/v1/blog/${encodeURIComponent(slug)}`, signal),
   /** Every class's subjects with counts, without chapter trees: what Home lists (D-154). */
   catalogSubjects: (signal?: AbortSignal) => get<CatalogSubjects>("/v1/catalog/subjects", signal),
   outline: (curriculumId: string, signal?: AbortSignal) =>

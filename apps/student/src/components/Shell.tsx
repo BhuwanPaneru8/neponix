@@ -141,6 +141,9 @@ function SiteHeader() {
           >
             {t("navTests")}
           </NavLink>
+          <NavLink to="/blog" className={link}>
+            {t("navBlog")}
+          </NavLink>
           <MoreMenu
             label={t("navTools")}
             items={[
@@ -312,6 +315,9 @@ function MobileMenu({ signedIn, onClose }: { signedIn: boolean; onClose: () => v
               <Link to="/tests">{t("navTests")}</Link>
             </li>
             <li>
+              <Link to="/blog">{t("navBlog")}</Link>
+            </li>
+            <li>
               <Link to="/tests/create">{t("testsCreateTitle")}</Link>
             </li>
             <li>
@@ -465,6 +471,9 @@ function SiteFooter() {
             </li>
             <li>
               <Link to="/tests">{t("navTests")}</Link>
+            </li>
+            <li>
+              <Link to="/blog">{t("navBlog")}</Link>
             </li>
             <li>
               <Link to="/tests/create">{t("testsCreateTitle")}</Link>

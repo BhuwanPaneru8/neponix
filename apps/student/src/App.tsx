@@ -18,6 +18,18 @@ import { usePrefs } from "./lib/prefs.js";
 import { Home } from "./pages/Home.js";
 import { SubjectPage, Subjects } from "./pages/Subjects.js";
 
+/**
+ * What shows while a page's code loads. It holds a screen's height, so the footer never appears
+ * and then jumps away when the page arrives (layout shift, a Core Web Vital).
+ */
+function RouteFallback({ lines }: { lines: number }) {
+  return (
+    <div className="route-fallback">
+      <Skeleton lines={lines} />
+    </div>
+  );
+}
+
 /** Keeps `<html lang>` and explicit theme in sync across every route. */
 function RootLayout() {
   const { locale } = useT();
@@ -65,7 +77,7 @@ export const routes: RouteObject[] = [
       {
         path: "/welcome",
         lazy: async () => ({ Component: (await import("./pages/Onboarding.js")).Onboarding }),
-        hydrateFallbackElement: <Skeleton lines={4} />,
+        hydrateFallbackElement: <RouteFallback lines={4} />,
       },
       {
         children: [
@@ -73,13 +85,13 @@ export const routes: RouteObject[] = [
             // Practice runs in focus mode, outside the tab bar.
             path: "/practice/:nodeId",
             lazy: async () => ({ Component: (await import("./pages/Practice.js")).PracticeSession }),
-            hydrateFallbackElement: <Skeleton lines={6} />,
+            hydrateFallbackElement: <RouteFallback lines={6} />,
           },
           {
             // Timed mock exam runs in focus mode, outside the tab bar.
             path: "/mocks/:id",
             lazy: async () => ({ Component: (await import("./pages/MockRunner.js")).MockRunner }),
-            hydrateFallbackElement: <Skeleton lines={6} />,
+            hydrateFallbackElement: <RouteFallback lines={6} />,
           },
           {
             element: <Shell />,
@@ -90,110 +102,121 @@ export const routes: RouteObject[] = [
                 // Everything for one grade in one place (D-072).
                 path: "/classes/:code",
                 lazy: async () => ({ Component: (await import("./pages/ClassHub.js")).ClassHub }),
-                hydrateFallbackElement: <Skeleton lines={8} />,
+                hydrateFallbackElement: <RouteFallback lines={8} />,
               },
               {
                 path: "/search",
                 lazy: async () => ({ Component: (await import("./pages/Search.js")).SearchPage }),
-                hydrateFallbackElement: <Skeleton lines={4} />,
+                hydrateFallbackElement: <RouteFallback lines={4} />,
               },
               {
                 path: "/exams",
                 lazy: async () => ({ Component: (await import("./pages/Exams.js")).Exams }),
-                hydrateFallbackElement: <Skeleton lines={4} />,
+                hydrateFallbackElement: <RouteFallback lines={4} />,
               },
               {
                 path: "/gpa-calculator",
                 lazy: async () => ({
                   Component: (await import("./pages/GpaCalculator.js")).GpaCalculator,
                 }),
-                hydrateFallbackElement: <Skeleton lines={6} />,
+                hydrateFallbackElement: <RouteFallback lines={6} />,
               },
               {
                 path: "/exam-calendar",
                 lazy: async () => ({
                   Component: (await import("./pages/ExamCalendar.js")).ExamCalendar,
                 }),
-                hydrateFallbackElement: <Skeleton lines={6} />,
+                hydrateFallbackElement: <RouteFallback lines={6} />,
+              },
+              {
+                // Study guides that link into the resources (D-162).
+                path: "/blog",
+                lazy: async () => ({ Component: (await import("./pages/Blog.js")).BlogIndex }),
+                hydrateFallbackElement: <RouteFallback lines={6} />,
+              },
+              {
+                path: "/blog/:slug",
+                lazy: async () => ({ Component: (await import("./pages/Blog.js")).BlogArticle }),
+                hydrateFallbackElement: <RouteFallback lines={10} />,
               },
               {
                 path: "/about",
                 lazy: async () => ({ Component: (await import("./pages/Info.js")).About }),
-                hydrateFallbackElement: <Skeleton lines={4} />,
+                hydrateFallbackElement: <RouteFallback lines={4} />,
               },
               {
                 path: "/privacy",
                 lazy: async () => ({ Component: (await import("./pages/Info.js")).Privacy }),
-                hydrateFallbackElement: <Skeleton lines={4} />,
+                hydrateFallbackElement: <RouteFallback lines={4} />,
               },
               { path: "/subjects/:id", element: <SubjectPage /> },
               {
                 // Everything for one chapter: topics, key points, worked examples, practice (D-075).
                 path: "/chapters/:id",
                 lazy: async () => ({ Component: (await import("./pages/Chapter.js")).Chapter }),
-                hydrateFallbackElement: <Skeleton lines={8} />,
+                hydrateFallbackElement: <RouteFallback lines={8} />,
               },
               {
                 // A file's own page: shareable, and found by search (D-083).
                 path: "/files/:id",
                 lazy: async () => ({ Component: (await import("./pages/FilePage.js")).FilePage }),
-                hydrateFallbackElement: <Skeleton lines={6} />,
+                hydrateFallbackElement: <RouteFallback lines={6} />,
               },
               {
                 path: "/learn/:id",
                 // Lessons carry the maths renderer and its fonts, so they load only when opened.
                 lazy: async () => ({ Component: (await import("./pages/Topic.js")).Topic }),
-                hydrateFallbackElement: <Skeleton lines={8} />,
+                hydrateFallbackElement: <RouteFallback lines={8} />,
               },
               // Practice, mock tests and custom tests live together under Tests (D-133).
               { path: "/practice", element: <Navigate to="/tests" replace /> },
               {
                 path: "/tests",
                 lazy: async () => ({ Component: (await import("./pages/Tests.js")).Tests }),
-                hydrateFallbackElement: <Skeleton lines={8} />,
+                hydrateFallbackElement: <RouteFallback lines={8} />,
               },
               {
                 path: "/tests/create",
                 lazy: async () => ({ Component: (await import("./pages/CreateTest.js")).CreateTest }),
-                hydrateFallbackElement: <Skeleton lines={8} />,
+                hydrateFallbackElement: <RouteFallback lines={8} />,
               },
               {
                 // Every model paper by class and subject (D-133).
                 path: "/model-papers",
                 lazy: async () => ({ Component: (await import("./pages/ModelPapers.js")).ModelPapers }),
-                hydrateFallbackElement: <Skeleton lines={8} />,
+                hydrateFallbackElement: <RouteFallback lines={8} />,
               },
               {
                 path: "/progress",
                 lazy: async () => ({ Component: (await import("./pages/Progress.js")).Progress }),
-                hydrateFallbackElement: <Skeleton lines={6} />,
+                hydrateFallbackElement: <RouteFallback lines={6} />,
               },
               {
                 // Settings are opened rarely, so they are not part of every first visit.
                 path: "/me",
                 lazy: async () => ({ Component: (await import("./pages/Me.js")).Me }),
-                hydrateFallbackElement: <Skeleton lines={6} />,
+                hydrateFallbackElement: <RouteFallback lines={6} />,
               },
               {
                 // After "Continue with Google", or for anyone without a mobile number (D-131).
                 path: "/account/complete",
                 lazy: async () => ({ Component: (await import("./pages/Account.js")).CompleteAccount }),
-                hydrateFallbackElement: <Skeleton lines={6} />,
+                hydrateFallbackElement: <RouteFallback lines={6} />,
               },
               {
                 path: "/account",
                 lazy: async () => ({ Component: (await import("./pages/Account.js")).Account }),
-                hydrateFallbackElement: <Skeleton lines={6} />,
+                hydrateFallbackElement: <RouteFallback lines={6} />,
               },
               {
                 path: "/contact",
                 lazy: async () => ({ Component: (await import("./pages/Info.js")).Contact }),
-                hydrateFallbackElement: <Skeleton lines={4} />,
+                hydrateFallbackElement: <RouteFallback lines={4} />,
               },
               {
                 path: "/help",
                 lazy: async () => ({ Component: (await import("./pages/Me.js")).Help }),
-                hydrateFallbackElement: <Skeleton lines={4} />,
+                hydrateFallbackElement: <RouteFallback lines={4} />,
               },
               { path: "*", element: <NotFound /> },
             ],

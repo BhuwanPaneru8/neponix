@@ -70,3 +70,6 @@ export function nodePath(n: Titled & { kind: string }): string {
   if (n.kind === "topic") return topicPath(n);
   return chapterPath(n);
 }
+
+/** A blog post's address (D-162). */
+export const blogPath = (slug: string) => `/blog/${slug}`;

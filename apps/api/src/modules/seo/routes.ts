@@ -1,9 +1,17 @@
 import { createHash } from "node:crypto";
 import type { Outline } from "@elearning/contracts";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
+import type { BlogService } from "../blog/service.js";
 import type { LearnService } from "../learn/service.js";
 import { llmsTxt } from "./llms.js";
-import { ogImagePath, parseChallengeBeat, parseNodeList, renderOgPng, resolveOgCard } from "./og-image.js";
+import {
+  type OgCardSpec,
+  ogImagePath,
+  parseChallengeBeat,
+  parseNodeList,
+  renderOgPng,
+  resolveOgCard,
+} from "./og-image.js";
 import { injectPage, type RenderedPage, renderPage } from "./pages.js";
 import {
   robotsTxt,
@@ -43,7 +51,13 @@ export function seoRoutes(
     "catalog" | "outline" | "nodePage" | "chapterResources" | "filePage" | "publicFiles" | "modelPapers"
   >,
   siteUrl: string,
-  options: { loadIndexHtml?: () => Promise<string>; indexNowKey?: string; pageCacheSize?: number } = {},
+  options: {
+    loadIndexHtml?: () => Promise<string>;
+    indexNowKey?: string;
+    pageCacheSize?: number;
+    /** The blog (D-162): its posts are rendered here and listed in the sitemap. */
+    blog?: BlogService;
+  } = {},
 ): FastifyPluginAsync {
   return async (app) => {
     // Built from every outline, so it is kept for ten minutes: crawlers fetch it often (D-137).
@@ -54,7 +68,9 @@ export function seoRoutes(
       const outlines = new Map<string, Outline>();
       for (const program of programs)
         outlines.set(program.curriculumId, await learn.outline(program.curriculumId));
-      const files = sitemapFiles(sitemapEntries(programs, outlines, await learn.publicFiles()));
+      const files = sitemapFiles(
+        sitemapEntries(programs, outlines, await learn.publicFiles(), options.blog?.entries() ?? []),
+      );
       built = { files, at: Date.now() };
       return files;
     };
@@ -85,7 +101,7 @@ export function seoRoutes(
           const query = new URLSearchParams();
           if (nodesStr) query.set("nodes", nodesStr);
           if (beatStr) query.set("beat", beatStr);
-          const card = await resolveOgCard(learn, path, query);
+          const card = (await blogOgCard(options.blog, path)) ?? (await resolveOgCard(learn, path, query));
           if (!card) return reply.callNotFound();
           const png = await renderOgPng(card);
           const etag = `W/"${createHash("sha256").update(png).digest("hex").slice(0, 16)}"`;
@@ -164,9 +180,9 @@ export function seoRoutes(
               for (const [k, v] of Object.entries(req.query as Record<string, unknown>)) {
                 if (k !== "path" && typeof v === "string") pageQuery.set(k, v);
               }
-              page = await renderPage(learn, path, siteUrl, pageQuery);
+              page = await renderPage(learn, path, siteUrl, pageQuery, options.blog);
             } else {
-              page = await renderPage(learn, path, siteUrl);
+              page = await renderPage(learn, path, siteUrl, undefined, options.blog);
               cache.set(path, page);
             }
           }
@@ -206,6 +222,36 @@ export function seoRoutes(
 }
 
 /** A small time-limited cache, oldest first out (Map keeps insertion order). */
+/**
+ * The share card of the blog and of each post (D-162): the post's title on the plain brand card,
+ * which doubles as the post's cover wherever it is shared.
+ */
+export async function blogOgCard(blog: BlogService | undefined, path: string): Promise<OgCardSpec | null> {
+  if (!blog) return null;
+  if (path === "/blog")
+    return {
+      badge: "STUDY GUIDES",
+      eyebrow: "SEE · Class 11 · Class 12",
+      title: "Study guides and exam tips for SEE and NEB",
+      subtitle: "Preparation plans, grading rules and revision guides",
+      footer: "Free · neponix.com/blog",
+    };
+  const slug = path.startsWith("/blog/") ? path.slice(6) : "";
+  if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null;
+  try {
+    const post = await blog.post(slug);
+    return {
+      badge: "STUDY GUIDE",
+      eyebrow: post.kicker,
+      title: post.title,
+      subtitle: post.description,
+      footer: `${post.readingMinutes} min read · neponix.com/blog`,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export class PageCache<T = RenderedPage> {
   private readonly entries = new Map<string, { value: T; at: number }>();
   constructor(
