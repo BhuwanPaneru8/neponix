@@ -46,8 +46,14 @@ export function WeeklyGoalCard({
       <div className="weekly-goal-card__meta">
         <span>
           {t("weeklyGoalBreakdown", {
-            questions: summary.questionsThisWeek,
-            topics: summary.topicsThisWeek,
+            questions:
+              summary.questionsThisWeek === 1
+                ? t("weeklyGoalQuestion")
+                : t("weeklyGoalQuestions", { n: summary.questionsThisWeek }),
+            topics:
+              summary.topicsThisWeek === 1
+                ? t("weeklyGoalTopic")
+                : t("weeklyGoalTopics", { n: summary.topicsThisWeek }),
           })}
         </span>
         <span className={summary.reached ? "weekly-goal-card__done" : undefined}>

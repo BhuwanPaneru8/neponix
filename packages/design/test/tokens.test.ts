@@ -35,6 +35,25 @@ function resolve(theme: Map<string, string>, name: string): string {
   return value;
 }
 
+/**
+ * A token as a solid hex colour. Translucent tints (dark theme: `rgb(r g b / a)`) are laid over the
+ * card surface they sit on, as the browser draws them.
+ */
+function solid(theme: Map<string, string>, name: string): string {
+  const value = resolve(theme, name);
+  const tint = /^rgb\((\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)\)$/.exec(value);
+  if (!tint) return value;
+  const base = resolve(theme, "--color-surface").replace("#", "");
+  const alpha = Number(tint[4]);
+  return `#${[1, 2, 3]
+    .map((k, i) => {
+      const under = Number.parseInt(base.slice(i * 2, i * 2 + 2), 16);
+      const mixed = Math.round(Number(tint[k]) * alpha + under * (1 - alpha));
+      return mixed.toString(16).padStart(2, "0");
+    })
+    .join("")}`;
+}
+
 function luminance(hex: string): number {
   const h = hex.replace("#", "");
   const [r, g, b] = [0, 2, 4].map((i) => {
@@ -66,6 +85,9 @@ const PAIRS: [string, string, number][] = [
   ["--color-warning-text", "--color-surface", 4.5],
   ["--color-accent-text", "--color-surface", 4.5],
   ["--color-teal-text", "--color-surface", 4.5],
+  // Note cards are tinted: their "Report a mistake" link and label must stay readable there.
+  ["--color-text-muted", "--color-accent-soft", 4.5],
+  ["--color-accent-text", "--color-accent-soft", 4.5],
   ["--color-border-strong", "--color-surface", 1.4],
 ];
 
@@ -84,7 +106,7 @@ describe("design tokens", () => {
   ] as const) {
     it(`meets WCAG AA contrast for text pairs in the ${themeName} theme`, () => {
       for (const [fg, bg, min] of PAIRS) {
-        const ratio = contrast(resolve(theme, fg), resolve(theme, bg));
+        const ratio = contrast(solid(theme, fg), solid(theme, bg));
         expect(ratio, `${fg} on ${bg}: ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(min);
       }
     });

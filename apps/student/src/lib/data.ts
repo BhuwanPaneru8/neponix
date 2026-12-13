@@ -105,12 +105,13 @@ export function useCurriculum() {
   return { catalog, program, curriculumId: program?.curriculumId ?? null };
 }
 
-export function useOutline() {
+/** The learner's own class outline; `enabled: false` skips the download (visitors on Home). */
+export function useOutline(enabled = true) {
   const { catalog, program, curriculumId } = useCurriculum();
   const outline = useQuery({
     queryKey: ["outline", curriculumId],
     queryFn: ({ signal }) => api.outline(curriculumId as string, signal),
-    enabled: curriculumId !== null,
+    enabled: enabled && curriculumId !== null,
     staleTime: 5 * 60_000,
   });
   return {
@@ -133,12 +134,26 @@ export function useOutlineOf(curriculumId: string | null) {
 }
 
 /** Every program with its outline, for site-wide search and the class picker (D-067). */
-export function useAllOutlines() {
-  const catalog = useQuery({
+/** Every class's subjects with their counts (D-154): a few KB, where all outlines are 100+ KB. */
+export function useCatalogSubjects() {
+  return useQuery({
+    queryKey: ["catalog-subjects"],
+    queryFn: ({ signal }) => api.catalogSubjects(signal),
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** The classes on offer (shared with the header and every class list). */
+export function useCatalog() {
+  return useQuery({
     queryKey: ["catalog"],
     queryFn: ({ signal }) => api.catalog(signal),
     staleTime: 10 * 60_000,
   });
+}
+
+export function useAllOutlines() {
+  const catalog = useCatalog();
   const programs = catalog.data?.programs ?? [];
   const outlines = useQueries({
     queries: programs.map((p) => ({

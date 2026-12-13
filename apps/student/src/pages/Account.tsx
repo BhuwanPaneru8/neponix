@@ -5,7 +5,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { Logo } from "../components/Logo.js";
 import { api } from "../lib/api.js";
 import { AuthError, authApi, authErrorMessage, looksLikeMobile } from "../lib/auth.js";
-import { useT } from "../lib/i18n.js";
+import { type StringKey, useT } from "../lib/i18n.js";
 import { syncNow } from "../lib/sync.js";
 import { useDocumentTitle } from "../lib/title.js";
 
@@ -48,7 +48,15 @@ export function Account() {
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
-  useDocumentTitle(mode === "signup" ? t("createAccount") : t("signIn"));
+  // The tab names the step on screen, so "Check your email" is never left titled "Sign in".
+  const titles: Record<Mode, StringKey> = {
+    signin: "signIn",
+    signup: "createAccount",
+    verify: "authVerifyTitle",
+    forgot: "authForgotTitle",
+    reset: "authResetTitle",
+  };
+  useDocumentTitle(t(titles[mode]));
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -553,16 +561,23 @@ function Field({
   aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  return (
+  const field = (
     // biome-ignore lint/a11y/noLabelWithoutControl: the control is passed in as children.
     <label className="auth__field">
-      <span className="auth__label">
-        {label}
-        {aside}
-      </span>
+      <span className="auth__label">{label}</span>
       {children}
       {hint ? <span className="auth__hint">{hint}</span> : null}
     </label>
+  );
+  // A link beside the label (such as "Forgot password?") sits outside the <label>: a label names
+  // the first control inside it, so a button there would take the input's name away.
+  return aside ? (
+    <div className="auth__field-wrap">
+      {field}
+      <span className="auth__aside">{aside}</span>
+    </div>
+  ) : (
+    field
   );
 }
 

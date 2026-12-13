@@ -2,6 +2,7 @@ import type {
   BuildTestInput,
   BuildTestResponse,
   Catalog,
+  CatalogSubjects,
   ChapterPack,
   ChapterResources,
   CheckResult,
@@ -66,6 +67,8 @@ async function get<T>(path: string, signal?: AbortSignal, credentials?: RequestC
 
 export const api = {
   catalog: (signal?: AbortSignal) => get<Catalog>("/v1/catalog", signal),
+  /** Every class's subjects with counts, without chapter trees: what Home lists (D-154). */
+  catalogSubjects: (signal?: AbortSignal) => get<CatalogSubjects>("/v1/catalog/subjects", signal),
   outline: (curriculumId: string, signal?: AbortSignal) =>
     get<Outline>(`/v1/curricula/${curriculumId}/outline`, signal),
   node: (id: string, signal?: AbortSignal) => get<NodePage>(`/v1/nodes/${id}`, signal),

@@ -6,6 +6,8 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Logs are capped at 3 × 10 MB per container; the oldest go first (the API's hold IP addresses, D-160).
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     environment:
       POSTGRES_USER: neponix
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -25,6 +27,8 @@ services:
       dockerfile: deploy/Dockerfile.api
     image: neponix-api:latest
     restart: unless-stopped
+    # Logs are capped at 3 × 10 MB per container; the oldest go first (the API's hold IP addresses, D-160).
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     depends_on:
       postgres:
         condition: service_healthy
@@ -65,6 +69,8 @@ services:
         VITE_SITE_URL: https://${APP_DOMAIN}
     image: neponix-web:latest
     restart: unless-stopped
+    # Logs are capped at 3 × 10 MB per container; the oldest go first (the API's hold IP addresses, D-160).
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     depends_on:
       api:
         condition: service_healthy

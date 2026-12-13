@@ -2,6 +2,7 @@ import {
   BuildTestRequest,
   BuildTestResponse,
   Catalog,
+  CatalogSubjects,
   ChapterPack,
   ChapterResources,
   CheckAnswer,
@@ -45,6 +46,10 @@ export function learnRoutes(
     registerPublicEtagCache(app);
 
     app.get("/catalog", { schema: { tags, response: { 200: Catalog } } }, () => service.catalog());
+    // Every class's subjects with their counts, for the home page (D-154).
+    app.get("/catalog/subjects", { schema: { tags, response: { 200: CatalogSubjects } } }, () =>
+      service.catalogSubjects(),
+    );
     app.get(
       "/curricula/:id/outline",
       { schema: { tags, params: IdParam, response: { 200: Outline } } },

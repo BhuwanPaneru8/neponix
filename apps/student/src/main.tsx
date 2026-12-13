@@ -1,12 +1,8 @@
 import "@elearning/design/tokens.css";
 import "@elearning/design/base.css";
 import "@elearning/design/content.css";
-// Interface: Inter (Rasmus Andersson, SIL OFL), self-hosted, Latin only, three weights (D-130).
-// Nepali text uses the phone's own Devanagari font (Noto Sans Devanagari on Android) to save data.
-import "@fontsource/inter/latin-400.css";
-import "@fontsource/inter/latin-500.css";
-import "@fontsource/inter/latin-600.css";
-import "@fontsource/inter/latin-700.css";
+// Interface font: one variable Inter file, Latin only (D-130, D-155).
+import "./fonts.css";
 import "./styles.css";
 import "./site.css";
 import { StrictMode } from "react";

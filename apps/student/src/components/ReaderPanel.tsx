@@ -1,5 +1,5 @@
 import "../lib/strings/load-pages.js";
-import { documentSrc } from "@elearning/contracts/media-urls";
+import { documentPreviewSrc, documentSrc } from "@elearning/contracts/media-urls";
 import { filePath } from "@elearning/contracts/paths";
 import { Info, X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
@@ -113,6 +113,7 @@ export function ReaderPanel({ itemId }: { itemId: string }) {
           variant="panel"
           head={head}
           src={documentSrc(file.assetId)}
+          poster={documentPreviewSrc(file.assetId, 640)}
           title={title}
           pages={file.pages}
           downloadName={pdfFileName(title)}

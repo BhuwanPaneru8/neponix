@@ -1482,6 +1482,16 @@ a.topic-link:hover {
     0 0 0 1px rgb(0 0 0 / 0.06),
     0 2px 8px rgb(0 0 0 / 0.06);
 }
+/* Page 1's preview image under the canvas until pdf.js draws over it (D-158). */
+.pdf__page > .pdf__poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pdf__page > canvas {
+  position: relative;
+}
 .pdf__page canvas {
   display: block;
 }
@@ -1600,6 +1610,17 @@ a.topic-link:hover {
   gap: var(--space-3);
   font-size: var(--text-md);
   font-weight: var(--weight-semibold);
+}
+.auth__field-wrap {
+  position: relative;
+}
+/* Level with the field's label, at its right edge. */
+.auth__aside {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
 }
 .auth__hint {
   font-size: var(--text-sm);

@@ -1,4 +1,11 @@
-import { type Block, type Inline, imageSrc, type LocalizedBlocks } from "@elearning/contracts";
+import {
+  type Block,
+  expandTextMarkup,
+  type Inline,
+  imageSrc,
+  type LocalizedBlocks,
+  stripTextMarkup,
+} from "@elearning/contracts";
 import katex from "katex";
 
 /**
@@ -24,7 +31,8 @@ function mathHtml(latex: string, displayMode: boolean): string {
 }
 
 export function inlinesHtml(inlines: readonly Inline[] | undefined): string {
-  return (inlines ?? [])
+  // Older lessons may hold "**bold**" or "{{term|gloss}}" as raw text (D-153).
+  return expandTextMarkup(inlines ?? [])
     .map((n) => {
       if (n.t === "math") return mathHtml(n.v, false);
       let html = escapeHtml(n.v);
@@ -40,13 +48,15 @@ export function inlinesHtml(inlines: readonly Inline[] | undefined): string {
 
 /** Plain text of inlines, for descriptions (maths kept as its TeX source). */
 export const inlinesText = (inlines: readonly Inline[] | undefined) =>
-  (inlines ?? []).map((n) => n.v).join("");
+  expandTextMarkup(inlines ?? [])
+    .map((n) => n.v)
+    .join("");
 
 function blockHtml(block: Block): string {
   switch (block.type) {
     case "heading":
       // The page's own title is the h1, so lesson headings start one level below it.
-      return `<h${block.level + 1}>${escapeHtml(block.text)}</h${block.level + 1}>`;
+      return `<h${block.level + 1}>${escapeHtml(stripTextMarkup(block.text))}</h${block.level + 1}>`;
     case "paragraph":
       return `<p>${inlinesHtml(block.inlines)}</p>`;
     case "math":
@@ -69,7 +79,7 @@ function blockHtml(block: Block): string {
       return `<table>${caption}<thead>${head}</thead><tbody>${rows.join("")}</tbody></table>`;
     }
     case "formulaCard":
-      return `<div><h3>${escapeHtml(block.title)}</h3><div>${mathHtml(block.latex, true)}</div></div>`;
+      return `<div><h3>${escapeHtml(stripTextMarkup(block.title))}</h3><div>${mathHtml(block.latex, true)}</div></div>`;
     case "diagram":
       return `<figure>${block.title ? `<h3>${escapeHtml(block.title)}</h3>` : ""}${
         block.caption?.length ? `<figcaption>${inlinesHtml(block.caption)}</figcaption>` : ""
@@ -78,7 +88,7 @@ function blockHtml(block: Block): string {
       return `<div><p>${inlinesHtml(block.prompt)}</p></div>`;
     case "explorer":
       return `<div><h3>${escapeHtml(block.title)}</h3>${
-        block.description ? `<p>${escapeHtml(block.description)}</p>` : ""
+        block.description ? `<p>${escapeHtml(stripTextMarkup(block.description))}</p>` : ""
       }</div>`;
     case "callout":
     case "workedStep":

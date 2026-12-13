@@ -210,7 +210,7 @@ export const enPages = {
   mySubjects: "My subjects",
   privacy: "Privacy",
   privacyText:
-    'Without an account, your progress stays on this phone only. If you create an account, your progress is backed up to our servers, and you can download or delete it any time under "Your data".',
+    'Without an account, your progress stays on this phone only. If you create an account, your progress is backed up to our servers, and you can download or delete it any time under "Sign-in and security".',
   resetDevice: "Clear all data on this phone",
   resetConfirm: "Your progress and profile will be removed from this phone. Are you sure?",
   saved: "Saved",
@@ -735,18 +735,30 @@ export const enPages = {
   aboutHow4: "Core learning is free, and will stay free.",
   privacyTitle: "Privacy",
   privacyLead: "How we handle your information, in plain language.",
+  privacyUpdated: "Last updated 10 December 2026",
   privacyDeviceTitle: "Without an account",
   privacyDeviceText:
-    "Your language, subjects, finished topics and practice history stay on your phone only. Nothing is sent to us. You can clear it any time from the Me page.",
+    "Your class, subjects, finished topics and practice history stay on this phone, in your browser's own storage. To mark a practice answer, the app sends it to our server, which checks it and keeps nothing. You can clear everything under Profile → Help and privacy.",
   privacyAccountTitle: "With an account",
   privacyAccountText:
-    "Your name, email, birth year and progress are kept on our servers so they work on another phone too. For learners under 16, progress is saved only after a parent or guardian agrees.",
+    "We keep your name, email, mobile number and birth year, with your progress, saved items and test results, so they follow you to any phone. Your school and district are optional. We use your mobile number only to help you recover your account. Your answers are also counted, without your name, to rate how hard each question is. For learners under 16, progress is saved only after a parent or guardian agrees.",
+  privacyGoogleTitle: "Signing in with Google",
+  privacyGoogleText:
+    "If you choose Continue with Google, Google tells us your name, your email address and the link to your profile picture. We never see your Google password, and we never post anything or read anything else from your Google account.",
   privacyControlTitle: "You stay in control",
   privacyControlText:
-    "From Me → Your data you can download everything we hold or delete your account. A deleted account leaves our backups within 14 days.",
+    "Under Profile → Sign-in and security you can download everything we hold or delete your account. Deleting removes it from our servers at once, and from our backups within 14 days.",
   privacyTeachersTitle: "Teachers and classes",
   privacyTeachersText:
-    "If you join a class, your teacher sees only your name and a summary of your practice in that class's program, never your email, birth year, or practice from other classes.",
+    "If you join a class, your teacher sees only your name and a summary of your practice in that class's program, never your email, mobile number, birth year, or practice from other classes.",
+  privacyServicesTitle: "Where it is kept",
+  privacyServicesText:
+    "Neponix runs on Oracle Cloud servers in Hyderabad, India. Nightly backups are kept there too, encrypted, and deleted after 14 days. Sign-in and password-reset codes are emailed through Resend. Like any website, our server keeps short technical logs (such as your IP address and the page you opened) to keep Neponix working and safe; older entries are overwritten as new ones arrive.",
+  privacyCookiesTitle: "Cookies and tracking",
+  privacyCookiesText:
+    "There are no analytics, advertising or tracking scripts on Neponix. Signing in sets only the cookies that keep you signed in. Without an account, nothing is stored in cookies at all.",
+  privacyContactTitle: "Questions about your data",
+  privacyContactText: "Email us about your data or anything on this page:",
   privacyNoSale: "We never sell your information or use it for advertising.",
   weeklyGoalIntro:
     "Counted by questions answered and topics finished from Sunday to Saturday — never minutes spent.",

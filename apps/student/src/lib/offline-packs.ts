@@ -142,6 +142,36 @@ async function warmPackImages(urls: readonly string[]): Promise<void> {
 }
 
 /**
+ * Asks the service worker to fetch the rest of the app (every screen, the PDF reader, maths fonts)
+ * so a saved chapter opens offline (D-156). A first visit only caches what it loaded; the full app
+ * comes down here, when the learner has chosen to save something. Resolves when done, or after
+ * `timeoutMs` (the chapter itself is already saved, so a slow network never blocks the learner).
+ */
+export async function warmAppForOffline(timeoutMs = 60_000): Promise<boolean> {
+  const sw = globalThis.navigator?.serviceWorker;
+  if (!sw || typeof MessageChannel === "undefined") return false;
+  try {
+    const registration = await Promise.race([
+      sw.ready,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
+    ]);
+    const worker = registration?.active;
+    if (!worker) return false;
+    return await new Promise<boolean>((resolve) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => resolve(false), timeoutMs);
+      channel.port1.onmessage = (event) => {
+        clearTimeout(timer);
+        resolve(Boolean(event.data?.ok));
+      };
+      worker.postMessage({ type: "warm-offline" }, [channel.port2]);
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Creates a chapter pack store backed by IndexedDB in the browser or an in-memory fallback when
  * IndexedDB is absent (unit tests or restricted private-browsing modes).
  */
@@ -167,7 +197,7 @@ export function createOfflinePackStore(customBackend?: PackBackend): OfflinePack
         sizeKb: estimatePackSizeKb(pack),
       };
       await resolveBackend().put({ meta, pack });
-      await warmPackImages(pack.mediaUrls);
+      await Promise.all([warmPackImages(pack.mediaUrls), warmAppForOffline()]);
       return meta;
     },
 

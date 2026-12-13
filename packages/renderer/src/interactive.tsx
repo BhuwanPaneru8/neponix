@@ -1,4 +1,4 @@
-import type { Block, Locale } from "@elearning/contracts";
+import { type Block, type Locale, stripTextMarkup } from "@elearning/contracts";
 import { useId, useState } from "react";
 import { InlinesView } from "./inlines.js";
 import { MathView } from "./math.js";
@@ -25,7 +25,7 @@ export function FormulaCardView({ block, locale }: { block: FormulaCardBlock; lo
               <dt>
                 <MathView latex={v.symbol} />
               </dt>
-              <dd>{v.meaning}</dd>
+              <dd>{stripTextMarkup(v.meaning)}</dd>
             </div>
           ))}
         </dl>
@@ -33,7 +33,7 @@ export function FormulaCardView({ block, locale }: { block: FormulaCardBlock; lo
       {block.whenToUse ? (
         <p className="el-formula-card__tip">
           <strong>{locale === "ne" ? "कहिले प्रयोग गर्ने: " : "When to use: "}</strong>
-          {block.whenToUse}
+          {stripTextMarkup(block.whenToUse)}
         </p>
       ) : null}
     </section>

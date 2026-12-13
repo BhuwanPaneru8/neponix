@@ -173,13 +173,14 @@ export function Chapter() {
                   <CheckCircle2 size={14} aria-hidden /> {t("offlineSavedSize", { kb: saved.sizeKb })}
                 </span>
               ) : (
+                // Same outlined pill as Save and Share beside it, so the row reads as one set.
                 <button
                   type="button"
-                  className="button button--ghost"
+                  className="save-button"
                   disabled={saving === "saving"}
                   onClick={() => void save()}
                 >
-                  <Download size={16} aria-hidden />
+                  <Download size={18} aria-hidden />
                   {saving === "saving" ? t("offlineDownloading") : t("offlineDownload")}
                 </button>
               )

@@ -99,7 +99,8 @@
   border-radius: var(--radius-md);
   background: var(--color-surface-sunken);
 }
-.el-math--display .katex-display {
+/* Only the formula's own box scrolls (and takes focus while it does), never KaTeX's inner element. */
+.el-math.el-math--display .katex-display {
   margin: 0;
   padding: 0;
   overflow: visible;

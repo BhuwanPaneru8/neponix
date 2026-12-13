@@ -7,6 +7,7 @@ import {
   estimatePackSizeKb,
   removeChapterPack,
   saveChapterPack,
+  warmAppForOffline,
 } from "./offline-packs.js";
 
 const CHAPTER_ID = "11111111-1111-4111-8111-111111111111";
@@ -132,5 +133,31 @@ describe("offline-packs", () => {
       vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: "Not found" }), { status: 404 })),
     );
     await expect(fetchNodePageWithOfflineFallback(TOPIC_ID)).rejects.toBeInstanceOf(HttpError);
+  });
+});
+
+describe("warmAppForOffline (D-156)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks the active service worker for the full app and waits for its answer", async () => {
+    const posted: unknown[] = [];
+    const worker = {
+      postMessage: (data: unknown, ports: MessagePort[]) => {
+        posted.push(data);
+        ports[0]?.postMessage({ ok: true });
+      },
+    };
+    vi.stubGlobal("navigator", { serviceWorker: { ready: Promise.resolve({ active: worker }) } });
+    await expect(warmAppForOffline(1_000)).resolves.toBe(true);
+    expect(posted).toEqual([{ type: "warm-offline" }]);
+  });
+
+  it("gives up quietly without a service worker or an answer", async () => {
+    vi.stubGlobal("navigator", {});
+    await expect(warmAppForOffline(50)).resolves.toBe(false);
+    vi.stubGlobal("navigator", {
+      serviceWorker: { ready: Promise.resolve({ active: { postMessage: () => {} } }) },
+    });
+    await expect(warmAppForOffline(50)).resolves.toBe(false);
   });
 });

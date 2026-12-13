@@ -1,4 +1,4 @@
-import type { Inline } from "@elearning/contracts";
+import { expandTextMarkup, type Inline } from "@elearning/contracts";
 import { Fragment, type ReactNode } from "react";
 import { MathView } from "./math.js";
 
@@ -12,5 +12,6 @@ function renderInline(inline: Inline, key: number): ReactNode {
 }
 
 export function InlinesView({ inlines }: { inlines: readonly Inline[] }) {
-  return <>{inlines.map(renderInline)}</>;
+  // Lessons published before D-153 may still hold "**bold**" or "{{term|gloss}}" as raw text.
+  return <>{expandTextMarkup(inlines).map(renderInline)}</>;
 }

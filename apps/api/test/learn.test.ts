@@ -108,6 +108,25 @@ describe.skipIf(!testDatabaseUrl)("student learning API (L-01–L-04, H-01)", ()
     ]);
   });
 
+  it("summarises every class's subjects without their chapter trees (D-154)", async () => {
+    const { curriculumId, venn } = await setup();
+    await published(venn.id, "practice", question("Q1"));
+    const res = await student("/catalog/subjects");
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.programs).toHaveLength(1);
+    expect(body.programs[0].program.curriculumId).toBe(curriculumId);
+    expect(body.programs[0].subjects).toEqual([
+      expect.objectContaining({
+        code: "maths",
+        chapters: 1,
+        topics: 2,
+        counts: expect.objectContaining({ practice: 1 }),
+      }),
+    ]);
+    expect(body.programs[0].subjects[0]).not.toHaveProperty("children");
+  });
+
   it("serves a topic page with path, lessons first, worked examples with answers, and no practice keys", async () => {
     const { venn } = await setup();
     await published(venn.id, "note", {

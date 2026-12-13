@@ -1,3 +1,4 @@
+import { type OutlineNode, summarizeSubject } from "@elearning/contracts";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -170,6 +171,15 @@ beforeEach(() => {
         });
       if (input === `/v1/curricula/${ids.curriculum}/outline`)
         return Response.json({ program: {}, subjects: [maths, science] });
+      if (input === "/v1/catalog/subjects")
+        return Response.json({
+          programs: [
+            {
+              program: { code: "see-grade-10" },
+              subjects: [maths, science].map((s) => summarizeSubject(s as OutlineNode)),
+            },
+          ],
+        });
       if (input === `/v1/nodes/${ids.venn}`) return Response.json(venPage);
       if (input === `/v1/nodes/${ids.maths}`)
         return Response.json({
@@ -579,6 +589,11 @@ describe("class hub (D-072)", () => {
         .getByRole("link", { name: /Open Class 10/ })
         .getAttribute("href"),
     ).toBe("/classes/see-grade-10");
+    expect(within(panel).getByText(/1 chapter · 2 topics/)).toBeTruthy();
+    // A visitor's Home lists subjects from the small summary, never a whole class outline (D-154).
+    const asked = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    expect(asked).toContain("/v1/catalog/subjects");
+    expect(asked.some((u) => u.endsWith("/outline"))).toBe(false);
   });
 
   it("shows a subject's PDFs by chapter in its own tab (D-130)", async () => {
@@ -1163,7 +1178,7 @@ describe("classes and teachers' work (D-081)", () => {
     await user.click(screen.getAllByRole("link", { name: /Neponix, Home/ })[0]!);
     const homeGoal = await screen.findByRole("region", { name: "Weekly goal" });
     expect(within(homeGoal).getByText("1 of 15 this week")).toBeTruthy();
-    expect(within(homeGoal).getByText("0 questions · 1 topics")).toBeTruthy();
+    expect(within(homeGoal).getByText("0 questions · 1 topic")).toBeTruthy();
     expect(within(homeGoal).getByText("14 left this week")).toBeTruthy();
 
     await user.click(screen.getAllByRole("link", { name: "Progress" })[0]!);

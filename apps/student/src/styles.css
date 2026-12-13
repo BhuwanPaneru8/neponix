@@ -1220,7 +1220,8 @@ a.topic-row:hover {
   padding: 0 var(--space-2);
   border: 0;
   background: transparent;
-  color: var(--color-text-subtle);
+  /* Muted, not subtle: it sits on tinted note and example cards too, and must stay 4.5:1 there. */
+  color: var(--color-text-muted);
   font-size: var(--text-sm);
 }
 .report-link:hover {
@@ -2811,8 +2812,12 @@ a.assignment:hover {
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
-.save-button:hover {
+.save-button:hover:not(:disabled) {
   border-color: var(--color-primary);
+}
+.save-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
 }
 .save-button.is-saved {
   border-color: transparent;

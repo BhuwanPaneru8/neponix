@@ -1,10 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
 import { initialsOf } from "./lib/people.js";
 import { reloadPractice } from "./lib/practice.js";
 import { reloadPrefs } from "./lib/prefs.js";
+import { setServerRenderedPath } from "./lib/title.js";
 import { districtName, formatMobile } from "./pages/Me.js";
 
 /** The learner's profile (D-136). */
@@ -244,5 +245,58 @@ describe("the guest profile", () => {
     expect(screen.getAllByRole("link", { name: "Create account" })[0]?.getAttribute("href")).toBe(
       "/account?mode=signup",
     );
+  });
+});
+
+describe("the sign-in form", () => {
+  it("names every field for screen readers, including the password beside its reset link", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        if (input === "/v1/auth/get-session") return Response.json(null);
+        if (input === "/v1/catalog") return Response.json({ programs: [] });
+        if (input === "/v1/auth-options") return Response.json({ google: true });
+        return Response.json({ title: "Not found" }, { status: 404 });
+      }),
+    );
+    // The server sends private pages with the site's generic head; the tab still says what this is.
+    setServerRenderedPath("/account");
+    render(<App initialPath="/account" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in to Neponix" })).toBeTruthy();
+    await waitFor(() => expect(document.title).toBe("Sign in · Neponix"));
+    setServerRenderedPath(null);
+    expect((screen.getByLabelText("Email") as HTMLInputElement).type).toBe("email");
+    expect((screen.getByLabelText("Password") as HTMLInputElement).type).toBe("password");
+    expect(screen.getByRole("button", { name: "Forgot password?" })).toBeTruthy();
+  });
+});
+
+describe("the privacy page (D-160)", () => {
+  it("says what is kept, who handles it, how to reach us and when it last changed", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        if (input === "/v1/auth/get-session") return Response.json(null);
+        if (input === "/v1/catalog") return Response.json({ programs: [] });
+        return Response.json({ title: "Not found" }, { status: 404 });
+      }),
+    );
+    render(<App initialPath="/privacy" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacy" })).toBeTruthy();
+    for (const heading of [
+      "With an account",
+      "Signing in with Google",
+      "Where it is kept",
+      "Cookies and tracking",
+      "Questions about your data",
+    ]) {
+      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeTruthy();
+    }
+    expect(screen.getByText(/mobile number and birth year/)).toBeTruthy();
+    expect(screen.getByText(/Profile → Sign-in and security/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "contact.neponix@gmail.com" }).getAttribute("href")).toBe(
+      "mailto:contact.neponix@gmail.com",
+    );
+    expect(screen.getByText(/^Last updated/)).toBeTruthy();
   });
 });

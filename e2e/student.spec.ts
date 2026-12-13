@@ -1,87 +1,88 @@
+import { createHash } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import postgres from "postgres";
 import { e2eDatabaseUrl } from "./env.js";
 
-/** Skips onboarding by storing finished preferences, as a returning learner's phone would have. */
-async function returningLearner(page: Page, locale: "ne" | "en" = "ne") {
-  await page.addInitScript((lang) => {
+/**
+ * Skips onboarding by storing finished preferences, as a returning learner's phone would have.
+ * The interface is English only (D-130); lessons stay readable in Nepali and English.
+ */
+async function returningLearner(page: Page) {
+  await page.addInitScript(() => {
     if (!localStorage.getItem("learn.prefs.v1")) {
       localStorage.setItem(
         "learn.prefs.v1",
-        JSON.stringify({ version: 1, onboarded: true, locale: lang, subjects: [], doneTopics: [] }),
+        JSON.stringify({ version: 1, onboarded: true, locale: "en", subjects: [], doneTopics: [] }),
       );
     }
-  }, locale);
+  });
 }
 
-/** A bottom-tab link (on a phone the same words also appear in the footer). */
-const tab = (page: Page, name: string) => page.locator(".tabbar").getByRole("link", { name, exact: true });
+/** Class 10 → Compulsory Mathematics → the first lesson, the way a learner gets there (D-130). */
+async function openVennLesson(page: Page) {
+  await page.goto("/classes/see-grade-10");
+  await page
+    .getByRole("link", { name: /Compulsory Mathematics/ })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Compulsory Mathematics" })).toBeVisible();
+  await page.getByRole("link", { name: "Venn diagrams" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Venn diagrams" })).toBeVisible();
+}
 
 test("J-A: first visit to the first lesson, without an account", async ({ page }) => {
   const started = Date.now();
   await page.goto("/");
-  // Visitors see what Neponix is first; personalising is one tap away, never forced (D-067).
+  // Visitors see what Neponix is, and reach a lesson without any setup (D-067, D-130).
   await expect(
-    page.getByRole("heading", { level: 1, name: "राम्रोसँग सिक्नुहोस्। अझ धेरै हासिल गर्नुहोस्।" }),
+    page.getByRole("heading", { level: 1, name: "Notes, practice and model papers for Class 10, 11 and 12" }),
   ).toBeVisible();
   await page
-    .getByRole("link", { name: /पढ्न सुरु गर्नुहोस्/ })
+    .getByRole("link", { name: /^Class 10/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/welcome$/);
-  await expect(page.getByRole("heading", { name: "कुन भाषामा पढ्न चाहनुहुन्छ?" })).toBeVisible();
-  await expect(page.getByText("खाता बनाउनु पर्दैन।")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Class 10" })).toBeVisible();
+  await page
+    .getByRole("link", { name: /Compulsory Mathematics/ })
+    .first()
+    .click();
+  await page.getByRole("link", { name: "Venn diagrams" }).first().click();
 
-  await page.getByRole("button", { name: "अगाडि बढ्नुहोस्" }).click();
-  await page.getByText("अनिवार्य गणित").click();
-  await page.getByRole("button", { name: "अगाडि बढ्नुहोस्" }).click();
-  await page.getByRole("button", { name: "पढ्न सुरु गर्नुहोस्" }).click();
-
-  const start = page.getByRole("link", { name: /यहाँबाट सुरु गर्नुहोस्/ });
-  await expect(start).toContainText("भेन चित्र");
-  await start.click();
-
-  await expect(page.getByRole("heading", { level: 1, name: "भेन चित्र" })).toBeVisible();
-  await expect(page.getByText(/भेन चित्रले समूहहरूलाई/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Venn diagrams" })).toBeVisible();
+  await expect(page.getByText(/A Venn diagram shows sets/)).toBeVisible();
   await expect(page.locator(".katex").first()).toBeVisible();
   // Under two minutes from first open to reading (time-to-first-lesson; the target is ≤2 min to practice).
   expect(Date.now() - started).toBeLessThan(120_000);
 
-  await page.getByRole("button", { name: "हल हेर्नुहोस्" }).click();
-  await expect(page.getByText("अंक विभाजन")).toBeVisible();
+  await page.getByRole("button", { name: "Show the solution" }).click();
+  await expect(page.getByRole("button", { name: "Show the solution" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "यो शीर्षक पूरा भयो" }).click();
-  await expect(page.getByRole("button", { name: "पूरा भयो" })).toBeVisible();
-  await page.getByRole("link", { name: /अर्को शीर्षक/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "दुई समूहका समस्या" })).toBeVisible();
+  await page.getByRole("button", { name: "I've finished this topic" }).click();
+  await expect(page.getByRole("button", { name: "Finished" })).toBeVisible();
+  await page.getByRole("link", { name: /Next/ }).last().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Problems with two sets" })).toBeVisible();
 
-  await tab(page, "गृह").click();
-  await expect(page.getByRole("link", { name: /पढाइ जारी राख्नुहोस्/ })).toContainText("दुई समूहका समस्या");
-  await expect(page.getByText("१/३ शीर्षक पूरा").first()).toBeVisible();
+  await page.getByRole("link", { name: "Neponix, Home" }).first().click();
+  await expect(page.getByRole("link", { name: /Continue/ }).first()).toContainText("Problems with two sets");
 });
 
-test("the whole app switches to English, and lessons can be read in either language", async ({ page }) => {
+test("lessons can be read in either language", async ({ page }) => {
   await returningLearner(page);
-  await page.goto("/me");
-  await page.getByRole("button", { name: "English", exact: true }).click();
-  await tab(page, "Subjects").click();
-  await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
-  await page.getByRole("link", { name: /Compulsory Mathematics/ }).click();
-  await page.getByRole("link", { name: "Venn diagrams" }).click();
+  await openVennLesson(page);
   await expect(page.getByText(/A Venn diagram shows sets/)).toBeVisible();
   await page.getByRole("button", { name: "नेपाली", exact: true }).click();
   await expect(page.getByText(/भेन चित्रले समूहहरूलाई/)).toBeVisible();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(page.getByText(/A Venn diagram shows sets/)).toBeVisible();
 });
 
 test("H-01: a mistake report reaches the database, linked to the version on screen", async ({ page }) => {
-  await returningLearner(page, "en");
+  await returningLearner(page);
   const sql = postgres(e2eDatabaseUrl, { max: 1 });
   const before = (await sql`select count(*)::int as n from content_reports`)[0]?.n ?? 0;
 
-  await page.goto("/subjects");
-  await page.getByRole("link", { name: /Compulsory Mathematics/ }).click();
-  await page.getByRole("link", { name: "Venn diagrams" }).click();
+  await openVennLesson(page);
   await page.getByRole("button", { name: "Report a mistake" }).first().click();
   const sheet = page.getByRole("dialog");
   await sheet.getByText("It's hard to understand").click();
@@ -97,15 +98,13 @@ test("H-01: a mistake report reaches the database, linked to the version on scre
 });
 
 test("P-01–P-05: a practice session with feedback, self-marking, results and mistakes", async ({ page }) => {
-  await returningLearner(page, "en");
-  await page.goto("/subjects");
-  await page.getByRole("link", { name: /Compulsory Mathematics/ }).click();
-  await page.getByRole("link", { name: "Venn diagrams" }).click();
-  await page.getByRole("link", { name: /Practise/ }).click();
+  await returningLearner(page);
+  await openVennLesson(page);
+  await page.getByRole("link", { name: /Practise.*3 questions/ }).click();
 
   await expect(page.getByText("Question 1 of 3")).toBeVisible();
-  await expect(page.getByRole("navigation")).toHaveCount(0); // focus mode: no tab bar
-  await page.getByRole("radio", { name: "21" }).check({ force: true });
+  await expect(page.getByRole("navigation")).toHaveCount(0); // focus mode: no site menus
+  await page.getByRole("radio", { name: /21/ }).check({ force: true });
   await page.getByRole("button", { name: "Check" }).click();
   await expect(page.getByText("Not quite")).toBeVisible();
   await expect(page.getByText(/The 4 in both were counted twice/)).toBeVisible();
@@ -128,17 +127,19 @@ test("P-01–P-05: a practice session with feedback, self-marking, results and m
   await page.getByRole("link", { name: /Try my mistakes again/ }).click();
   await expect(page.getByText("Question 1 of 2")).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
-  await expect(page.locator(".mistakes-card").getByText("2 questions to try again")).toBeVisible();
+  await page.goto("/tests");
+  await expect(page.getByText("2 questions to try again", { exact: true })).toBeVisible();
 });
 
 test("D-050: a lesson opened once can be read again offline", async ({ page, context }) => {
-  await returningLearner(page, "en");
+  await returningLearner(page);
   await page.goto("/");
   // Wait until the service worker controls the page, then open the lesson so it is cached.
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await page.getByRole("link", { name: /Start here/ }).click();
+  await openVennLesson(page);
   await expect(page.getByText(/A Venn diagram shows sets/)).toBeVisible();
+  await expect(page.locator(".katex").first()).toBeVisible();
   const lessonUrl = page.url();
 
   await context.setOffline(true);
@@ -151,12 +152,25 @@ test("D-050: a lesson opened once can be read again offline", async ({ page, con
   await context.setOffline(false);
 });
 
+test("D-156: a first visit caches only what it loaded, not the whole app", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const cached = await page.evaluate(async () => {
+    const keys = await (await caches.open("assets-v1")).keys();
+    return keys.map((k) => new URL(k.url).pathname);
+  });
+  // The entry scripts, styles and font are kept for next time; the PDF reader and maths fonts are not.
+  expect(cached.some((p) => p.endsWith(".css"))).toBe(true);
+  expect(cached.some((p) => /\/pdf-[^/]+\.js$/.test(p))).toBe(false);
+  expect(cached.some((p) => p.includes("KaTeX"))).toBe(false);
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`key screens have no serious accessibility problems (WCAG 2.2 AA, ${colorScheme})`, async ({
     page,
   }) => {
-    // About sixteen screens, each measured by axe: more than the default 30 seconds on a slow machine.
-    test.setTimeout(90_000);
+    // About twenty screens, each measured by axe: more than the default 30 seconds on a slow machine.
+    test.setTimeout(120_000);
     // Reduced motion: the app switches animations off, so axe measures final colours, not a fade-in.
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     // The Content-Security-Policy (D-079) must not block anything the app itself uses.
@@ -182,69 +196,82 @@ for (const colorScheme of ["light", "dark"] as const) {
     };
 
     await page.goto("/");
-    await expect(page.getByRole("link", { name: /यहाँबाट सुरु गर्नुहोस्/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await check("home");
-    await tab(page, "विषय").click();
-    await expect(page.getByRole("heading", { name: "विषयहरू" })).toBeVisible();
-    await check("subjects");
-    await page.getByRole("link", { name: /अनिवार्य गणित/ }).click();
-    await expect(page.getByRole("heading", { name: "अनिवार्य गणित" })).toBeVisible();
+    await page.goto("/classes/see-grade-10");
+    await expect(page.getByRole("heading", { level: 1, name: "Class 10" })).toBeVisible();
+    await check("class hub");
+    await page
+      .getByRole("link", { name: /Compulsory Mathematics/ })
+      .first()
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: "Compulsory Mathematics" })).toBeVisible();
     await check("subject");
-    await page.getByRole("link", { name: "भेन चित्र" }).click();
+    await page.getByRole("link", { name: "Venn diagrams" }).first().click();
     await expect(page.locator(".katex").first()).toBeVisible();
     await check("lesson");
-    await tab(page, "म").click();
-    await check("me");
-    await page.getByRole("link", { name: /साइन इन वा खाता बनाउनुहोस्/ }).click();
-    await expect(page.getByRole("heading", { name: "विद्यार्थी खाता" })).toBeVisible();
-    await check("account");
-    await tab(page, "अभ्यास").click();
-    await check("practice tab");
-    await page.goto("/progress");
-    await check("progress");
-    await page.goto("/subjects");
-    await page.getByRole("link", { name: /अनिवार्य गणित/ }).click();
-    await page.getByRole("link", { name: "भेन चित्र" }).click();
-    await page.getByRole("link", { name: /अभ्यास गर्नुहोस्/ }).click();
-    await expect(page.getByText("प्रश्न १ / ३")).toBeVisible();
+    await page.getByRole("link", { name: /Practise.*3 questions/ }).click();
+    await expect(page.getByText("Question 1 of 3")).toBeVisible();
     await check("practice question");
     await page.getByRole("radio").first().check({ force: true });
-    await page.getByRole("button", { name: "जाँच गर्नुहोस्" }).click();
+    await page.getByRole("button", { name: "Check" }).click();
     await expect(page.locator(".feedback")).toBeVisible();
     await check("practice feedback");
+    await page.goto("/me");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await check("me");
+    await page.goto("/account");
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Neponix" })).toBeVisible();
+    await check("sign in");
+    await page.goto("/account?mode=signup");
+    await expect(page.getByRole("heading", { level: 1, name: "Create your account" })).toBeVisible();
+    await check("create account");
+    await page.goto("/progress");
+    await check("progress");
+    await page.goto("/tests");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await check("tests");
     await page.goto("/exams");
-    await expect(page.getByRole("heading", { level: 1, name: "मोडेल परीक्षा" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await check("exams");
-    await page.goto("/search?q=समूह");
-    await expect(page.getByText(/नतिजा/)).toBeVisible();
+    await page.goto("/model-papers");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await check("model papers");
+    await page.goto("/search?q=sets");
+    await expect(page.getByText(/result/).first()).toBeVisible();
     // The chapter's formula sheet is found too, from the real API (D-085).
-    await expect(page.getByRole("region", { name: "फाइल" }).locator("a[href^='/files/']")).toBeVisible();
+    await expect(page.locator("main a[href^='/files/']").first()).toBeVisible();
     await check("search");
     // The chapter page (D-075), reached from its search result.
-    await page.locator("a[href^='/chapters/']").first().click();
-    await expect(page.getByRole("heading", { level: 2, name: "मुख्य कुराहरू" })).toBeVisible();
-    // Its PDF formula sheet (D-076) is listed and really served as a PDF.
-    const pdf = page.getByRole("link", { name: /खोल्नुहोस् \(PDF/ }).first();
-    await expect(pdf).toBeVisible();
-    const file = await page.request.get((await pdf.getAttribute("href")) ?? "");
+    await page.locator("main a[href^='/chapters/']").first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Sets" })).toBeVisible();
+    await check("chapter page");
+    // The PDF reader (D-134) over the chapter page, and the PDF really served as a PDF.
+    const fileHref = (await page.locator("main a[href^='/files/']").first().getAttribute("href")) ?? "";
+    await page.locator("main a[href^='/files/']").first().click();
+    const reader = page.getByRole("dialog");
+    await expect(reader).toBeVisible();
+    await expect(reader.locator(".pdf__page canvas").first()).toBeVisible();
+    await check("pdf reader");
+    const download = reader.locator("a[download]").first();
+    const file = await page.request.get((await download.getAttribute("href")) ?? "");
     expect(file.status()).toBe(200);
     expect(file.headers()["content-type"]).toBe("application/pdf");
-    await check("chapter page");
-    // The file's own page (D-083), from its card's title.
-    await page.locator("a[href^='/files/']").first().click();
+    await page.keyboard.press("Escape");
+    await expect(reader).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Sets" })).toBeVisible();
+    // The file's own page (D-083): opened from a link it starts in the reader; closing shows the page.
+    await page.goto(fileHref);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { level: 1, name: /formula sheet/i })).toBeVisible();
-    // Its first page, drawn on upload, really loads (D-086).
-    const firstPage = page.getByRole("img", { name: /पहिलो पाना/ });
-    await expect(firstPage).toBeVisible();
-    await expect
-      .poll(() => firstPage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-      .toBeGreaterThan(0);
     await check("file page");
     await page.goto("/privacy");
     await check("privacy");
-    await page.goto("/classes/see-grade-10");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await check("class hub");
+    await page.goto("/gpa-calculator");
+    await check("gpa calculator");
+    await page.goto("/exam-calendar");
+    await check("exam calendar");
     // The visitor landing page.
     await page.evaluate(() => {
       const prefs = JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}");
@@ -258,31 +285,24 @@ for (const colorScheme of ["light", "dark"] as const) {
 }
 
 test("M5: downloads a chapter pack and reads its lesson offline", async ({ page, context }) => {
-  await returningLearner(page, "en");
+  await returningLearner(page);
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
 
-  await tab(page, "Subjects").click();
-  await expect(page).toHaveURL(/\/subjects$/);
-  await page.locator(".subject-card", { hasText: "Compulsory Mathematics" }).click();
+  await openVennLesson(page);
+  const lessonHref = new URL(page.url()).pathname;
+  await page.getByRole("link", { name: "Sets" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sets" })).toBeVisible();
+  const chapterHref = new URL(page.url()).pathname;
+  // Saving a chapter also brings down the rest of the app for offline use (D-156).
   await page.getByRole("button", { name: "Save offline" }).first().click();
   await expect(page.getByText(/Offline · \d+ KB/).first()).toBeVisible();
 
-  await page.getByRole("link", { name: "Me", exact: true }).click();
+  await page.goto("/me");
   await expect(page.getByRole("heading", { name: "Downloaded chapters" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Sets/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Sets/ }).first()).toBeVisible();
 
-  await tab(page, "Subjects").click();
-  await expect(page).toHaveURL(/\/subjects$/);
-  await page.locator(".subject-card", { hasText: "Compulsory Mathematics" }).click();
-  await expect(page).toHaveURL(/\/subjects\/.+/);
-  const lessonHref = await page.getByRole("link", { name: "Venn diagrams" }).getAttribute("href");
-  if (!lessonHref) throw new Error("missing lesson href");
-  const chapterHref = await page.locator("a.chapter__title--link", { hasText: "Sets" }).getAttribute("href");
-  if (!chapterHref) throw new Error("missing chapter href");
-
-  await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.goto(lessonHref);
   await expect(
@@ -298,15 +318,16 @@ test("M5: downloads a chapter pack and reads its lesson offline", async ({ page,
 });
 
 test("M6: creates an under-16 learner account with guardian consent and syncs progress", async ({ page }) => {
-  await returningLearner(page, "en");
+  await returningLearner(page);
+  const email = `learner-${Date.now()}@example.com`;
   await page.goto("/me");
-  await page.getByRole("link", { name: /Sign in or create account/ }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await page.getByRole("link", { name: "Create account" }).first().click();
+  await expect(page).toHaveURL(/\/account\?mode=signup$/);
 
-  await page.getByRole("button", { name: "Create account" }).click();
   await page.getByLabel("Full name").fill("Ramesh Adhikari");
-  await page.getByLabel("Email").fill(`learner-${Date.now()}@example.com`);
-  await page.getByLabel("Password").fill("student-pass-1234");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel(/Mobile number/).fill("9800000000");
+  await page.getByLabel(/^Password/).fill("student-pass-1234");
   await page.getByLabel(/Birth year/).fill("2012");
 
   const consentBox = page.getByRole("checkbox");
@@ -316,11 +337,27 @@ test("M6: creates an under-16 learner account with guardian consent and syncs pr
 
   await consentBox.check();
   await page.locator("form").getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/me$/);
-  await expect(page.getByText("Signed in as Ramesh Adhikari")).toBeVisible();
-  await expect(page.getByText(/Last synced:/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Check your email" })).toBeVisible();
+  await expect(page).toHaveTitle("Check your email · Neponix");
 
-  // Confirm learner sessions are never granted Studio roles.
+  // Development only logs the emailed code (D-131); the test sets a code of its own instead. The
+  // auth library keeps only the code's SHA-256 (base64url) and the attempts so far.
+  const code = "246810";
+  const sql = postgres(e2eDatabaseUrl, { max: 1 });
+  const hash = createHash("sha256").update(code).digest("base64url");
+  const updated = await sql`
+    update verifications set value = ${`${hash}:0`}
+    where identifier = ${`email-verification-otp-${email}`}`;
+  await sql.end();
+  expect(updated.count).toBe(1);
+  await page.getByLabel("6-digit code").fill(code);
+  await page.getByRole("button", { name: "Confirm email" }).click();
+
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Ramesh Adhikari" })).toBeVisible();
+  await expect(page.getByText(email).first()).toBeVisible();
+
+  // Learner sessions are never granted Studio roles.
   const studioCheck = await page.request.get("/v1/studio/me");
   expect(studioCheck.status()).toBe(403);
 });
@@ -328,24 +365,22 @@ test("M6: creates an under-16 learner account with guardian consent and syncs pr
 test("D-113: sets weekly learning goal in Me and tracks completed work on Home and Progress", async ({
   page,
 }) => {
-  await returningLearner(page, "en");
+  await returningLearner(page);
   await page.goto("/me");
 
-  const goalSettings = page.getByRole("region", { name: "Weekly target" });
+  const goalSettings = page.getByRole("group", { name: "Weekly target" });
   await expect(goalSettings.getByRole("button", { name: "25 / week", pressed: true })).toBeVisible();
   await goalSettings.getByRole("button", { name: "15 / week" }).click();
   await expect(goalSettings.getByRole("button", { name: "15 / week", pressed: true })).toBeVisible();
 
-  await tab(page, "Subjects").click();
-  await page.locator(".subject-card", { hasText: "Compulsory Mathematics" }).click();
-  await page.getByRole("link", { name: "Venn diagrams" }).click();
+  await openVennLesson(page);
   await page.getByRole("button", { name: "I've finished this topic" }).click();
   await expect(page.getByRole("button", { name: "Finished" })).toBeVisible();
 
-  await tab(page, "Home").click();
+  await page.getByRole("link", { name: "Neponix, Home" }).first().click();
   const homeGoal = page.getByRole("region", { name: "Weekly goal" });
   await expect(homeGoal.getByText("1 of 15 this week")).toBeVisible();
-  await expect(homeGoal.getByText("0 questions · 1 topics")).toBeVisible();
+  await expect(homeGoal.getByText("0 questions · 1 topic")).toBeVisible();
   await expect(homeGoal.getByText("14 left this week")).toBeVisible();
 
   await page.goto("/progress");

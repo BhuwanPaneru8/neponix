@@ -2,6 +2,7 @@ import {
   type BuildTestRequest,
   type BuildTestResponse,
   type Catalog,
+  type CatalogSubjects,
   type ChapterPack,
   type ChapterPackPracticeSet,
   type ChapterResources,
@@ -29,8 +30,10 @@ import {
   type PracticeQuestion,
   type PracticeSet,
   type SmartQuestion,
+  summarizeSubject,
 } from "@elearning/contracts";
 import { notFound } from "../../lib/errors.js";
+import { memoize } from "../../lib/memo.js";
 import type { AcademicsService } from "../academics/service.js";
 import type { ContentService } from "../content/service.js";
 import { selectQuestions } from "./selection.js";
@@ -274,19 +277,106 @@ export function createLearnService(
     };
   }
 
-  return {
-    catalog: async (): Promise<Catalog> => ({ programs: await academics.catalog() }),
+  async function computeOutline(curriculumId: string): Promise<Outline> {
+    const { program, nodes } = await academics.activeCurriculumNodes(curriculumId);
+    const counts = await rolledUpCounts(nodes);
+    const build = (parentId: string | null): OutlineNode[] =>
+      nodes
+        .filter((n) => n.parentId === parentId)
+        .sort(byPosition)
+        .map((n) => ({ ...pathNode(n), counts: counts.get(n.id) ?? ZERO, children: build(n.id) }));
+    return { program, subjects: build(null) };
+  }
 
-    outline: async (curriculumId: string): Promise<Outline> => {
-      const { program, nodes } = await academics.activeCurriculumNodes(curriculumId);
-      const counts = await rolledUpCounts(nodes);
-      const build = (parentId: string | null): OutlineNode[] =>
-        nodes
-          .filter((n) => n.parentId === parentId)
-          .sort(byPosition)
-          .map((n) => ({ ...pathNode(n), counts: counts.get(n.id) ?? ZERO, children: build(n.id) }));
-      return { program, subjects: build(null) };
+  /**
+   * The public reads every visitor triggers (home, class pages, model papers, sitemaps) are kept
+   * for 60 s in the process (D-159): a load test of 150 visitors put /v1/model-papers at 4.2 s
+   * because each request rebuilt it from the database. 60 s is the `max-age` browsers already get.
+   */
+  const CACHE_MS = 60_000;
+  const outline = memoize(CACHE_MS, computeOutline);
+  const catalogPrograms = memoize(CACHE_MS, () => academics.catalog(), 1);
+
+  /**
+   * Every model paper and its solutions, by class and subject, in catalog and syllabus order
+   * (D-133). A file counts when it is a model or past paper, or solutions whose title names a
+   * paper; each is listed once, under the subject it is placed in.
+   */
+  async function computeModelPapers(): Promise<ModelPapers> {
+    const docs = await content.publishedDocuments();
+    const isPaper = (d: (typeof docs)[number]) => {
+      const type = d.body.document?.type;
+      return (
+        type === "model_paper" ||
+        type === "past_paper" ||
+        (type === "solutions" &&
+          /model (paper|question)|past (paper|question)|प्रश्नपत्र/i.test(d.meta.title ?? ""))
+      );
+    };
+    const papers = docs.filter(isPaper);
+    const programs: ModelPapers["programs"] = [];
+    const used = new Set<string>();
+    for (const program of await catalogPrograms(undefined)) {
+      let active: Awaited<ReturnType<AcademicsService["activeCurriculumNodes"]>>;
+      try {
+        active = await academics.activeCurriculumNodes(program.curriculumId);
+      } catch {
+        continue;
+      }
+      const byId = new Map(active.nodes.map((n) => [n.id, n]));
+      const subjectOf = (id: string): Node | undefined => {
+        let n = byId.get(id);
+        while (n?.parentId) n = byId.get(n.parentId);
+        return n;
+      };
+      const bySubject = new Map<string, ModelPapers["programs"][number]["subjects"][number]["items"]>();
+      for (const d of papers) {
+        if (used.has(d.itemId)) continue;
+        const at = d.nodeIds.find((id) => byId.has(id));
+        const subject = at ? subjectOf(at) : undefined;
+        if (!subject) continue;
+        used.add(d.itemId);
+        const list = bySubject.get(subject.id) ?? [];
+        list.push({
+          itemId: d.itemId,
+          versionId: d.versionId,
+          kind: "document",
+          questionType: null,
+          role: "resource",
+          body: d.body,
+          meta: d.meta,
+          answer: null,
+          publishedAt: d.publishedAt,
+        });
+        bySubject.set(subject.id, list);
+      }
+      const subjects = active.nodes
+        .filter((n) => n.parentId === null && bySubject.has(n.id))
+        .sort(byPosition)
+        .map((n) => ({
+          subject: pathNode(n),
+          items: (bySubject.get(n.id) ?? []).sort((a, b) =>
+            (a.meta.title ?? "").localeCompare(b.meta.title ?? "", "en", { numeric: true }),
+          ),
+        }));
+      if (subjects.length > 0) programs.push({ program: active.program, subjects });
+    }
+    return { programs };
+  }
+  const modelPapers = memoize(CACHE_MS, computeModelPapers, 1);
+
+  return {
+    catalog: async (): Promise<Catalog> => ({ programs: await catalogPrograms(undefined) }),
+
+    catalogSubjects: async (): Promise<CatalogSubjects> => {
+      const programs = await catalogPrograms(undefined);
+      const outlines = await Promise.all(programs.map((p) => outline(p.curriculumId)));
+      return {
+        programs: outlines.map((o) => ({ program: o.program, subjects: o.subjects.map(summarizeSubject) })),
+      };
     },
+
+    outline: (curriculumId: string): Promise<Outline> => outline(curriculumId),
 
     nodePage: async (nodeId: string): Promise<NodePage> => {
       const curriculumId = await academics.curriculumOfNode(nodeId);
@@ -404,72 +494,8 @@ export function createLearnService(
       };
     },
 
-    /**
-     * Every model paper and its solutions, by class and subject, in catalog and syllabus order
-     * (D-133). A file counts when it is a model or past paper, or solutions whose title names a
-     * paper; each is listed once, under the subject it is placed in.
-     */
-    modelPapers: async (): Promise<ModelPapers> => {
-      const docs = await content.publishedDocuments();
-      const isPaper = (d: (typeof docs)[number]) => {
-        const type = d.body.document?.type;
-        return (
-          type === "model_paper" ||
-          type === "past_paper" ||
-          (type === "solutions" &&
-            /model (paper|question)|past (paper|question)|प्रश्नपत्र/i.test(d.meta.title ?? ""))
-        );
-      };
-      const papers = docs.filter(isPaper);
-      const programs: ModelPapers["programs"] = [];
-      const used = new Set<string>();
-      for (const program of await academics.catalog()) {
-        let active: Awaited<ReturnType<AcademicsService["activeCurriculumNodes"]>>;
-        try {
-          active = await academics.activeCurriculumNodes(program.curriculumId);
-        } catch {
-          continue;
-        }
-        const byId = new Map(active.nodes.map((n) => [n.id, n]));
-        const subjectOf = (id: string): Node | undefined => {
-          let n = byId.get(id);
-          while (n?.parentId) n = byId.get(n.parentId);
-          return n;
-        };
-        const bySubject = new Map<string, ModelPapers["programs"][number]["subjects"][number]["items"]>();
-        for (const d of papers) {
-          if (used.has(d.itemId)) continue;
-          const at = d.nodeIds.find((id) => byId.has(id));
-          const subject = at ? subjectOf(at) : undefined;
-          if (!subject) continue;
-          used.add(d.itemId);
-          const list = bySubject.get(subject.id) ?? [];
-          list.push({
-            itemId: d.itemId,
-            versionId: d.versionId,
-            kind: "document",
-            questionType: null,
-            role: "resource",
-            body: d.body,
-            meta: d.meta,
-            answer: null,
-            publishedAt: d.publishedAt,
-          });
-          bySubject.set(subject.id, list);
-        }
-        const subjects = active.nodes
-          .filter((n) => n.parentId === null && bySubject.has(n.id))
-          .sort(byPosition)
-          .map((n) => ({
-            subject: pathNode(n),
-            items: (bySubject.get(n.id) ?? []).sort((a, b) =>
-              (a.meta.title ?? "").localeCompare(b.meta.title ?? "", "en", { numeric: true }),
-            ),
-          }));
-        if (subjects.length > 0) programs.push({ program: active.program, subjects });
-      }
-      return { programs };
-    },
+    /** Every model paper and its solutions (D-133), kept for 60 s (D-159). */
+    modelPapers: (): Promise<ModelPapers> => modelPapers(undefined),
 
     /**
      * "Create your own test" (D-133): questions from the chosen chapters or subjects and everything

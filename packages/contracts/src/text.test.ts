@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { blocksToParagraphs, paragraphsToBlocks, parseInlineText, serializeInlines } from "./text.js";
+import {
+  blocksToParagraphs,
+  expandTextMarkup,
+  paragraphsToBlocks,
+  parseInlineText,
+  serializeInlines,
+  stripTextMarkup,
+} from "./text.js";
 
 describe("inline text with $maths$", () => {
   it("splits text and maths", () => {
@@ -44,5 +51,51 @@ describe("inline text with $maths$", () => {
       { type: "math", latex: "x^2 = 4" },
     ]);
     expect(blocksToParagraphs(blocks)).toBe("Solve:\n\n$$x^2 = 4$$");
+  });
+});
+
+describe("**bold** and {{term|gloss}} markup (D-153)", () => {
+  it("parses bold and key terms outside maths", () => {
+    expect(parseInlineText("In a {{Venn diagram|भेन-चित्र}}, **U** is $**$ here")).toEqual([
+      { t: "text", v: "In a " },
+      { t: "text", v: "Venn diagram", marks: ["bold"] },
+      { t: "text", v: " (भेन-चित्र), " },
+      { t: "text", v: "U", marks: ["bold"] },
+      { t: "text", v: " is " },
+      { t: "math", v: "**" },
+      { t: "text", v: " here" },
+    ]);
+  });
+
+  it("leaves stars that are not markup as typed", () => {
+    for (const text of ["2 ** 3", "a ** b ** c", "unclosed **bold", "****", "x*y*z"]) {
+      expect(parseInlineText(text)).toEqual([{ t: "text", v: text }]);
+    }
+  });
+
+  it("expands published inlines that still carry raw markup, keeping other marks", () => {
+    expect(
+      expandTextMarkup([
+        { t: "text", v: "**Key** idea", marks: ["italic"] },
+        { t: "math", v: "x" },
+      ]),
+    ).toEqual([
+      { t: "text", v: "Key", marks: ["italic", "bold"] },
+      { t: "text", v: " idea", marks: ["italic"] },
+      { t: "math", v: "x" },
+    ]);
+    const plain = [{ t: "text" as const, v: "nothing to do" }];
+    expect(expandTextMarkup(plain)).toBe(plain);
+  });
+
+  it("strips markup from plain-text fields", () => {
+    expect(stripTextMarkup("**Rule:** use {{SI|एसआई}} units")).toBe("Rule: use SI (एसआई) units");
+    expect(stripTextMarkup("no markup")).toBe("no markup");
+  });
+
+  it("round-trips bold through the text form", () => {
+    for (const text of ["**Note:** $x$ is **big**", "plain **b**"]) {
+      expect(serializeInlines(parseInlineText(text))).toBe(text);
+    }
   });
 });

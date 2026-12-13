@@ -1,4 +1,4 @@
-import type { CatalogProgram, OutlineNode } from "@elearning/contracts";
+import type { CatalogProgram, OutlineNode, SubjectSummary } from "@elearning/contracts";
 import { subjectPath, topicPath } from "@elearning/contracts/paths";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { type KeyboardEvent, lazy, Suspense, useRef, useState } from "react";
@@ -8,7 +8,7 @@ import { TodayCard } from "../components/TodayCard.js";
 import { ErrorState } from "../components/ui.js";
 import { WeeklyGoalCard } from "../components/WeeklyGoalCard.js";
 import { computeStudyActivity, computeWeeklyGoal } from "../lib/activity.js";
-import { useAllOutlines } from "../lib/data.js";
+import { useCatalog, useCatalogSubjects } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
@@ -38,13 +38,16 @@ const plural = (n: number | undefined, one: string, many: string) =>
 export function Home() {
   const { t } = useT();
   useDocumentTitle(null);
-  const { catalog, entries } = useAllOutlines();
+  const catalog = useCatalog();
+  // Subjects with counts, not every class's full chapter tree: a first visit on a phone downloads
+  // a few KB here instead of over a hundred (D-154).
+  const summaries = useCatalogSubjects();
   const prefs = usePrefs();
   const { lastTopic } = prefs;
   const { sessions } = usePractice();
-  const today = useTodayPlan();
   // Learners who have started see their own next steps (D-078, D-081, D-113); visitors see the site.
   const started = prefs.onboarded || sessions.length > 0 || Boolean(lastTopic);
+  const today = useTodayPlan(started);
 
   if (catalog.error) {
     return (
@@ -60,10 +63,11 @@ export function Home() {
   const more = programs.filter((p) => !programInfo(p).main);
   // "Browse notes" opens the learner's own class, else Class 10 (the launch class, D-001).
   const notesClass = main.find((p) => p.curriculumId === prefs.curriculumId) ?? main[0];
-  const outlineOf = (code: string) => entries.find((e) => e.program.code === code)?.outline;
+  const subjectsOf = (code: string) =>
+    summaries.data?.programs.find((e) => e.program.code === code)?.subjects;
 
   const popular = POPULAR.flatMap((p) => {
-    const subject = outlineOf(p.program)?.subjects.find((s) => s.code === p.subject);
+    const subject = subjectsOf(p.program)?.find((s) => s.code === p.subject);
     return subject ? [{ ...p, subject }] : [];
   });
 
@@ -133,7 +137,7 @@ export function Home() {
         </section>
       ) : null}
 
-      <ClassDirectory programs={programs} outlineOf={outlineOf} preferred={prefs.curriculumId} />
+      <ClassDirectory programs={programs} subjectsOf={subjectsOf} preferred={prefs.curriculumId} />
 
       {popular.length > 0 ? (
         <section className="block block--soft" aria-labelledby="popular-title">
@@ -148,7 +152,7 @@ export function Home() {
                 <Link key={subject.id} to={subjectPath(subject)} className="tile tile--outline">
                   <span className="tile__title tile__title--sm">{label}</span>
                   <span className="tile__text">
-                    {plural(chaptersOf(subject), "chapter", "chapters")}
+                    {plural(subject.chapters, "chapter", "chapters")}
                     {subject.counts.resources > 0
                       ? ` · ${plural(subject.counts.resources, "note and paper", "notes and papers")}`
                       : ""}
@@ -315,11 +319,11 @@ function HeroShots() {
  */
 function ClassDirectory({
   programs,
-  outlineOf,
+  subjectsOf,
   preferred,
 }: {
   programs: CatalogProgram[];
-  outlineOf: (code: string) => { subjects: OutlineNode[] } | undefined;
+  subjectsOf: (code: string) => SubjectSummary[] | undefined;
   preferred: string | null;
 }) {
   const { t } = useT();
@@ -329,9 +333,7 @@ function ClassDirectory({
   const current = programs.find((p) => p.code === code) ?? programs[0];
   if (!current) return null;
   const info = programInfo(current);
-  const subjects = outlineOf(current.code)?.subjects;
-  const topicsOf = (s: OutlineNode) =>
-    s.children.reduce((n, c) => n + (c.kind === "chapter" ? c.children.length : 1), 0);
+  const subjects = subjectsOf(current.code);
 
   // Arrow keys move between tabs, as screen-reader users expect of a tab list.
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -398,12 +400,12 @@ function ClassDirectory({
                       </span>
                     ) : null}
                     <span className="directory__meta">
-                      {chaptersOf(s) + s.counts.resources > 0
+                      {s.chapters + s.counts.resources > 0
                         ? [
-                            ...(chaptersOf(s) > 0
+                            ...(s.chapters > 0
                               ? [
-                                  plural(chaptersOf(s), "chapter", "chapters"),
-                                  plural(topicsOf(s), "topic", "topics"),
+                                  plural(s.chapters, "chapter", "chapters"),
+                                  plural(s.topics, "topic", "topics"),
                                 ]
                               : []),
                             ...(s.counts.resources > 0 ? [plural(s.counts.resources, "PDF", "PDFs")] : []),

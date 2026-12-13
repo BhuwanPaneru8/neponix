@@ -3,12 +3,15 @@ import { CONTACT_EMAIL } from "@elearning/contracts/site";
 import {
   Check,
   Cloud,
+  Cookie,
   Copy,
   Flag,
   KeyRound,
   Lightbulb,
+  LogIn,
   Mail,
   School,
+  Server,
   Smartphone,
   UserRound,
   Users,
@@ -53,8 +56,8 @@ export function About() {
 }
 
 /**
- * Privacy in plain language (S-06, D-049, D-057, D-066). It describes only what the platform
- * actually does; the full legal notice follows a lawyer's review before public launch (SR-6).
+ * Privacy in plain language (S-06, D-049, D-057, D-066, D-160). It describes only what the platform
+ * actually does, each statement checked against the code and deployment; the full legal notice follows a lawyer's review before public launch (SR-6).
  */
 export function Privacy() {
   const { t } = useT();
@@ -62,8 +65,11 @@ export function Privacy() {
   const sections: { icon: typeof Cloud; title: StringKey; text: StringKey }[] = [
     { icon: Smartphone, title: "privacyDeviceTitle", text: "privacyDeviceText" },
     { icon: Cloud, title: "privacyAccountTitle", text: "privacyAccountText" },
+    { icon: LogIn, title: "privacyGoogleTitle", text: "privacyGoogleText" },
     { icon: KeyRound, title: "privacyControlTitle", text: "privacyControlText" },
     { icon: Users, title: "privacyTeachersTitle", text: "privacyTeachersText" },
+    { icon: Server, title: "privacyServicesTitle", text: "privacyServicesText" },
+    { icon: Cookie, title: "privacyCookiesTitle", text: "privacyCookiesText" },
   ];
   return (
     <article className="page prose-page">
@@ -87,6 +93,18 @@ export function Privacy() {
         <Check size={18} aria-hidden />
         <span>{t("privacyNoSale")}</span>
       </p>
+      <section className="info-item">
+        <span className="info-item__icon" aria-hidden>
+          <Mail size={20} />
+        </span>
+        <div>
+          <h2 className="info-item__title">{t("privacyContactTitle")}</h2>
+          <p className="info-item__text">
+            {t("privacyContactText")} <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          </p>
+        </div>
+      </section>
+      <p className="muted">{t("privacyUpdated")}</p>
     </article>
   );
 }

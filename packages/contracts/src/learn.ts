@@ -72,6 +72,35 @@ export const OutlineNode: z.ZodType<OutlineNode> = z
 export const Outline = z.object({ program: CatalogProgram, subjects: z.array(OutlineNode) });
 export type Outline = z.infer<typeof Outline>;
 
+/**
+ * One subject of a class without its chapter tree: what the home page lists (D-154). All classes
+ * together weigh a few kilobytes, where their full outlines weigh over a hundred.
+ */
+export const SubjectSummary = z.object({
+  ...nodeFields,
+  counts: NodeCounts,
+  /** Chapters (or units) directly under the subject. */
+  chapters: z.number().int(),
+  /** Topics under those chapters, plus any topic placed directly under the subject. */
+  topics: z.number().int(),
+});
+export type SubjectSummary = z.infer<typeof SubjectSummary>;
+
+export const CatalogSubjects = z.object({
+  programs: z.array(z.object({ program: CatalogProgram, subjects: z.array(SubjectSummary) })),
+});
+export type CatalogSubjects = z.infer<typeof CatalogSubjects>;
+
+/** The summary of one subject from its outline node (shared by the API and its tests). */
+export function summarizeSubject(subject: OutlineNode): SubjectSummary {
+  const { children, ...rest } = subject;
+  return {
+    ...rest,
+    chapters: children.filter((c) => c.kind === "chapter").length,
+    topics: children.reduce((n, c) => n + (c.kind === "chapter" ? c.children.length : 1), 0),
+  };
+}
+
 export const PathNode = z.object(nodeFields);
 export type PathNode = z.infer<typeof PathNode>;
 

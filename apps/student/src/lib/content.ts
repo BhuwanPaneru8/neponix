@@ -1,4 +1,4 @@
-import type { Blocks, Inline, Locale } from "@elearning/contracts";
+import { type Blocks, expandTextMarkup, type Inline, type Locale } from "@elearning/contracts";
 
 /** Content in the chosen language, or the other one when it is missing (product rule: visible fallback). */
 export function pick<T>(
@@ -18,7 +18,8 @@ export function firstParagraph(blocks: Blocks | undefined): Inline[] | undefined
   if (p?.type !== "paragraph") return undefined;
   const out: Inline[] = [];
   let length = 0;
-  for (const inline of p.inlines) {
+  // Markup is expanded before cutting, so a preview never ends inside "**…" (D-153).
+  for (const inline of expandTextMarkup(p.inlines)) {
     if (length > 140) break;
     if (inline.t === "text") {
       const room = 160 - length;

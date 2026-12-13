@@ -758,7 +758,9 @@ async function chapterPage(learn: Learn, id: string, siteUrl: string): Promise<R
         res.notes.length > 0 ? "notes" : "",
         res.examples.length > 0 ? "solved examples" : "",
         fileCount > 0 ? `${fileCount} PDF${fileCount === 1 ? "" : "s"}` : "",
-        res.practice.total > 0 ? `${res.practice.total} practice questions` : "",
+        res.practice.total > 0
+          ? `${res.practice.total} practice question${res.practice.total === 1 ? "" : "s"}`
+          : "",
       ]
         .filter(Boolean)
         .join(", ")}. Free on Neponix.`,
@@ -1126,7 +1128,8 @@ export function injectPage(
       : html.replace("</head>", () => `    ${tag}\n  </head>`);
   };
   if (page.title) {
-    const full = `${page.title} · Neponix`;
+    // "About Neponix" stays as it is, never "About Neponix · Neponix".
+    const full = /\bNeponix\b/.test(page.title) ? page.title : `${page.title} · Neponix`;
     html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(full)}</title>`);
     replaceMeta("property", "og:title", full);
     replaceMeta("name", "twitter:title", full);

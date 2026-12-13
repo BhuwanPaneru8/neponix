@@ -28,9 +28,15 @@ export function PdfViewer({
   sizeText,
   fallback,
   head,
+  poster,
   variant = "inline",
 }: {
   src: string;
+  /**
+   * A small image of page 1 (the file's preview, D-076), shown in its place until pdf.js has drawn
+   * it: on a slow connection the reader opens on the page itself, not a blank sheet (D-158).
+   */
+  poster?: string;
   title: string;
   pages: number;
   downloadName: string;
@@ -233,7 +239,7 @@ export function PdfViewer({
             {fallback}
           </div>
         ) : width > 0 ? (
-          <div className="pdf__pages-list" style={{ width: pageWidth }}>
+          <div className="pdf__pages-list" style={{ width: pageWidth }} aria-busy={status !== "ready"}>
             {Array.from({ length: numPages }, (_, i) => (
               <PdfPage
                 // biome-ignore lint/suspicious/noArrayIndexKey: pages are fixed and ordered.
@@ -243,6 +249,7 @@ export function PdfViewer({
                 width={pageWidth}
                 height={pageHeight}
                 label={t("pdfPageOf", { n: i + 1, total: numPages })}
+                poster={i === 0 ? poster : undefined}
               />
             ))}
           </div>
@@ -265,12 +272,14 @@ function PdfPage({
   width,
   height,
   label,
+  poster,
 }: {
   doc: PDFDocumentProxy | null;
   index: number;
   width: number;
   height: number;
   label: string;
+  poster?: string | undefined;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -320,6 +329,7 @@ function PdfPage({
 
   return (
     <div ref={box} className="pdf__page" style={{ width, height }} role="img" aria-label={label}>
+      {poster ? <img className="pdf__poster" src={poster} alt="" decoding="async" /> : null}
       <canvas ref={canvas} style={{ width, height }} />
     </div>
   );

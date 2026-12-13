@@ -78,7 +78,9 @@ export function usePageMeta({
   const text = description?.trim() || t("siteDescription");
   const hidden = noindex || isPrivatePath(pathname);
   useEffect(() => {
-    if (keepsServerHead(pathname)) return;
+    // Private pages (sign-in, profile, search) get only the site's generic head from the server,
+    // so the app still names them in the tab.
+    if (keepsServerHead(pathname) && !hidden) return;
     document.title = fullTitle;
     const url = canonicalUrl(pathname, search);
     setMeta("name", "description", text);

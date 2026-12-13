@@ -304,7 +304,9 @@ export function GpaCalculator() {
               <Calculator size={18} aria-hidden className="inline-icon" /> {t("gpaScaleTitle")}
             </h2>
           </div>
-          <div className="gpa-table-wrap">
+          {/* The scale is wider than a phone: the keyboard can focus it to scroll it (WCAG 2.1.1). */}
+          {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable. */}
+          <div className="gpa-table-wrap" tabIndex={0}>
             <table className="gpa-table gpa-scale-table">
               <thead>
                 <tr>

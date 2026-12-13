@@ -324,6 +324,8 @@ describe("rendered pages (D-084)", () => {
     const chap = await renderPage(mockLearn, `/chapters/sets-${chId}`, "https://neponix.example");
     expect(chap.jsonLd.map((d) => d["@type"])).toEqual(["BreadcrumbList", "LearningResource"]);
     expect(chap.jsonLd[1]?.learningResourceType).toBe("Chapter");
+    // One question is "1 practice question", never "1 practice questions".
+    expect(chap.description).toContain("1 practice question.");
     expect(chap.image).toMatchObject({
       width: 1200,
       height: 630,

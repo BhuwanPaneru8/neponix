@@ -221,3 +221,28 @@ Changes in sensitive areas (engineering standards §4) need a **senior human sec
 - Difficulty is calibrated from `learner_responses` of signed-in learners: only `count(*)` and the count of fully correct auto-marked answers per question leave the query, never a user id. Results are cached per question for ten minutes. A question needs 5 answers before the counts count at all, and 30 before they weigh as much as the author's level, so one learner cannot move a rating.
 - New index `learner_responses_item_idx` (migration 0016) keeps the count fast; it holds no new data.
 - [ ] The privacy page should say that answers are counted, without names, to rate how hard questions are. Founder to approve the wording.
+
+## SR-18: privacy page rewrite and capped server logs (D-160)
+
+**Senior human review required** (what we tell learners, many of them minors, about their personal data).
+
+The privacy page (`/privacy`, strings `privacy*` in `apps/student/src/lib/strings/en-pages.ts`) is rewritten so that every statement matches the code and the deployment. Each fact was checked before writing:
+- **Account data:** name, email, mobile number (required, D-131) and birth year; school and district are optional (D-136, `packages/contracts/src/account.ts`). The mobile number is used only for account recovery, the same promise the sign-up form makes.
+- **Google sign-in is live:** `/v1/auth-options` returns `google: true` on neponix.com. Better Auth stores `name`, `email` and `image` (the profile-picture link) in `users` (`apps/api/src/db/schema/identity.ts`). It uses the default OpenID scopes, so we post nothing and read nothing else.
+- **Without an account:** progress stays in the browser's storage on the phone. `POST /v1/practice/check` marks an answer and stores nothing (no writes in `service.check`).
+- **Difficulty calibration:** answers of signed-in learners are counted without names to rate how hard questions are (SR-17). This closes SR-17's open item.
+- **Processors and places:**
+  - Oracle Cloud, Hyderabad (operations runbook);
+  - nightly backups kept 14 days, locally and in Object Storage, whose lifecycle rule deletes them after 14 days (`deploy/backup.sh`, `deploy/oci-setup-backups.sh`); Oracle encrypts block volumes and Object Storage at rest by default;
+  - Resend for sign-in and reset codes (`apps/api/src/lib/mailer.ts`).
+- **Cookies:** no analytics, advertising or tracking scripts (`apps/student/index.html` and the app have none). Only Better Auth's session cookies are set, and only when signing in.
+- **Controls:** download and delete are under Profile → Sign-in and security. Deleting removes the account at once (SR-11), and backups age out within 14 days.
+- **Contact:** contact.neponix@gmail.com, already public on /contact. The page shows a "Last updated" date.
+- The page claims compliance with no law (charter).
+
+**Found while checking:** Fastify's request log records each visitor's IP address, and Docker kept container logs with no size limit. `deploy/compose.yml` now caps the postgres, api and web logs at 3 × 10 MB each (`json-file`, `max-size`/`max-file`), so old entries are overwritten. The privacy page says so. This takes effect on the next deploy.
+
+- [ ] Founder to read the new wording once before the next deploy.
+- [ ] The legal notice still follows a lawyer's review (SR-6), including Nepal's Individual Privacy Act 2075 for minors' phone numbers (SR-15).
+- [ ] If offsite backups are not yet configured on the server, the 14-day statement still holds for the local copies; check `rclone listremotes` there.
+

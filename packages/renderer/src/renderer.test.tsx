@@ -25,6 +25,45 @@ describe("BlocksView", () => {
     expect(container.querySelector(".el-blocks")?.getAttribute("lang")).toBe("ne");
   });
 
+  it("shows **bold** and {{term|gloss}} left as raw text in older lessons as formatting (D-153)", () => {
+    const { container } = render(
+      <BlocksView
+        locale="en"
+        blocks={[
+          {
+            type: "paragraph",
+            inlines: [{ t: "text", v: "In a {{Venn diagram|भेन-चित्र}}, **U** is the universe." }],
+          },
+        ]}
+      />,
+    );
+    expect(container.textContent).toBe("In a Venn diagram (भेन-चित्र), U is the universe.");
+    expect([...container.querySelectorAll("strong")].map((s) => s.textContent)).toEqual([
+      "Venn diagram",
+      "U",
+    ]);
+  });
+
+  it("lets the keyboard reach a display formula only while it is too wide and scrolls (WCAG 2.1.1)", () => {
+    const widths = (scroll: number, client: number) => {
+      Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: () => scroll });
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => client });
+    };
+    try {
+      widths(900, 360);
+      const wide = render(<BlocksView locale="en" blocks={[{ type: "math", latex: "a+b+c" }]} />);
+      expect(wide.container.querySelector(".el-math--display")?.getAttribute("tabindex")).toBe("0");
+      wide.unmount();
+      widths(300, 360);
+      const fits = render(<BlocksView locale="en" blocks={[{ type: "math", latex: "a+b" }]} />);
+      expect(fits.container.querySelector(".el-math--display")?.hasAttribute("tabindex")).toBe(false);
+    } finally {
+      // Back to jsdom's own (zero) sizes for the other tests.
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollWidth;
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+    }
+  });
+
   it("never turns LaTeX into raw HTML", () => {
     const { container } = render(
       <BlocksView

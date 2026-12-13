@@ -121,9 +121,12 @@ export function todayInputFrom(
   };
 }
 
-/** Today's plan for this learner, or null while their syllabus loads. */
-export function useTodayPlan(): { plan: TodayPlan | null; done: boolean } {
-  const { outline } = useOutline();
+/**
+ * Today's plan for this learner, or null while their syllabus loads. Visitors who have not started
+ * pass `enabled: false`, so Home does not download a whole class outline for them (D-154).
+ */
+export function useTodayPlan(enabled = true): { plan: TodayPlan | null; done: boolean } {
+  const { outline } = useOutline(enabled);
   const prefs = usePrefs();
   const { sessions } = usePractice();
   const subjects = outline.data?.subjects;
