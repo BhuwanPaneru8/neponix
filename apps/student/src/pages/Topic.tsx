@@ -87,7 +87,7 @@ export function Topic() {
     );
   if (page.isPending)
     return (
-      <div className="container reader" aria-busy="true">
+      <div className="container reader route-fallback" aria-busy="true">
         <div />
         <div>
           <div className="skeleton skeleton--line" style={{ width: "30%" }} />

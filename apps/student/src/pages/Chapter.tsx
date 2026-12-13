@@ -5,13 +5,14 @@ import "katex/dist/katex.min.css";
 import type { ChapterResourceEntry, Locale, PathNode } from "@elearning/contracts";
 import { CheckCircle2, Circle, Clock, Download, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
 import { ContentSection, LangSwitch, WorkedExample } from "../components/LearnCards.js";
 import { SaveButton } from "../components/SaveButton.js";
 import { ShareButton } from "../components/ShareButton.js";
 import { chaptersOf, Pager, SubjectSidebar, useSubjectOutline } from "../components/SubjectSidebar.js";
 import { Breadcrumbs, ErrorState, NotFound, Progress } from "../components/ui.js";
+import { firstWithContent, ViewTabs } from "../components/ViewTabs.js";
 import { HttpError } from "../lib/api.js";
 import { useChapter, useOfflinePacks } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
@@ -36,9 +37,12 @@ function byTopic(entries: readonly ChapterResourceEntry[]) {
   return groups;
 }
 
+type ChapterView = "notes" | "digital" | "practice";
+
 /**
- * A chapter (D-075, restyled in D-130): its topics, PDF notes, key points, worked examples and
- * practice on one page, with the subject's chapters alongside and Previous/Next at the end.
+ * A chapter (D-075, restyled in D-130): three tabs (D-161), PDF notes, Digital notes (its topics,
+ * key points and worked examples) and Practice & tests, with the subject's chapters alongside and
+ * Previous/Next at the end. Each tab has its own address (`?view=`).
  */
 export function Chapter() {
   const id = usePageId();
@@ -49,6 +53,7 @@ export function Chapter() {
   const { byChapterId, downloadPack } = useOfflinePacks();
   const [saving, setSaving] = useState<"idle" | "saving" | "failed">("idle");
   const [readIn, setReadIn] = useState<Locale>(locale);
+  const [params] = useSearchParams();
   const data = chapter.data;
   const subjectRef = data?.path[0];
   const { program, subject } = useSubjectOutline(subjectRef?.id);
@@ -74,7 +79,7 @@ export function Chapter() {
     );
   if (!data)
     return (
-      <div className="container reader" aria-busy="true">
+      <div className="container reader route-fallback" aria-busy="true">
         <div />
         <div>
           <div className="skeleton skeleton--line" style={{ width: "30%" }} />
@@ -105,6 +110,21 @@ export function Chapter() {
       context: where.id !== node.id ? titleOf(where) : undefined,
     })),
   );
+
+  const hasDigital = ready.length > 0 || notes.length > 0 || examples.length > 0;
+  const wanted = params.get("view");
+  const view: ChapterView =
+    wanted === "notes" || wanted === "digital" || wanted === "practice"
+      ? wanted
+      : firstWithContent<ChapterView>(
+          [
+            ["notes", fileRows.length > 0],
+            ["digital", hasDigital],
+            ["practice", practice.total > 0],
+          ],
+          "digital",
+        );
+  const here = chapterPath(node);
 
   const save = async () => {
     setSaving("saving");
@@ -157,14 +177,6 @@ export function Chapter() {
                 {finished === 0 ? t("chapterStart") : t("chapterContinueShort")}
               </Link>
             ) : null}
-            {practice.total > 0 ? (
-              <Link
-                to={`/practice/${node.id}`}
-                className={`button ${next ? "button--secondary" : "button--primary"}`}
-              >
-                {t("practiceChapter")}
-              </Link>
-            ) : null}
             <SaveButton nodeId={node.id} kind="chapter" title={titleOf(node)} />
             <ShareButton title={titleOf(node)} />
             {ready.length > 0 ? (
@@ -206,7 +218,46 @@ export function Chapter() {
           </div>
         ) : null}
 
-        {ready.length > 0 ? (
+        {nothingYet ? null : (
+          <div className="no-print view-tabs-wrap">
+            <ViewTabs
+              label={t("chapterViews")}
+              current={view}
+              tabs={[
+                {
+                  key: "notes",
+                  to: `${here}?view=notes`,
+                  name: t("viewPdf"),
+                  count: plural(fileRows.length, "PDF", "PDFs"),
+                },
+                {
+                  key: "digital",
+                  to: `${here}?view=digital`,
+                  name: t("viewDigital"),
+                  count: plural(ready.length, "topic", "topics"),
+                },
+                {
+                  key: "practice",
+                  to: `${here}?view=practice`,
+                  name: t("viewTests"),
+                  count: plural(practice.total, "question", "questions"),
+                },
+              ]}
+            />
+          </div>
+        )}
+
+        {view === "notes" && !nothingYet && fileRows.length === 0 ? (
+          <p className="muted">{t("chapterNoPdf")}</p>
+        ) : null}
+        {view === "digital" && !nothingYet && !hasDigital ? (
+          <p className="muted">{t("chapterNoDigital")}</p>
+        ) : null}
+        {view === "practice" && !nothingYet && practice.total === 0 ? (
+          <p className="muted">{t("chapterNoPractice")}</p>
+        ) : null}
+
+        {view === "digital" && ready.length > 0 ? (
           <section className="doc-section no-print" aria-labelledby="topics-title">
             <h2 id="topics-title" className="h3">
               {t("chapterTopicsTitle")}
@@ -241,7 +292,7 @@ export function Chapter() {
           </section>
         ) : null}
 
-        {fileRows.length > 0 ? (
+        {view === "notes" && fileRows.length > 0 ? (
           <section className="doc-section no-print" aria-labelledby="files-title">
             <h2 id="files-title" className="h3">
               {t("chapterPdfTitle")}
@@ -250,7 +301,7 @@ export function Chapter() {
           </section>
         ) : null}
 
-        {notes.length > 0 ? (
+        {view === "digital" && notes.length > 0 ? (
           <section className="doc-section chapter-sheet" aria-labelledby="notes-title">
             <div className="doc-section__head">
               <h2 id="notes-title" className="h3">
@@ -282,7 +333,7 @@ export function Chapter() {
           </section>
         ) : null}
 
-        {examples.length > 0 ? (
+        {view === "digital" && examples.length > 0 ? (
           <section className="doc-section no-print" aria-labelledby="examples-title">
             <div className="doc-section__head">
               <h2 id="examples-title" className="h3">
@@ -309,8 +360,8 @@ export function Chapter() {
           </section>
         ) : null}
 
-        {practice.total > 0 ? (
-          <section className="doc-section no-print" aria-labelledby="practice-title">
+        {view === "practice" && practice.total > 0 ? (
+          <section className="doc-section no-print stack-sm" aria-labelledby="practice-title">
             <h2 id="practice-title" className="h3">
               {t("navPractice")}
             </h2>
@@ -328,6 +379,16 @@ export function Chapter() {
               </span>
               <span className="tile__link">{t("practiceStart")}</span>
             </Link>
+            {subjectRef ? (
+              <Link
+                to={`/tests/create?subject=${subjectRef.id}&chapter=${node.id}`}
+                className="tile tile--outline practice-tile"
+              >
+                <span className="tile__title tile__title--sm">{t("testsCreateTitle")}</span>
+                <span className="tile__text">{t("chapterCreateTestText")}</span>
+                <span className="tile__link">{t("testsCreateLink")}</span>
+              </Link>
+            ) : null}
           </section>
         ) : null}
 

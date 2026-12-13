@@ -8,7 +8,7 @@ import { chapterPath, filePath, subjectPath, topicPath } from "@elearning/contra
 export interface SitemapEntry {
   path: string;
   /** Which sitemap file lists it: one file per kind keeps each small and easy to check (D-137). */
-  group: "pages" | "topics" | "files";
+  group: "pages" | "topics" | "files" | "blog";
   /** Day it last changed (YYYY-MM-DD), when known; Google and Bing use it to recrawl. */
   lastmod?: string;
 }
@@ -49,6 +49,7 @@ export function sitemapEntries(
   programs: readonly CatalogProgram[],
   outlines: ReadonlyMap<string, Outline>,
   files: readonly { itemId: string; nodeId: string; title?: string | null; publishedAt?: Date | null }[] = [],
+  blog: readonly { slug: string; updatedAt: string }[] = [],
 ): SitemapEntry[] {
   const entries: SitemapEntry[] = [
     "/",
@@ -104,6 +105,16 @@ export function sitemapEntries(
       for (const topic of topics(subject)) add(dated(topicPath(topic), "topics", topic));
     }
   }
+  // The blog (D-162): its index, dated by the newest post, and every post by its last update.
+  if (blog.length > 0) {
+    const newestPost =
+      blog
+        .map((p) => p.updatedAt)
+        .sort()
+        .at(-1) ?? "";
+    add({ path: "/blog", group: "blog", lastmod: newestPost });
+    for (const post of blog) add({ path: `/blog/${post.slug}`, group: "blog", lastmod: post.updatedAt });
+  }
   // Each file has its own page (D-083), listed when it sits in a syllabus students can see.
   for (const file of files) {
     if (!activeNodes.has(file.nodeId)) continue;
@@ -120,7 +131,7 @@ export const SITEMAP_LIMIT = 40_000;
 /** The sitemap files by name ("sitemap-pages.xml", "sitemap-files-2.xml"), in a stable order. */
 export function sitemapFiles(entries: readonly SitemapEntry[]): Map<string, SitemapEntry[]> {
   const out = new Map<string, SitemapEntry[]>();
-  for (const group of ["pages", "topics", "files"] as const) {
+  for (const group of ["pages", "blog", "topics", "files"] as const) {
     const list = entries.filter((e) => e.group === group);
     for (let i = 0; i < list.length; i += SITEMAP_LIMIT) {
       const part = i / SITEMAP_LIMIT + 1;
@@ -176,6 +187,7 @@ export const PUBLIC_API_PATHS = [
   "/v1/chapters/",
   "/v1/files/",
   "/v1/model-papers",
+  "/v1/blog",
   "/v1/mocks",
   "/v1/media/images/",
   "/v1/media/documents/",

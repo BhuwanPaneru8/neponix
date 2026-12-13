@@ -22,6 +22,8 @@ import { academicsRoutes } from "./modules/academics/routes.js";
 import { createAcademicsService } from "./modules/academics/service.js";
 import { assessmentPublicRoutes, assessmentStudioRoutes } from "./modules/assessment/routes.js";
 import { createAssessmentService } from "./modules/assessment/service.js";
+import { blogRoutes } from "./modules/blog/routes.js";
+import { createBlogService } from "./modules/blog/service.js";
 import { classroomStudentRoutes, classroomStudioRoutes } from "./modules/classrooms/routes.js";
 import { createClassroomsService } from "./modules/classrooms/service.js";
 import { contentRoutes } from "./modules/content/routes.js";
@@ -184,8 +186,12 @@ export async function buildApp({
       // Difficulty is calibrated by how all learners answer each question (D-138).
       const learn = createLearnService(academics, content, media, createCrowdStats(db));
       await v1.register(learnRoutes(learn, rateLimitStore));
+      // Study guides that link into the resources (D-162).
+      const blog = createBlogService(learn);
+      await v1.register(blogRoutes(blog));
       await v1.register(
         seoRoutes(learn, config.PUBLIC_SITE_URL ?? config.BETTER_AUTH_URL ?? "http://localhost:5183", {
+          blog,
           ...(config.INDEXNOW_KEY ? { indexNowKey: config.INDEXNOW_KEY } : {}),
           ...(loadIndexHtml
             ? { loadIndexHtml }

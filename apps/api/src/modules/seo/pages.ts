@@ -7,12 +7,20 @@ import {
   type PathNode,
   type PublishedItem,
 } from "@elearning/contracts";
-import { chapterPath, filePath, idFromSegment, subjectPath, topicPath } from "@elearning/contracts/paths";
+import {
+  blogPath,
+  chapterPath,
+  filePath,
+  idFromSegment,
+  subjectPath,
+  topicPath,
+} from "@elearning/contracts/paths";
 import { programInfo, programLabel, shortName, syllabusLabel } from "@elearning/contracts/programs";
 import { CONTACT_EMAIL } from "@elearning/contracts/site";
 import { AppError } from "../../lib/errors.js";
+import type { BlogService } from "../blog/service.js";
 import type { LearnService } from "../learn/service.js";
-import { clip, escapeHtml, firstText, localizedHtml } from "./html.js";
+import { blocksHtml, clip, escapeHtml, firstText, localizedHtml } from "./html.js";
 import { OG_HEIGHT, OG_WIDTH, ogImagePath, resolvePracticeChallenge } from "./og-image.js";
 import { PRIVATE_PATHS } from "./sitemap.js";
 
@@ -40,6 +48,8 @@ export interface RenderedPage {
   image?: { path: string; width: number; height: number; alt: string };
   /** Link-preview URL override for shareable pages marked noindex (where canonical is omitted). */
   ogUrl?: string;
+  /** A blog post (D-162): shared as an article, with its publish and update days. */
+  article?: { publishedAt: string; updatedAt: string; section: string };
 }
 
 type Learn = Pick<
@@ -1042,15 +1052,171 @@ async function practiceChallengePage(
   };
 }
 
+const dayLabel = (isoDay: string) =>
+  new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+/** The blog's front page (D-162): every post, newest first, each a crawlable link. */
+function blogIndexPage(blog: BlogService, siteUrl: string): RenderedPage {
+  const { posts } = blog.list();
+  const crumbs = breadcrumbs([{ name: "Blog", href: "/blog" }], siteUrl);
+  const title = "Study guides and exam tips for SEE and NEB";
+  const description = clip(
+    "Free study guides for Class 10, 11 and 12 in Nepal: SEE and NEB preparation plans, grading rules, subject revision guides and exam tips, from Neponix.",
+  );
+  const list = posts
+    .map(
+      (p) =>
+        `<article><h2><a href="${blogPath(p.slug)}">${escapeHtml(p.title)}</a></h2><p>${escapeHtml(
+          p.description,
+        )}</p><p><time datetime="${p.publishedAt}">${dayLabel(p.publishedAt)}</time> · ${p.readingMinutes} min read</p></article>`,
+    )
+    .join("");
+  return {
+    status: 200,
+    title,
+    description,
+    path: "/blog",
+    noindex: false,
+    image: ogImage("/blog", title),
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "Blog",
+        "@id": `${siteUrl}/blog#blog`,
+        name: "Neponix study guides",
+        description,
+        url: `${siteUrl}/blog`,
+        inLanguage: "en",
+        publisher: ORGANIZATION(siteUrl),
+        blogPost: posts.map((p) => ({
+          "@type": "BlogPosting",
+          headline: p.title,
+          url: `${siteUrl}${blogPath(p.slug)}`,
+          datePublished: p.publishedAt,
+          dateModified: p.updatedAt,
+        })),
+      },
+    ],
+    body: article(crumbs.html, "Study guides", description, list),
+  };
+}
+
+/** One post (D-162): the full article, its quicklinks and sources, as BlogPosting data. */
+async function blogPostPage(blog: BlogService, slug: string, siteUrl: string): Promise<RenderedPage> {
+  const post = await blog.post(slug);
+  const path = blogPath(post.slug);
+  const crumbs = breadcrumbs(
+    [
+      { name: "Blog", href: "/blog" },
+      { name: post.title, href: path },
+    ],
+    siteUrl,
+  );
+  const image = ogImage(path, post.title);
+  const links = post.links.length
+    ? section(
+        "Continue on Neponix",
+        `<ul>${post.links
+          .map(
+            (l) =>
+              `<li><a href="${escapeHtml(l.href)}">${escapeHtml(l.title)}</a>: ${escapeHtml(l.text)}</li>`,
+          )
+          .join("")}</ul>`,
+      )
+    : "";
+  const sources = post.sources.length
+    ? section(
+        "Sources",
+        `<ul>${post.sources
+          .map(
+            (s) =>
+              `<li><a href="${escapeHtml(s.url)}" rel="nofollow noopener">${escapeHtml(s.title)}</a></li>`,
+          )
+          .join("")}</ul>`,
+      )
+    : "";
+  const byline = `<p>By ${post.author}, reviewed by ${escapeHtml(post.reviewedBy)}. Published <time datetime="${post.publishedAt}">${dayLabel(
+    post.publishedAt,
+  )}</time>${
+    post.updatedAt !== post.publishedAt
+      ? `, updated <time datetime="${post.updatedAt}">${dayLabel(post.updatedAt)}</time>`
+      : ""
+  }. ${post.readingMinutes} min read.</p>`;
+  return {
+    status: 200,
+    title: post.title,
+    description: post.description,
+    path,
+    noindex: false,
+    image,
+    article: { publishedAt: post.publishedAt, updatedAt: post.updatedAt, section: post.category },
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "@id": `${siteUrl}${path}#article`,
+        headline: post.title,
+        description: post.description,
+        url: `${siteUrl}${path}`,
+        mainEntityOfPage: `${siteUrl}${path}`,
+        image: {
+          "@type": "ImageObject",
+          url: `${siteUrl}${image.path}`,
+          width: image.width,
+          height: image.height,
+        },
+        datePublished: post.publishedAt,
+        dateModified: post.updatedAt,
+        inLanguage: "en",
+        articleSection: post.category,
+        wordCount: blocksHtml(post.body)
+          .replace(/<[^>]+>/g, " ")
+          .split(/\s+/)
+          .filter(Boolean).length,
+        isAccessibleForFree: true,
+        author: { "@type": "Organization", name: "Neponix", url: siteUrl },
+        editor: { "@type": "Person", name: post.reviewedBy },
+        publisher: ORGANIZATION(siteUrl),
+        isPartOf: { "@id": `${siteUrl}/blog#blog` },
+      },
+    ],
+    body: article(
+      crumbs.html,
+      post.title,
+      post.description,
+      `${byline}${blocksHtml(post.body)}${links}${sources}`,
+    ),
+  };
+}
+
 /** The page for one address. Unknown addresses and missing content are 404s, never empty 200s. */
 export async function renderPage(
   learn: Learn,
   rawPath: string,
   siteUrl: string,
   query?: URLSearchParams,
+  blog?: BlogService,
 ): Promise<RenderedPage> {
   const base = siteUrl.replace(/\/+$/, "");
   const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : rawPath;
+  if (blog && (path === "/blog" || path.startsWith("/blog/"))) {
+    if (path === "/blog") return blogIndexPage(blog, base);
+    const slug = path.slice("/blog/".length);
+    if (!/^[a-z0-9-]{1,80}$/.test(slug)) return NOT_FOUND;
+    try {
+      return await blogPostPage(blog, slug, base);
+    } catch (e) {
+      if (isNotFound(e)) return NOT_FOUND;
+      throw e;
+    }
+  }
   if (path.startsWith("/practice/")) {
     try {
       return await practiceChallengePage(learn, path, query);
@@ -1159,6 +1325,12 @@ export function injectPage(
     replaceMeta("property", "og:image:width", String(page.image.width));
     replaceMeta("property", "og:image:height", String(page.image.height));
     replaceMeta("property", "og:image:alt", page.image.alt);
+  }
+  if (page.article) {
+    replaceMeta("property", "og:type", "article");
+    replaceMeta("property", "article:published_time", page.article.publishedAt);
+    replaceMeta("property", "article:modified_time", page.article.updatedAt);
+    replaceMeta("property", "article:section", page.article.section);
   }
   if (page.noindex) replaceMeta("name", "robots", "noindex, follow");
   if (page.jsonLd.length > 0) {

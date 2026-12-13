@@ -157,7 +157,7 @@ async function cacheFirst(event, request, cacheName) {
 }
 
 const LEARNING_API =
-  /^\/v1\/(catalog(?:\/subjects)?|curricula\/[^/]+\/outline|nodes\/[^/]+(?:\/practice)?|packs\/chapters\/[^/]+|mocks(?:\/[^/]+)?)$/;
+  /^\/v1\/(blog(?:\/[a-z0-9-]+)?|catalog(?:\/subjects)?|curricula\/[^/]+\/outline|nodes\/[^/]+(?:\/practice)?|packs\/chapters\/[^/]+|mocks(?:\/[^/]+)?)$/;
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;

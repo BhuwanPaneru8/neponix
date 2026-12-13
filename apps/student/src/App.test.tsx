@@ -545,30 +545,49 @@ describe("search-engine metadata (D-068)", () => {
 });
 
 describe("class hub (D-072)", () => {
-  it("gathers a class's subjects, model papers and chapter practice in one page", async () => {
+  it("leads straight to the class's subjects, with nothing else in the way (D-161)", async () => {
     onboard();
     render(<App initialPath="/classes/see-grade-10" />);
     expect(await screen.findByRole("heading", { level: 1, name: "Class 10" })).toBeTruthy();
     expect(screen.getByText("CDC 2078 syllabus")).toBeTruthy();
     expect(screen.getByText("2 subjects")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make this my class" })).toBeTruthy();
-    // Two ways to study (D-130): topic-by-topic learning first, PDFs beside it.
-    expect(
-      screen.getByRole("link", { name: /Learn topic by topic.*Start learning/ }).getAttribute("href"),
-    ).toBe("#learn");
-    const subjects = screen.getByRole("region", { name: "Learn topic by topic" });
+    const subjects = screen.getByRole("region", { name: "Subjects" });
     expect(
       within(subjects)
         .getByRole("link", { name: /Compulsory Mathematics/ })
         .getAttribute("href"),
     ).toMatch(readable("subjects", ids.maths));
-    // Practice is one row per subject, leading to its chapters, not every chapter of the class.
-    const practice = screen.getByRole("region", { name: "Practise by chapter" });
-    const mathsPractice = within(practice).getByRole("link", { name: /Compulsory Mathematics/ });
-    expect(mathsPractice.getAttribute("href")).toMatch(readable("subjects", ids.maths, "?view=practice"));
-    expect(within(mathsPractice).getByText(/3 questions/)).toBeTruthy();
-    expect(within(practice).queryByRole("link", { name: /Sets/ })).toBeNull();
+    // No class pills, no "ways to study" cards, no repeated notes, papers or practice lists.
+    expect(screen.queryByRole("navigation", { name: /All classes/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Learn topic by topic/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Practise by chapter" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Class 10 model papers/ }).getAttribute("href")).toBe(
+      "/model-papers?class=see-grade-10",
+    );
     expect(document.title).toBe("Class 10 (SEE) notes, model papers and practice · Neponix");
+  });
+
+  it("names a subject's four tabs in order, each with its own address (D-161)", async () => {
+    onboard();
+    render(<App initialPath={`/subjects/${ids.maths}?view=digital`} />);
+    const tabs = await screen.findByRole("navigation", { name: "Ways to study this subject" });
+    const links = within(tabs).getAllByRole("link");
+    expect(links.map((l) => l.querySelector(".view-tabs__name")?.textContent)).toEqual([
+      "PDF notes",
+      "Digital notes",
+      "Model papers",
+      "Practice & tests",
+    ]);
+    expect(links.map((l) => new URL(l.getAttribute("href") ?? "", "http://x").search)).toEqual([
+      "?view=notes",
+      "?view=digital",
+      "?view=papers",
+      "?view=practice",
+    ]);
+    expect(links[1]?.getAttribute("aria-current")).toBe("page");
+    // Digital notes: the chapters with their topics.
+    expect(screen.getByRole("link", { name: "Venn diagrams" })).toBeTruthy();
   });
 
   it("lists every class's subjects on Home, one tab per class (D-130)", async () => {
@@ -613,7 +632,11 @@ describe("class hub (D-072)", () => {
     });
     render(<App initialPath={`/subjects/${ids.maths}?view=notes`} />);
     const tabs = await screen.findByRole("navigation", { name: "Ways to study this subject" });
-    expect(within(tabs).getByRole("link", { name: /Notes/ }).getAttribute("aria-current")).toBe("page");
+    expect(
+      within(tabs)
+        .getByRole("link", { name: /PDF notes/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
     const group = await screen.findByRole("region", { name: /Chapter 1\s*Sets/ });
     expect(
       within(group)
@@ -652,7 +675,7 @@ describe("class hub (D-072)", () => {
     expect(screen.queryByRole("link", { name: /Sets formula sheet/ })).toBeNull();
   });
 
-  it("offers whole-subject practice and a custom test in the Practice tab (D-133)", async () => {
+  it("offers whole-subject practice and a custom test under Practice & tests (D-133, D-161)", async () => {
     onboard();
     render(<App initialPath={`/subjects/${ids.maths}?view=practice`} />);
     await screen.findByRole("navigation", { name: "Ways to study this subject" });
@@ -669,14 +692,14 @@ describe("class hub (D-072)", () => {
 });
 
 describe("chapter page (D-075)", () => {
-  it("gathers a chapter's topics, PDFs, key points, worked examples and practice in one page", async () => {
+  it("splits a chapter into PDF notes, Digital notes and Practice & tests (D-161)", async () => {
     onboard();
     const user = userEvent.setup();
-    render(<App initialPath={`/chapters/${ids.sets}`} />);
+    render(<App initialPath={`/chapters/${ids.sets}?view=digital`} />);
     expect(await screen.findByRole("heading", { level: 1, name: "Sets" })).toBeTruthy();
     // The class is added to the title once the subject's class has loaded.
     await waitFor(() => expect(document.title).toBe("Sets · Class 10 Compulsory Mathematics · Neponix"));
-    expect(screen.getByText("2 topics")).toBeTruthy();
+    expect(screen.getAllByText("2 topics").length).toBeGreaterThan(0);
     expect(screen.getByText("1 worked example")).toBeTruthy();
     expect(screen.getByText("0 of 2 topics done")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Start the chapter/ }).getAttribute("href")).toMatch(
@@ -698,10 +721,22 @@ describe("chapter page (D-075)", () => {
     await user.click(within(examples).getByRole("button", { name: "Show the solution" }));
     expect(within(examples).getByText("5")).toBeTruthy();
 
-    const practice = screen.getByRole("region", { name: "Practice" });
-    const link = within(practice).getByRole("link");
-    expect(link.getAttribute("href")).toBe(`/practice/${ids.sets}`);
-    expect(within(link).getByText(/3 questions · 1 from past papers/)).toBeTruthy();
+    // Digital notes hold no PDFs; the PDF list is its own tab.
+    expect(screen.queryByRole("region", { name: "PDF notes and practice sheets" })).toBeNull();
+
+    const tabs = screen.getByRole("navigation", { name: "Ways to study this chapter" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((l) => l.querySelector(".view-tabs__name")?.textContent),
+    ).toEqual(["PDF notes", "Digital notes", "Practice & tests"]);
+    await user.click(within(tabs).getByRole("link", { name: /Practice & tests/ }));
+    const practice = await screen.findByRole("region", { name: "Practice" });
+    const [start, build] = within(practice).getAllByRole("link");
+    expect(start?.getAttribute("href")).toBe(`/practice/${ids.sets}`);
+    expect(within(start as HTMLElement).getByText(/3 questions · 1 from past papers/)).toBeTruthy();
+    expect(build?.getAttribute("href")).toBe(`/tests/create?subject=${ids.maths}&chapter=${ids.sets}`);
+    expect(screen.queryByRole("region", { name: "Key points" })).toBeNull();
   });
 
   it("continues from the first unfinished topic", async () => {
@@ -743,53 +778,13 @@ describe("document files (D-076)", () => {
     expect(row.getAttribute("href")).toMatch(/^\/files\/.*0000000000f1$/);
     expect(row.getAttribute("target")).toBeNull();
     expect(within(row).getByText(/Formula sheet · Venn diagrams · 12 pages · 1.4 MB/)).toBeTruthy();
-    expect(screen.getByText("1 PDF")).toBeTruthy();
-  });
-
-  it("lists a class's model papers by subject, one row each, with the full list a tap away (D-133)", async () => {
-    onboard();
-    const base = vi.mocked(fetch).getMockImplementation();
-    vi.mocked(fetch).mockImplementation(async (input, init) => {
-      if (input === "/v1/model-papers")
-        return Response.json({
-          programs: [
-            {
-              program: {
-                id: "p",
-                code: "see-grade-10",
-                nameNe: "एसईई",
-                nameEn: "SEE Grade 10",
-                curriculumId: ids.curriculum,
-                versionLabel: "CDC-2078",
-              },
-              subjects: [
-                {
-                  subject: strip(maths),
-                  items: [
-                    docItem("Maths: Model Paper 1", "model_paper", "00000000-0000-4000-8000-0000000000f2"),
-                    docItem(
-                      "Maths: Model Paper 1, Solutions",
-                      "solutions",
-                      "00000000-0000-4000-8000-0000000000f4",
-                    ),
-                  ],
-                },
-              ],
-            },
-          ],
-        });
-      return (base as typeof fetch)(input, init);
-    });
-    render(<App initialPath="/classes/see-grade-10" />);
-    const papers = await screen.findByRole("region", { name: "Model papers" });
-    const row = within(papers).getByRole("link", { name: /Compulsory Mathematics/ });
-    expect(row.getAttribute("href")).toMatch(readable("subjects", ids.maths, "?view=papers"));
-    expect(within(row).getByText("1 paper with solutions")).toBeTruthy();
+    // A chapter with PDFs opens on its PDF notes tab.
+    const tabs = screen.getByRole("navigation", { name: "Ways to study this chapter" });
     expect(
-      within(papers)
-        .getByRole("link", { name: /All 1 Class 10 model papers/ })
-        .getAttribute("href"),
-    ).toBe("/model-papers?class=see-grade-10");
+      within(tabs)
+        .getByRole("link", { name: /PDF notes.*1 PDF/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
   });
 });
 
@@ -1328,5 +1323,81 @@ describe("classes and teachers' work (D-081)", () => {
     await user.selectOptions(screen.getByLabelText("Filter by subject"), ids.science);
     expect(screen.queryByText("SEE Maths Set 1")).toBeNull();
     expect(screen.getByText("SEE Science Set 1")).toBeTruthy();
+  });
+});
+
+describe("blog (D-162)", () => {
+  const summary = {
+    slug: "how-to-get-a-plus-in-see",
+    title: "How to Get A+ in SEE: Grading Rules and a Plan for 90%",
+    description: "What A+ in SEE really takes.",
+    category: "SEE",
+    kicker: "Class 10 · SEE",
+    readingMinutes: 5,
+    publishedAt: "2026-12-14",
+    updatedAt: "2026-12-14",
+  };
+  const other = {
+    ...summary,
+    slug: "see-preparation-study-plan",
+    title: "SEE Preparation: A 100-Day Study Plan",
+  };
+  beforeEach(() => {
+    const base = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (input === "/v1/blog") return Response.json({ posts: [summary, other] });
+      if (input === "/v1/blog/how-to-get-a-plus-in-see")
+        return Response.json({
+          ...summary,
+          author: "Neponix",
+          reviewedBy: "Bhuwan Paneru",
+          body: [{ type: "paragraph", inlines: [{ t: "text", v: "An A+ in SEE means 90% or more." }] }],
+          links: [{ title: "GPA calculator", text: "Check your GPA.", href: "/gpa-calculator" }],
+          sources: [{ title: "National Examinations Board", url: "https://www.neb.gov.np/" }],
+        });
+      return (base as typeof fetch)(input, init);
+    });
+  });
+
+  it("lists every study guide as a card linking to its own page", async () => {
+    render(<App initialPath="/blog" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Study guides and exam tips" })).toBeTruthy();
+    const card = await screen.findByRole("link", { name: /How to Get A\+ in SEE/ });
+    expect(card.getAttribute("href")).toBe("/blog/how-to-get-a-plus-in-see");
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+  });
+
+  it("shows a post with its byline, quicklinks into Neponix, sources and more guides", async () => {
+    render(<App initialPath="/blog/how-to-get-a-plus-in-see" />);
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "How to Get A+ in SEE: Grading Rules and a Plan for 90%",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("An A+ in SEE means 90% or more.")).toBeTruthy();
+    expect(screen.getByText(/By Neponix, reviewed by Bhuwan Paneru/)).toBeTruthy();
+    const links = screen.getByRole("region", { name: "Continue on Neponix" });
+    expect(
+      within(links)
+        .getByRole("link", { name: /GPA calculator/ })
+        .getAttribute("href"),
+    ).toBe("/gpa-calculator");
+    const source = screen.getByRole("link", { name: /National Examinations Board/ });
+    expect(source.getAttribute("rel")).toContain("noopener");
+    const more = await screen.findByRole("region", { name: "More study guides" });
+    expect(
+      within(more)
+        .getByRole("link", { name: /SEE Preparation/ })
+        .getAttribute("href"),
+    ).toBe("/blog/see-preparation-study-plan");
+    await waitFor(() =>
+      expect(document.title).toBe("How to Get A+ in SEE: Grading Rules and a Plan for 90% · Neponix"),
+    );
+  });
+
+  it("shows not found for a post that doesn't exist", async () => {
+    render(<App initialPath="/blog/no-such-post" />);
+    expect(await screen.findByText("We couldn't find this page")).toBeTruthy();
   });
 });

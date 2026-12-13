@@ -19,6 +19,13 @@ import { useTodayPlan } from "../lib/today.js";
 // Only signed-in learners in a class see this, so it loads after the page (budget D-047).
 const TeacherWork = lazy(async () => ({ default: (await import("../components/MyClasses.js")).TeacherWork }));
 
+/** Class 10, 11 and 12: shown in the hero while the catalog loads (codes are fixed, D-130). */
+const MAIN_CLASSES = [
+  { code: "see-grade-10", name: "Class 10", board: "SEE" },
+  { code: "neb-grade-11", name: "Class 11", board: "NEB" },
+  { code: "neb-grade-12", name: "Class 12", board: "NEB" },
+];
+
 /** Subjects students open most, shown under "Popular right now" when they exist (D-130). */
 const POPULAR: { program: string; subject: string; label: string }[] = [
   { program: "neb-grade-12", subject: "c12-physics", label: "Class 12 Physics" },
@@ -61,6 +68,14 @@ export function Home() {
   // Class 10, 11, 12: the order students count in.
   const main = programs.filter((p) => programInfo(p).main);
   const more = programs.filter((p) => !programInfo(p).main);
+  // The three main classes show at once, before the catalog arrives, so the hero never grows and
+  // pushes the page down (layout shift). Their addresses never change; the catalog then confirms them.
+  const heroClasses =
+    main.length > 0
+      ? main.map((p) => ({ code: p.code, name: programInfo(p).name, board: programInfo(p).board }))
+      : catalog.isPending
+        ? MAIN_CLASSES
+        : [];
   // "Browse notes" opens the learner's own class, else Class 10 (the launch class, D-001).
   const notesClass = main.find((p) => p.curriculumId === prefs.curriculumId) ?? main[0];
   const subjectsOf = (code: string) =>
@@ -80,14 +95,18 @@ export function Home() {
             <h1 className="hero__title">{t("homeTitle")}</h1>
             <p className="hero__lead">{t("homeLead")}</p>
             <SearchBox className="hero__search" large />
-            {main.length > 0 ? (
+            {heroClasses.length > 0 ? (
               <div className="hero__classes">
                 <span className="hero__classes-label">{t("homeChooseClass")}</span>
                 <div className="hero__class-buttons">
-                  {main.map((p) => (
-                    <Link key={p.id} to={classPath(p.code)} className="button button--secondary hero__class">
-                      {programInfo(p).name}
-                      <span className="hero__class-board">{programInfo(p).board}</span>
+                  {heroClasses.map((c) => (
+                    <Link
+                      key={c.code}
+                      to={classPath(c.code)}
+                      className="button button--secondary hero__class"
+                    >
+                      {c.name}
+                      <span className="hero__class-board">{c.board}</span>
                     </Link>
                   ))}
                 </div>
@@ -177,7 +196,7 @@ export function Home() {
             <ResourceTile
               title={t("homeResNotes")}
               text={t("homeResNotesText")}
-              to={notesClass ? `${classPath(notesClass.code)}#notes` : "/subjects"}
+              to={notesClass ? classPath(notesClass.code) : "/subjects"}
               link={t("homeResNotesLink")}
             />
             <ResourceTile
@@ -331,7 +350,19 @@ function ClassDirectory({
   const [code, setCode] = useState<string | undefined>(initial?.code);
   const tabs = useRef<HTMLDivElement>(null);
   const current = programs.find((p) => p.code === code) ?? programs[0];
-  if (!current) return null;
+  // Until the classes and their subjects arrive, the section keeps a screen's height, so the
+  // sections below never appear and then jump away (layout shift).
+  if (!current)
+    return (
+      <section className="block route-fallback" aria-busy="true">
+        <div className="container">
+          <div className="skeleton-group">
+            <div className="skeleton" />
+            <div className="skeleton" />
+          </div>
+        </div>
+      </section>
+    );
   const info = programInfo(current);
   const subjects = subjectsOf(current.code);
 
@@ -347,7 +378,7 @@ function ClassDirectory({
   };
 
   return (
-    <section className="block" aria-labelledby="directory-title">
+    <section className={`block${subjects ? "" : " route-fallback"}`} aria-labelledby="directory-title">
       <div className="container">
         <header className="block__head">
           <h2 id="directory-title" className="block__title">

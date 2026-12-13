@@ -88,6 +88,11 @@ const PAIRS: [string, string, number][] = [
   // Note cards are tinted: their "Report a mistake" link and label must stay readable there.
   ["--color-text-muted", "--color-accent-soft", 4.5],
   ["--color-accent-text", "--color-accent-soft", 4.5],
+  // Blog covers (D-162): title and meta text on each category's tint.
+  ["--color-text", "--color-primary-soft", 4.5],
+  ["--color-text-muted", "--color-primary-soft", 4.5],
+  ["--color-text-muted", "--color-teal-soft", 4.5],
+  ["--color-text-muted", "--color-violet-soft", 4.5],
   ["--color-border-strong", "--color-surface", 1.4],
 ];
 
