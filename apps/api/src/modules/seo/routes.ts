@@ -3,7 +3,7 @@ import type { Outline } from "@elearning/contracts";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import type { BlogService } from "../blog/service.js";
 import type { LearnService } from "../learn/service.js";
-import { llmsTxt } from "./llms.js";
+import { llmsFullTxt, llmsTxt } from "./llms.js";
 import {
   type OgCardSpec,
   ogImagePath,
@@ -12,7 +12,7 @@ import {
   renderOgPng,
   resolveOgCard,
 } from "./og-image.js";
-import { injectPage, type RenderedPage, renderPage } from "./pages.js";
+import { FAQS, injectPage, type RenderedPage, renderPage } from "./pages.js";
 import {
   robotsTxt,
   type SitemapEntry,
@@ -149,7 +149,17 @@ export function seoRoutes(
       reply
         .type("text/plain; charset=utf-8")
         .header("cache-control", "public, max-age=3600")
-        .send(llmsTxt(siteUrl, programs, outlines));
+        .send(llmsTxt(siteUrl, programs, outlines, options.blog?.list().posts ?? []));
+    });
+    app.get("/seo/llms-full.txt", { schema: { hide: true } }, async (_req, reply) => {
+      const { programs } = await learn.catalog();
+      const outlines = new Map<string, Outline>();
+      for (const program of programs)
+        outlines.set(program.curriculumId, await learn.outline(program.curriculumId));
+      reply
+        .type("text/plain; charset=utf-8")
+        .header("cache-control", "public, max-age=3600")
+        .send(llmsFullTxt(siteUrl, programs, outlines, options.blog?.list().posts ?? [], FAQS));
     });
 
     // IndexNow (Bing, Yandex, Seznam, Naver): the key file proves the site owns the key (D-137).

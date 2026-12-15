@@ -1,8 +1,17 @@
 import type { CatalogProgram, OutlineNode, SubjectSummary } from "@elearning/contracts";
 import { subjectPath, topicPath } from "@elearning/contracts/paths";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
-import { type KeyboardEvent, lazy, Suspense, useRef, useState } from "react";
+import { type KeyboardEvent, lazy, type ReactNode, Suspense, useRef, useState } from "react";
 import { Link } from "react-router";
+import {
+  CalendarGraphic,
+  CustomTestGraphic,
+  GpaGraphic,
+  MocksGraphic,
+  NotesGraphic,
+  PapersGraphic,
+  PracticeGraphic,
+} from "../components/Graphics.js";
 import { SearchBox } from "../components/Shell.js";
 import { TodayCard } from "../components/TodayCard.js";
 import { ErrorState } from "../components/ui.js";
@@ -194,24 +203,28 @@ export function Home() {
           </header>
           <div className="card-grid card-grid--4">
             <ResourceTile
+              graphic={<NotesGraphic />}
               title={t("homeResNotes")}
               text={t("homeResNotesText")}
               to={notesClass ? classPath(notesClass.code) : "/subjects"}
               link={t("homeResNotesLink")}
             />
             <ResourceTile
+              graphic={<PapersGraphic />}
               title={t("homeResPapers")}
               text={t("homeResPapersText")}
               to="/model-papers"
               link={t("homeResPapersLink")}
             />
             <ResourceTile
+              graphic={<PracticeGraphic />}
               title={t("homeResPractice")}
               text={t("homeResPracticeText")}
               to="/tests"
               link={t("homeResPracticeLink")}
             />
             <ResourceTile
+              graphic={<MocksGraphic />}
               title={t("homeResMocks")}
               text={t("homeResMocksText")}
               to="/exams"
@@ -231,18 +244,21 @@ export function Home() {
           </header>
           <div className="card-grid card-grid--3">
             <ResourceTile
+              graphic={<GpaGraphic />}
               title={t("navGpa")}
               text={t("homeToolGpaText")}
               to="/gpa-calculator"
               link={t("homeToolGpaLink")}
             />
             <ResourceTile
+              graphic={<CalendarGraphic />}
               title={t("navExamCalendar")}
               text={t("homeToolCalText")}
               to="/exam-calendar"
               link={t("homeToolCalLink")}
             />
             <ResourceTile
+              graphic={<CustomTestGraphic />}
               title={t("testsCreateTitle")}
               text={t("testsCreateFromSubject")}
               to="/tests/create"
@@ -471,9 +487,26 @@ function ClassDirectory({
   );
 }
 
-function ResourceTile({ title, text, to, link }: { title: string; text: string; to: string; link: string }) {
+function ResourceTile({
+  graphic,
+  title,
+  text,
+  to,
+  link,
+}: {
+  graphic?: ReactNode;
+  title: string;
+  text: string;
+  to: string;
+  link: string;
+}) {
   return (
     <Link to={to} className="tile">
+      {graphic ? (
+        <span className="tile__graphic" aria-hidden="true">
+          {graphic}
+        </span>
+      ) : null}
       <span className="tile__title tile__title--sm">{title}</span>
       <span className="tile__text">{text}</span>
       <span className="tile__link">{link}</span>

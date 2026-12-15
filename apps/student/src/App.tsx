@@ -33,7 +33,7 @@ function RouteFallback({ lines }: { lines: number }) {
 /** Keeps `<html lang>` and explicit theme in sync across every route. */
 function RootLayout() {
   const { locale } = useT();
-  const { theme = "auto" } = usePrefs();
+  const { theme = "light" } = usePrefs();
   // Signed-in learners' progress syncs in the background (D-081); focus mode included.
   const session = useQuery({
     queryKey: ["auth-session"],
@@ -46,8 +46,10 @@ function RootLayout() {
     document.documentElement.lang = locale;
   }, [locale]);
   useEffect(() => {
-    if (theme === "auto") delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme = theme;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "dark" ? "#0c0c0e" : "#ffffff");
   }, [theme]);
   return <Outlet />;
 }

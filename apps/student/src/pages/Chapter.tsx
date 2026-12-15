@@ -3,7 +3,7 @@ import { chapterPath, subjectPath, topicPath } from "@elearning/contracts/paths"
 import { useCanonicalAddress, usePageId } from "../lib/address.js";
 import "katex/dist/katex.min.css";
 import type { ChapterResourceEntry, Locale, PathNode } from "@elearning/contracts";
-import { CheckCircle2, Circle, Clock, Download, Printer } from "lucide-react";
+import { CheckCircle2, Circle, Clock, Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
@@ -14,7 +14,7 @@ import { chaptersOf, Pager, SubjectSidebar, useSubjectOutline } from "../compone
 import { Breadcrumbs, ErrorState, NotFound, Progress } from "../components/ui.js";
 import { firstWithContent, ViewTabs } from "../components/ViewTabs.js";
 import { HttpError } from "../lib/api.js";
-import { useChapter, useOfflinePacks } from "../lib/data.js";
+import { useChapter } from "../lib/data.js";
 import { titleOf, useT } from "../lib/i18n.js";
 import { usePrefs } from "../lib/prefs.js";
 import { classPath, programInfo, shortName } from "../lib/programs.js";
@@ -50,8 +50,6 @@ export function Chapter() {
   const prefs = usePrefs();
   const chapter = useChapter(id);
   useCanonicalAddress(chapter.data ? chapterPath(chapter.data.chapter) : null);
-  const { byChapterId, downloadPack } = useOfflinePacks();
-  const [saving, setSaving] = useState<"idle" | "saving" | "failed">("idle");
   const [readIn, setReadIn] = useState<Locale>(locale);
   const [params] = useSearchParams();
   const data = chapter.data;
@@ -99,7 +97,6 @@ export function Chapter() {
   const items = [...notes, ...examples].map((e) => e.item);
   const hasBoth =
     items.some((i) => (i.body.ne?.length ?? 0) > 0) && items.some((i) => (i.body.en?.length ?? 0) > 0);
-  const saved = byChapterId.get(node.id);
   const list = subject ? chaptersOf(subject) : [];
   const index = list.findIndex((c) => c.id === node.id);
   const prevChapter = index > 0 ? list[index - 1] : undefined;
@@ -125,16 +122,6 @@ export function Chapter() {
           "digital",
         );
   const here = chapterPath(node);
-
-  const save = async () => {
-    setSaving("saving");
-    try {
-      await downloadPack(node.id);
-      setSaving("idle");
-    } catch {
-      setSaving("failed");
-    }
-  };
 
   return (
     <div className="container reader">
@@ -179,26 +166,7 @@ export function Chapter() {
             ) : null}
             <SaveButton nodeId={node.id} kind="chapter" title={titleOf(node)} />
             <ShareButton title={titleOf(node)} />
-            {ready.length > 0 ? (
-              saved ? (
-                <span className="chapter-card__offline">
-                  <CheckCircle2 size={14} aria-hidden /> {t("offlineSavedSize", { kb: saved.sizeKb })}
-                </span>
-              ) : (
-                // Same outlined pill as Save and Share beside it, so the row reads as one set.
-                <button
-                  type="button"
-                  className="save-button"
-                  disabled={saving === "saving"}
-                  onClick={() => void save()}
-                >
-                  <Download size={18} aria-hidden />
-                  {saving === "saving" ? t("offlineDownloading") : t("offlineDownload")}
-                </button>
-              )
-            ) : null}
           </div>
-          {saving === "failed" ? <p className="error no-print">{t("offlineDownloadFailed")}</p> : null}
           {ready.length > 0 ? (
             <div className="doc-head__progress no-print">
               <Progress

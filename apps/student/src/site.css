@@ -3473,6 +3473,23 @@ html {
   padding: var(--space-5);
   border-radius: var(--radius-xl);
   color: var(--color-text);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-text) 10%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
+}
+.tile__graphic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  margin-bottom: var(--space-1);
 }
 .blog-cover--blue {
   background: var(--color-primary-soft);

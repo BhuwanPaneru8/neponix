@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
 import { clearPractice, finishSession, recordResponse, startSession } from "./lib/practice.js";
-import { reloadPrefs } from "./lib/prefs.js";
+import { getPrefs, reloadPrefs } from "./lib/prefs.js";
 import { setServerRenderedPath } from "./lib/title.js";
 
 /** A readable address for a page (D-137): "/learn/venn-diagrams-<id>"; old id-only links still open. */
@@ -344,14 +344,31 @@ describe("student app", () => {
     expect(await screen.findByText("Which subjects are you studying?")).toBeTruthy();
   });
 
-  it("lets learners switch between auto, light, and dark themes in Me", async () => {
+  it("opens in light and lets learners switch to dark and back in Me (D-163)", async () => {
     onboard();
     const user = userEvent.setup();
     render(<App initialPath="/me" />);
     await user.click(await screen.findByRole("button", { name: "Dark" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
-    await user.click(screen.getByRole("button", { name: "Auto" }));
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(screen.queryByRole("button", { name: "Auto" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Light" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("treats the retired auto theme as light (D-163)", async () => {
+    localStorage.setItem(
+      "learn.prefs.v1",
+      JSON.stringify({
+        version: 1,
+        onboarded: true,
+        locale: "en",
+        theme: "auto",
+        subjects: [],
+        doneTopics: [],
+      }),
+    );
+    reloadPrefs();
+    expect(getPrefs().theme).toBe("light");
   });
 });
 
@@ -702,6 +719,8 @@ describe("chapter page (D-075)", () => {
     expect(screen.getAllByText("2 topics").length).toBeGreaterThan(0);
     expect(screen.getByText("1 worked example")).toBeTruthy();
     expect(screen.getByText("0 of 2 topics done")).toBeTruthy();
+    // Saving chapters offline is no longer offered (D-163).
+    expect(screen.queryByRole("button", { name: /Save offline/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Start the chapter/ }).getAttribute("href")).toMatch(
       readable("learn", ids.venn),
     );

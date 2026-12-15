@@ -55,6 +55,7 @@
 	rewrite @sitemaps /v1/seo/{re.sitemaps.1}
 	rewrite /robots.txt /v1/seo/robots.txt
 	rewrite /llms.txt /v1/seo/llms.txt
+	rewrite /llms-full.txt /v1/seo/llms-full.txt
 	rewrite /indexnow.txt /v1/seo/indexnow.txt
 	import api
 	handle {

@@ -189,6 +189,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       if (/Content Security Policy/i.test(msg.text())) blocked.push(msg.text());
     });
     await returningLearner(page);
+    // Light is the default whatever the device says (D-163); dark is the choice made in Profile.
+    if (colorScheme === "dark") {
+      await page.addInitScript(() => {
+        const prefs = JSON.parse(localStorage.getItem("learn.prefs.v1") ?? "{}");
+        localStorage.setItem("learn.prefs.v1", JSON.stringify({ ...prefs, theme: "dark" }));
+      });
+    }
     const check = async (name: string) => {
       // Nothing may be wider than the phone: sideways scrolling breaks reading and the fixed bars.
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -22,7 +22,6 @@ function block(selector: string): Map<string, string> {
 
 const light = block(":root {");
 const dark = block(':root[data-theme="dark"] {');
-const darkSystem = block(':root:not([data-theme="light"]) {');
 
 function resolve(theme: Map<string, string>, name: string): string {
   let value = theme.get(name) ?? light.get(name);
@@ -97,8 +96,8 @@ const PAIRS: [string, string, number][] = [
 ];
 
 describe("design tokens", () => {
-  it("keeps the explicit and device-setting dark themes identical", () => {
-    expect([...darkSystem.entries()]).toEqual([...dark.entries()]);
+  it("opens in light whatever the device setting: dark is only an explicit choice (D-163)", () => {
+    expect(css).not.toMatch(/prefers-color-scheme/);
   });
 
   it("defines every dark override in the light theme too", () => {

@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Neponix">
-  <!-- Browser tab icon (D-130): ink on light tabs, white on dark tabs. No background. -->
-  <style>g{fill:#1d1d1f}@media (prefers-color-scheme:dark){g{fill:#fff}}</style>
-  <g transform="translate(4 13.53) scale(0.06604)"><path d="M0 0H142L432 380V0H552V592H432L128 195V592H0Z"/><path d="M574 0V292H848Z"/><path d="M574 300V592H848Z"/></g>
+  <!-- Browser tab & search icon: rounded white badge with black mark in light mode, black badge with white mark in dark mode. -->
+  <style>.bg{fill:#ffffff}.fg{fill:#111111}@media (prefers-color-scheme:dark){.bg{fill:#111111}.fg{fill:#ffffff}}</style>
+  <rect class="bg" width="64" height="64" rx="14"/>
+  <g class="fg" transform="translate(32 32) scale(0.76) translate(-32 -32) translate(4 13.53) scale(0.06604)"><path d="M0 0H142L432 380V0H552V592H432L128 195V592H0Z"/><path d="M574 0V292H848Z"/><path d="M574 300V592H848Z"/></g>
 </svg>

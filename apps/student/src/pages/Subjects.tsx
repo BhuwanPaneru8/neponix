@@ -2,17 +2,15 @@ import type { OutlineNode, PublishedItem } from "@elearning/contracts";
 import { computeTopicMastery, type MasteryStatus, type TopicMastery } from "@elearning/contracts/mastery";
 import { chapterPath, subjectPath, topicPath } from "@elearning/contracts/paths";
 import { useQuery } from "@tanstack/react-query";
-import { Check, CheckCircle2, Circle, Download } from "lucide-react";
-import { useState } from "react";
+import { CheckCircle2, Circle } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { FileList, isPaper, sortFiles } from "../components/FileRow.js";
 import { Breadcrumbs, ErrorState, NotFound, Progress, Skeleton } from "../components/ui.js";
 import { firstWithContent, ViewTabs } from "../components/ViewTabs.js";
 import { useCanonicalAddress, usePageId } from "../lib/address.js";
 import { api, HttpError } from "../lib/api.js";
-import { useCurriculum, useNodeFiles, useNodePage, useOfflinePacks, useOutlineOf } from "../lib/data.js";
+import { useCurriculum, useNodeFiles, useNodePage, useOutlineOf } from "../lib/data.js";
 import { type StringKey, titleOf, useT } from "../lib/i18n.js";
-import type { DownloadedPackMeta } from "../lib/offline-packs.js";
 import { hasLearning, topicsInOrder } from "../lib/outline.js";
 import { allResponses, usePractice } from "../lib/practice.js";
 import { usePrefs } from "../lib/prefs.js";
@@ -95,9 +93,6 @@ export function SubjectPage() {
   const { catalog } = useCurriculum();
   const program = catalog.data?.programs.find((p) => p.curriculumId === curriculumId);
   const info = program ? programInfo(program) : null;
-  const { byChapterId, downloadPack } = useOfflinePacks();
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [failedId, setFailedId] = useState<string | null>(null);
   const subject = outline.data?.subjects.find((s) => s.id === id);
   const name = subject ? shortName(titleOf(subject)) : null;
   useCanonicalAddress(nodePage.data ? subjectPath(nodePage.data.node) : null);
@@ -145,18 +140,6 @@ export function SubjectPage() {
             ],
             "digital",
           );
-
-  const handleDownload = async (chapterId: string) => {
-    setFailedId(null);
-    setDownloadingId(chapterId);
-    try {
-      await downloadPack(chapterId);
-    } catch {
-      setFailedId(chapterId);
-    } finally {
-      setDownloadingId((curr) => (curr === chapterId ? null : curr));
-    }
-  };
 
   return (
     <>
@@ -247,10 +230,6 @@ export function SubjectPage() {
                   index={i + 1}
                   done={done}
                   masteryByNode={masteryByNode}
-                  downloaded={byChapterId.get(chapter.id)}
-                  downloading={downloadingId === chapter.id}
-                  downloadFailed={failedId === chapter.id}
-                  onDownload={() => void handleDownload(chapter.id)}
                 />
               ))}
             </ol>
@@ -415,19 +394,11 @@ function ChapterCard({
   index,
   done,
   masteryByNode,
-  downloaded,
-  downloading,
-  downloadFailed,
-  onDownload,
 }: {
   chapter: OutlineNode;
   index: number;
   done: Set<string>;
   masteryByNode: Map<string, TopicMastery>;
-  downloaded: DownloadedPackMeta | undefined;
-  downloading: boolean;
-  downloadFailed: boolean;
-  onDownload: () => void;
 }) {
   const { t } = useT();
   const topics = chapter.children.length > 0 ? topicsInOrder([chapter]).map((x) => x.topic) : [chapter];
@@ -498,24 +469,6 @@ function ChapterCard({
               {t("practiceChapter")}
             </Link>
           ) : null}
-          {hasLearning(chapter) ? (
-            downloaded ? (
-              <span className="chapter-card__offline">
-                <Check size={14} aria-hidden /> {t("offlineSavedSize", { kb: downloaded.sizeKb })}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="button button--ghost button--sm"
-                disabled={downloading}
-                onClick={onDownload}
-              >
-                <Download size={15} aria-hidden />
-                {downloading ? t("offlineDownloading") : t("offlineDownload")}
-              </button>
-            )
-          ) : null}
-          {downloadFailed ? <span className="error">{t("offlineDownloadFailed")}</span> : null}
         </div>
       ) : null}
     </li>

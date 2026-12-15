@@ -138,7 +138,7 @@ describe("blog posts (D-162)", () => {
     expect(entries.filter((e) => e.group === "blog").map((e) => e.path)).toContain(
       "/blog/see-preparation-study-plan",
     );
-    expect(entries.find((e) => e.path === "/blog")?.lastmod).toBe("2026-12-14");
+    expect(entries.find((e) => e.path === "/blog")?.lastmod).toBe(POSTS[0]?.publishedAt);
     const card = await blogOgCard(blog, "/blog/class-11-science-vs-management");
     expect(card?.title).toBe("Class 11 Science or Management? How to Choose After SEE");
     expect(await blogOgCard(blog, "/blog/nope")).toBeNull();

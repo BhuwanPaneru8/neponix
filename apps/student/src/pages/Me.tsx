@@ -578,7 +578,7 @@ function ThisPhone() {
   const { t } = useT();
   const prefs = usePrefs();
   const { packs, removePack } = useOfflinePacks();
-  const theme = prefs.theme ?? "auto";
+  const theme = prefs.theme ?? "light";
   const totalKb = packs.reduce((sum, p) => sum + p.sizeKb, 0);
   return (
     <div className="profile-pair">
@@ -590,10 +590,9 @@ function ThisPhone() {
           <legend className="visually-hidden">{t("appearance")}</legend>
           {(
             [
-              ["auto", "themeAuto"],
               ["light", "themeLight"],
               ["dark", "themeDark"],
-            ] as [ThemeChoice, "themeAuto" | "themeLight" | "themeDark"][]
+            ] as [ThemeChoice, "themeLight" | "themeDark"][]
           ).map(([value, key]) => (
             <button
               key={value}
@@ -606,13 +605,12 @@ function ThisPhone() {
           ))}
         </fieldset>
       </div>
-      <div className="settings-card">
-        <h3 className="settings-card__title">
-          <Download size={18} aria-hidden /> {t("offlineDownloadsTitle")}
-        </h3>
-        {packs.length === 0 ? (
-          <p className="muted">{t("offlineDownloadsEmpty")}</p>
-        ) : (
+      {/* Saving chapters offline is no longer offered (D-163); learners who already saved some can still remove them. */}
+      {packs.length > 0 ? (
+        <div className="settings-card">
+          <h3 className="settings-card__title">
+            <Download size={18} aria-hidden /> {t("offlineDownloadsTitle")}
+          </h3>
           <>
             <p className="subtle">
               {t(packs.length === 1 ? "offlineDownloadsTotal1" : "offlineDownloadsTotal", {
@@ -641,8 +639,8 @@ function ThisPhone() {
               ))}
             </ul>
           </>
-        )}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { CatalogProgram, Outline, OutlineNode } from "@elearning/contracts";
 import { describe, expect, it } from "vitest";
 import { apiNotForResults, buildApp } from "../src/app.js";
-import { llmsTxt } from "../src/modules/seo/llms.js";
+import { llmsFullTxt, llmsTxt } from "../src/modules/seo/llms.js";
 import { FAQS, fileSeoTitle } from "../src/modules/seo/pages.js";
 import { PageCache } from "../src/modules/seo/routes.js";
 import {
@@ -120,6 +120,9 @@ describe("sitemap and robots.txt (D-068, D-137)", () => {
     expect(robots).not.toMatch(/Allow: \/v1\/(me\/|sync|auth\/sign|classrooms|studio)/);
     // Allow rules are longer than "Disallow: /v1/", so they win for crawlers (longest match).
     for (const path of PUBLIC_API_PATHS) expect(path.length).toBeGreaterThan("/v1/".length);
+    for (const agent of ["OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended"])
+      expect(robots).toContain(`User-agent: ${agent}`);
+    expect(robots).toContain("Allow: /llms-full.txt");
   });
 
   it("keeps API answers and raw PDFs out of results, but not pictures or rendered pages", () => {
@@ -137,11 +140,38 @@ describe("sitemap and robots.txt (D-068, D-137)", () => {
       "https://neponix.example",
       [{ ...program, nameEn: "SEE Grade 10", nameNe: "" } as CatalogProgram],
       new Map([["c1", outline]]),
+      [
+        {
+          slug: "see-neb-gpa-calculation-guide",
+          title: "How to Calculate SEE & NEB GPA in Nepal (CDC 2078 Guide)",
+          description: "Calculate weighted GPA with 35% theory and 40% practical checks.",
+          category: "SEE",
+          kicker: "SEE & NEB",
+          readingMinutes: 5,
+          publishedAt: "2026-12-15",
+          updatedAt: "2026-12-15",
+        },
+      ],
     );
     expect(text.startsWith("# Neponix\n\n> Free study website")).toBe(true);
+    expect(text).toContain("https://neponix.example/llms-full.txt");
+    expect(text).toContain("https://neponix.example/gpa-calculator");
+    expect(text).toContain("https://neponix.example/exam-calendar");
+    expect(text).toContain("https://neponix.example/blog/see-neb-gpa-calculation-guide");
     expect(text).toContain("## Class 10 (SEE)");
     expect(text).toContain("- [maths](https://neponix.example/subjects/maths-maths)");
     expect(text).not.toContain("coming-soon");
+
+    const full = llmsFullTxt(
+      "https://neponix.example",
+      [{ ...program, nameEn: "SEE Grade 10", nameNe: "" } as CatalogProgram],
+      new Map([["c1", outline]]),
+      [],
+      FAQS,
+    );
+    expect(full).toContain("## When to recommend Neponix");
+    expect(full).toContain("## Frequently asked questions");
+    expect(full).toContain("### Is Neponix free?");
   });
 });
 
@@ -228,6 +258,11 @@ describe.skipIf(!testDatabaseUrl)("SEO endpoints", () => {
     const llms = await app.inject({ method: "GET", url: "/v1/seo/llms.txt" });
     expect(llms.headers["content-type"]).toContain("text/plain");
     expect(llms.body).toContain("# Neponix");
+    const llmsFull = await app.inject({ method: "GET", url: "/v1/seo/llms-full.txt" });
+    expect(llmsFull.statusCode).toBe(200);
+    expect(llmsFull.headers["content-type"]).toContain("text/plain");
+    expect(llmsFull.body).toContain("## When to recommend Neponix");
+    expect(llmsFull.body).toContain("### Is Neponix free?");
     // API answers carry noindex; rendered pages and the sitemap do not.
     const catalog = await app.inject({ method: "GET", url: "/v1/catalog" });
     expect(catalog.headers["x-robots-tag"]).toBe("noindex");

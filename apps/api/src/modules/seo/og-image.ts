@@ -176,9 +176,9 @@ export function wrapLines(text: string, maxChars: number, maxLines: number): str
 /** Renders a 1200x630 high-contrast social preview card SVG using Neponix design tokens. */
 export function renderOgSvg(card: OgCardSpec): string {
   const isChallenge = card.tone === "challenge";
-  const accent = isChallenge ? "#d86207" : "#0b63ce";
-  const badgeBg = isChallenge ? "#fff8eb" : "#eef5ff";
-  const badgeInk = isChallenge ? "#b3440a" : "#0b63ce";
+  const accent = isChallenge ? "#d86207" : "#111111";
+  const badgeBg = isChallenge ? "#fff8eb" : "#f5f5f7";
+  const badgeInk = isChallenge ? "#b3440a" : "#111111";
 
   const badgeText = cleanText(card.badge).toUpperCase();
   const badgeWidth = Math.max(150, Math.min(360, badgeText.length * 13 + 52));
@@ -244,7 +244,7 @@ export function renderOgSvg(card: OgCardSpec): string {
     scoreCardSvg,
     '<line x1="72" y1="520" x2="1128" y2="520" stroke="#e2e2e7" stroke-width="2"/>',
     `<text x="72" y="572" font-family="${FONT_STACK}" font-size="24" font-weight="600" fill="#50505a">${escapeHtml(footerLine)}</text>`,
-    `<text x="1128" y="572" text-anchor="end" font-family="${FONT_STACK}" font-size="26" font-weight="700" fill="#0b63ce">neponix.com</text>`,
+    `<text x="1128" y="572" text-anchor="end" font-family="${FONT_STACK}" font-size="26" font-weight="700" fill="${accent}">neponix.com</text>`,
     "</svg>",
   ].join("");
 }

@@ -24,10 +24,7 @@ export const en = {
 
   // States
   offline: "You're offline. Only pages you've opened before are available.",
-  offlineDownload: "Save offline",
-  offlineDownloading: "Downloading...",
   offlineSavedSize: "Offline · {kb} KB",
-  offlineDownloadFailed: "Could not download. Please try again.",
   signIn: "Sign in",
   errorTitle: "Something went wrong",
   errorText: "Check your connection and try again.",

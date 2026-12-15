@@ -428,13 +428,6 @@ input[type="radio"] {
   --tone-soft: color-mix(in srgb, var(--tone) 18%, transparent);
   --tone-text: color-mix(in srgb, var(--tone) 55%, white);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) [class*="tone--"] {
-    --tone-soft: color-mix(in srgb, var(--tone) 18%, transparent);
-    --tone-text: color-mix(in srgb, var(--tone) 55%, white);
-  }
-}
-
 /* ── Home ───────────────────────────────────────────────────────────────── */
 .home__top {
   display: flex;

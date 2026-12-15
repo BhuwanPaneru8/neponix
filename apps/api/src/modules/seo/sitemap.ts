@@ -196,14 +196,35 @@ export const PUBLIC_API_PATHS = [
   "/v1/auth-options",
 ];
 
+export const AI_SEARCH_AGENTS = [
+  "OAI-SearchBot",
+  "ChatGPT-User",
+  "GPTBot",
+  "ClaudeBot",
+  "Claude-SearchBot",
+  "PerplexityBot",
+  "Google-Extended",
+  "Applebot-Extended",
+] as const;
+
 export function robotsTxt(siteUrl: string): string {
   const base = siteUrl.replace(/\/+$/, "");
-  return [
-    "User-agent: *",
+  const sharedRules = [
     "Allow: /",
     ...PRIVATE_PATHS.map((p) => `Disallow: ${p}`),
     ...PUBLIC_API_PATHS.map((p) => `Allow: ${p}`),
     "Disallow: /v1/",
+  ];
+  return [
+    "User-agent: *",
+    ...sharedRules,
+    ...AI_SEARCH_AGENTS.flatMap((agent) => [
+      "",
+      `User-agent: ${agent}`,
+      ...sharedRules,
+      "Allow: /llms.txt",
+      "Allow: /llms-full.txt",
+    ]),
     "",
     `Sitemap: ${base}/sitemap.xml`,
     "",

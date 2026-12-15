@@ -203,7 +203,6 @@ export const enPages = {
   meTitle: "Profile",
   language: "Language",
   appearance: "Appearance",
-  themeAuto: "Auto",
   themeLight: "Light",
   themeDark: "Dark",
   profile: "Profile",
@@ -368,8 +367,6 @@ export const enPages = {
     "Yes. Pages and PDFs are small so they open quickly on any phone. Pages you have opened are kept on your phone, and you can save whole chapters to read without internet.",
   offlineRemove: "Remove",
   offlineDownloadsTitle: "Downloaded chapters",
-  offlineDownloadsEmpty:
-    "No chapters downloaded yet. Save any chapter from a subject page to read without internet.",
   offlineDownloadsTotal: "{n} chapters · {kb} KB",
   offlineDownloadsTotal1: "{n} chapter · {kb} KB",
   yourData: "Your data",

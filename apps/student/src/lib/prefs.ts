@@ -5,7 +5,8 @@ import { useSyncExternalStore } from "react";
  * Everything the app remembers about the learner lives on the device until accounts arrive in M6
  * (S-01). Nothing here is sent to the server. School and district are optional (S-05).
  */
-export type ThemeChoice = "auto" | "light" | "dark";
+/** Light is the default whatever the device setting; dark is an explicit choice (D-163). */
+export type ThemeChoice = "light" | "dark";
 
 export interface Prefs {
   version: 1;
@@ -44,7 +45,7 @@ const DEFAULTS: Prefs = {
   version: 1,
   onboarded: false,
   locale: "ne",
-  theme: "auto",
+  theme: "light",
   curriculumId: null,
   subjects: [],
   school: "",
@@ -58,7 +59,9 @@ function load(): Prefs {
     const raw = localStorage.getItem(KEY);
     if (!raw) return DEFAULTS;
     const parsed = JSON.parse(raw) as Partial<Prefs>;
-    return parsed.version === 1 ? { ...DEFAULTS, ...parsed } : DEFAULTS;
+    if (parsed.version !== 1) return DEFAULTS;
+    // "auto" (follow the device) was retired in D-163: anyone who never picked dark gets light.
+    return { ...DEFAULTS, ...parsed, theme: parsed.theme === "dark" ? "dark" : "light" };
   } catch {
     // Private mode or corrupted storage: start fresh rather than crash.
     return DEFAULTS;

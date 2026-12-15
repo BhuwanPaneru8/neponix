@@ -194,7 +194,7 @@
 }
 
 /* ── Semantic colours: dark ─────────────────────────────────────────────── */
-/* Explicit choice. The block below repeats it for the device setting; keep both identical (tested). */
+/* Dark is an explicit choice in Profile; light is the default whatever the device setting (D-163). */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --color-bg: var(--gray-950);
@@ -253,66 +253,4 @@
   --shadow-md: 0 6px 14px -4px rgb(0 0 0 / 0.55);
   --shadow-lg: 0 16px 32px -8px rgb(0 0 0 / 0.6);
   --shadow-xl: 0 28px 56px -12px rgb(0 0 0 / 0.7);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --color-bg: var(--gray-950);
-    --color-bg-soft: #111114;
-    --color-surface: var(--gray-900);
-    --color-surface-raised: var(--gray-850);
-    --color-surface-sunken: #111114;
-    --color-surface-hover: var(--gray-850);
-    --color-card: var(--gray-900);
-    --color-card-hover: var(--gray-850);
-    --color-overlay: rgb(0 0 0 / 0.6);
-    --color-border: #2a2a31;
-    --color-border-strong: #3a3a43;
-
-    --color-text: #f2f2f4;
-    --color-text-muted: #a8a8b2;
-    --color-text-subtle: #85858f;
-    --color-link: var(--blue-300);
-    --color-text-inverse: var(--gray-950);
-
-    --color-primary: var(--blue-400);
-    --color-primary-hover: var(--blue-300);
-    --color-primary-soft: rgb(79 147 245 / 0.14);
-    --color-primary-soft-border: rgb(79 147 245 / 0.4);
-    --color-primary-text: var(--blue-300);
-    --color-on-primary: var(--gray-950);
-
-    --color-accent: var(--marigold-400);
-    --color-accent-soft: rgb(251 168 37 / 0.14);
-    --color-accent-text: var(--marigold-300);
-
-    --color-success: #3ccf7f;
-    --color-on-success: var(--gray-950);
-    --color-success-soft: rgb(31 164 90 / 0.16);
-    --color-success-text: #5fdc96;
-    --color-warning: #f3b13d;
-    --color-warning-soft: rgb(243 177 61 / 0.14);
-    --color-warning-text: #f6c46b;
-    --color-danger: #f26b7e;
-    --color-on-danger: var(--gray-950);
-    --color-danger-hover: #f58b9a;
-    --color-danger-soft: rgb(229 56 79 / 0.16);
-    --color-danger-text: #f58b9a;
-    --color-info-soft: rgb(79 147 245 / 0.14);
-    --color-info-text: var(--blue-300);
-    --color-violet-soft: rgb(109 74 216 / 0.2);
-    --color-violet-text: #b9a5f7;
-    --color-teal-soft: rgb(15 138 126 / 0.2);
-    --color-teal-text: #5fd5c8;
-
-    --color-focus: var(--blue-400);
-    --focus-ring: 0 0 0 3px rgb(79 147 245 / 0.45);
-
-    --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.45);
-    --shadow-md: 0 6px 14px -4px rgb(0 0 0 / 0.55);
-    --shadow-lg: 0 16px 32px -8px rgb(0 0 0 / 0.6);
-    --shadow-xl: 0 28px 56px -12px rgb(0 0 0 / 0.7);
-  }
 }
