@@ -166,8 +166,14 @@ import { seedWave41Milestone1000Bank } from "./curriculum/wave41-milestone-1000-
 import { seedWave42PlatformCompletionBank } from "./curriculum/wave42-platform-completion-bank.js";
 import { seedWave42PlatformCompletionMocks } from "./curriculum/wave42-platform-completion-mocks.js";
 import { seedWrittenBankNeb11 } from "./curriculum/written-bank-neb11.js";
+import { seedWrittenBankNeb11Mgmt } from "./curriculum/written-bank-neb11-mgmt.js";
+import { seedWrittenBankNeb11Stem } from "./curriculum/written-bank-neb11-stem.js";
 import { seedWrittenBankNeb12 } from "./curriculum/written-bank-neb12.js";
+import { seedWrittenBankNeb12Mgmt } from "./curriculum/written-bank-neb12-mgmt.js";
+import { seedWrittenBankNeb12Stem } from "./curriculum/written-bank-neb12-stem.js";
 import { seedWrittenBankSee } from "./curriculum/written-bank-see.js";
+import { seedWrittenBankSeeHum } from "./curriculum/written-bank-see-hum.js";
+import { seedWrittenBankSeeStem } from "./curriculum/written-bank-see-stem.js";
 
 /**
  * Seeds all 3 official Nepal secondary programs (SEE Grade 10, NEB Class 11, NEB Class 12) along
@@ -1108,8 +1114,14 @@ try {
     existingTitles,
   );
   await seedWrittenBankSee(content, people, seeSyllabus.nodes, stats, existingTitles);
+  await seedWrittenBankSeeStem(content, people, seeSyllabus.nodes, stats, existingTitles);
+  await seedWrittenBankSeeHum(content, people, seeSyllabus.nodes, stats, existingTitles);
   await seedWrittenBankNeb11(content, people, class11.nodes, stats, existingTitles);
+  await seedWrittenBankNeb11Stem(content, people, class11.nodes, stats, existingTitles);
+  await seedWrittenBankNeb11Mgmt(content, people, class11.nodes, stats, existingTitles);
   await seedWrittenBankNeb12(content, people, class12.nodes, stats, existingTitles);
+  await seedWrittenBankNeb12Stem(content, people, class12.nodes, stats, existingTitles);
+  await seedWrittenBankNeb12Mgmt(content, people, class12.nodes, stats, existingTitles);
 
   console.log(
     `Nepal Learning Hub (SEE 10, NEB 11/12 & Open Learning Tracks) ready — nodes (+${stats.nodesCreated} created, ${stats.nodesExisting} existing), items (+${stats.itemsCreated} published, ${stats.itemsUpdated} updated, ${stats.itemsSkipped} existing), mocks (+${stats.mocksCreated} published, ${stats.mocksSkipped} existing)`,
