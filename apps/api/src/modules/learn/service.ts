@@ -16,6 +16,8 @@ import {
   type FileHit,
   type FilePage,
   type FileSearch,
+  type GeneratePaperRequest,
+  type GeneratePaperResponse,
   type LocalizedBlocks,
   type ModelPapers,
   matchScore,
@@ -25,17 +27,28 @@ import {
   type NodePage,
   type Outline,
   type OutlineNode,
+  type PaperPoolRequest,
+  type PaperPoolResponse,
+  type PaperQuestion,
   type PathNode,
   PRACTICE_SET_MAX,
   type PracticeQuestion,
   type PracticeSet,
   type SmartQuestion,
+  type SwapPaperQuestionRequest,
+  type SwapPaperQuestionResponse,
   summarizeSubject,
 } from "@elearning/contracts";
 import { notFound } from "../../lib/errors.js";
 import { memoize } from "../../lib/memo.js";
 import type { AcademicsService } from "../academics/service.js";
 import type { ContentService } from "../content/service.js";
+import {
+  type PaperCandidate,
+  selectPaperQuestions,
+  selectSwapCandidate,
+  summarizePool,
+} from "./paper-selection.js";
 import { selectQuestions } from "./selection.js";
 
 const ZERO: NodeCounts = { lessons: 0, notes: 0, examples: 0, practice: 0, resources: 0 };
@@ -694,6 +707,276 @@ export function createLearnService(
     }),
 
     check: (input: CheckAnswer) => content.checkAnswer(input),
+
+    /**
+     * Resolves all descendant syllabus nodes under `nodeIds` along with chapter & node metadata
+     * for the Question Paper Generator (D-163).
+     */
+    paperPool: async (input: PaperPoolRequest): Promise<PaperPoolResponse> => {
+      const curriculumId = input.nodes[0] ? await academics.curriculumOfNode(input.nodes[0]) : null;
+      if (!curriculumId) throw notFound("Topic");
+      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const children = new Map<string, Node[]>();
+      for (const n of nodes) {
+        if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
+      }
+
+      const subtreeIdsOf = (rootId: string): string[] => {
+        if (!byId.has(rootId)) return [];
+        const list: string[] = [];
+        const visit = (id: string) => {
+          list.push(id);
+          for (const child of children.get(id) ?? []) visit(child.id);
+        };
+        visit(rootId);
+        return list;
+      };
+
+      const allNodeIds = new Set<string>();
+      const nodeDescendants = new Map<string, string[]>();
+      for (const rootId of input.nodes) {
+        const desc = subtreeIdsOf(rootId);
+        nodeDescendants.set(rootId, desc);
+        for (const id of desc) allNodeIds.add(id);
+      }
+
+      const raw = await content.paperCandidates([...allNodeIds]);
+      const chapterOf = (nodeId: string): string => {
+        let cur = byId.get(nodeId);
+        while (cur && cur.kind !== "chapter" && cur.parentId) {
+          cur = byId.get(cur.parentId);
+        }
+        return cur?.id ?? nodeId;
+      };
+
+      const candidates: PaperCandidate[] = raw.map((r) => ({
+        ...r,
+        chapterId: chapterOf(r.nodeId),
+      }));
+
+      const summary = summarizePool(candidates);
+      const byNodeList = input.nodes.map((nodeId) => {
+        const descSet = new Set(nodeDescendants.get(nodeId) ?? []);
+        const nodeCands = candidates.filter((c) => descSet.has(c.nodeId));
+        const nodeSummary = summarizePool(nodeCands);
+        return { nodeId, total: nodeSummary.total, byTier: nodeSummary.byTier };
+      });
+
+      return {
+        ...summary,
+        byNode: byNodeList,
+      };
+    },
+
+    /** Generates a balanced, blueprint-aligned printable exam paper with answer key (D-163). */
+    generatePaper: async (input: GeneratePaperRequest): Promise<GeneratePaperResponse> => {
+      const curriculumId = input.nodes[0] ? await academics.curriculumOfNode(input.nodes[0]) : null;
+      if (!curriculumId) throw notFound("Topic");
+      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const children = new Map<string, Node[]>();
+      for (const n of nodes) {
+        if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
+      }
+
+      const allNodeIds = new Set<string>();
+      const visit = (id: string) => {
+        if (!byId.has(id) || allNodeIds.has(id)) return;
+        allNodeIds.add(id);
+        for (const child of children.get(id) ?? []) visit(child.id);
+      };
+      for (const rootId of input.nodes) visit(rootId);
+
+      const chapterOf = (nodeId: string): Node | undefined => {
+        let cur = byId.get(nodeId);
+        while (cur && cur.kind !== "chapter" && cur.parentId) {
+          cur = byId.get(cur.parentId);
+        }
+        return cur ?? byId.get(nodeId);
+      };
+
+      const raw = await content.paperCandidates([...allNodeIds]);
+      const candidates: PaperCandidate[] = raw.map((r) => ({
+        ...r,
+        chapterId: chapterOf(r.nodeId)?.id ?? r.nodeId,
+      }));
+
+      const seed = input.seed ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const { sections: pickedSections, difficultyBreakdown } = selectPaperQuestions({
+        candidates,
+        sections: input.sections,
+        difficulty: input.difficulty,
+        difficultyMix: input.difficultyMix,
+        excludeItemIds: input.excludeItemIds,
+        seed,
+      });
+
+      const chosenItemIds = pickedSections.flatMap((s) => s.chosen.map((c) => c.itemId));
+      const fullRows = await content.paperQuestionsByItems(chosenItemIds);
+      const fullById = new Map(fullRows.map((r) => [r.itemId, r]));
+
+      const chapterCoverageMap = new Map<
+        string,
+        { nodeId: string; titleNe: string; titleEn: string; count: number; marks: number }
+      >();
+      const shortfalls: GeneratePaperResponse["summary"]["shortfalls"] = [];
+      let totalQuestions = 0;
+      let totalMarks = 0;
+
+      const sections = pickedSections.map((sec) => {
+        if (sec.fulfilled < sec.requested) {
+          shortfalls.push({
+            sectionId: sec.section.id,
+            tier: sec.section.tier,
+            requested: sec.requested,
+            fulfilled: sec.fulfilled,
+          });
+        }
+
+        const questions: PaperQuestion[] = sec.chosen.flatMap((c) => {
+          const full = fullById.get(c.itemId);
+          const node = byId.get(c.nodeId);
+          const chapter = chapterOf(c.nodeId);
+          if (!full || !node) return [];
+          const marks = sec.section.marksPerQuestion;
+          const chId = chapter?.id ?? node.id;
+          const existingCov = chapterCoverageMap.get(chId) ?? {
+            nodeId: chId,
+            titleNe: chapter?.titleNe ?? node.titleNe,
+            titleEn: chapter?.titleEn ?? node.titleEn,
+            count: 0,
+            marks: 0,
+          };
+          existingCov.count += 1;
+          existingCov.marks += marks;
+          chapterCoverageMap.set(chId, existingCov);
+          return [
+            {
+              itemId: full.itemId,
+              versionId: full.versionId,
+              nodeId: node.id,
+              nodeTitleNe: node.titleNe,
+              nodeTitleEn: node.titleEn,
+              chapterId: chId,
+              chapterTitleNe: chapter?.titleNe ?? node.titleNe,
+              chapterTitleEn: chapter?.titleEn ?? node.titleEn,
+              questionType: full.questionType,
+              tier: c.tier,
+              difficulty: c.difficulty,
+              marks,
+              body: full.body,
+              meta: full.meta,
+              answer: full.answer,
+            },
+          ];
+        });
+
+        const effectiveCount =
+          sec.section.attemptCount !== undefined
+            ? Math.min(sec.section.attemptCount, questions.length)
+            : questions.length;
+        const sectionMarks = effectiveCount * sec.section.marksPerQuestion;
+        totalQuestions += questions.length;
+        totalMarks += sectionMarks;
+
+        return {
+          id: sec.section.id,
+          title: sec.section.title,
+          ...(sec.section.instruction ? { instruction: sec.section.instruction } : {}),
+          tier: sec.section.tier,
+          marksPerQuestion: sec.section.marksPerQuestion,
+          ...(sec.section.attemptCount !== undefined ? { attemptCount: sec.section.attemptCount } : {}),
+          sectionMarks,
+          questions,
+        };
+      });
+
+      return {
+        seed,
+        sections,
+        summary: {
+          totalQuestions,
+          totalMarks,
+          difficultyBreakdown,
+          chapterCoverage: [...chapterCoverageMap.values()],
+          shortfalls,
+        },
+      };
+    },
+
+    /** Swaps a single question in a generated paper for an unused alternative (D-163). */
+    swapPaperQuestion: async (input: SwapPaperQuestionRequest): Promise<SwapPaperQuestionResponse> => {
+      const curriculumId = input.nodes[0] ? await academics.curriculumOfNode(input.nodes[0]) : null;
+      if (!curriculumId) throw notFound("Topic");
+      const { nodes } = await academics.activeCurriculumNodes(curriculumId);
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      const children = new Map<string, Node[]>();
+      for (const n of nodes) {
+        if (n.parentId) children.set(n.parentId, [...(children.get(n.parentId) ?? []), n]);
+      }
+
+      const allNodeIds = new Set<string>();
+      const visit = (id: string) => {
+        if (!byId.has(id) || allNodeIds.has(id)) return;
+        allNodeIds.add(id);
+        for (const child of children.get(id) ?? []) visit(child.id);
+      };
+      for (const rootId of input.nodes) visit(rootId);
+
+      const chapterOf = (nodeId: string): Node | undefined => {
+        let cur = byId.get(nodeId);
+        while (cur && cur.kind !== "chapter" && cur.parentId) {
+          cur = byId.get(cur.parentId);
+        }
+        return cur ?? byId.get(nodeId);
+      };
+
+      const raw = await content.paperCandidates([...allNodeIds]);
+      const candidates: PaperCandidate[] = raw.map((r) => ({
+        ...r,
+        chapterId: chapterOf(r.nodeId)?.id ?? r.nodeId,
+      }));
+
+      const seed = input.seed ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const { chosen, remainingAlternatives } = selectSwapCandidate({
+        candidates,
+        tier: input.tier,
+        difficulty: input.difficulty,
+        excludeItemIds: input.excludeItemIds,
+        preferredChapterId: input.preferredChapterId,
+        preferredDifficulty: input.preferredDifficulty,
+        marksPerQuestion: input.marksPerQuestion,
+        seed,
+      });
+
+      if (!chosen) return { question: null, remainingAlternatives: 0 };
+      const [full] = await content.paperQuestionsByItems([chosen.itemId]);
+      const node = byId.get(chosen.nodeId);
+      const chapter = chapterOf(chosen.nodeId);
+      if (!full || !node) return { question: null, remainingAlternatives: 0 };
+
+      return {
+        question: {
+          itemId: full.itemId,
+          versionId: full.versionId,
+          nodeId: node.id,
+          nodeTitleNe: node.titleNe,
+          nodeTitleEn: node.titleEn,
+          chapterId: chapter?.id ?? node.id,
+          chapterTitleNe: chapter?.titleNe ?? node.titleNe,
+          chapterTitleEn: chapter?.titleEn ?? node.titleEn,
+          questionType: full.questionType,
+          tier: chosen.tier,
+          difficulty: chosen.difficulty,
+          marks: input.marksPerQuestion ?? chosen.marksNow,
+          body: full.body,
+          meta: full.meta,
+          answer: full.answer,
+        },
+        remainingAlternatives,
+      };
+    },
   };
 }
 

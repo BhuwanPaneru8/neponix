@@ -730,7 +730,7 @@ describe("chapter page (D-075)", () => {
     expect(within(notes).getByRole("link", { name: "Venn diagrams" }).getAttribute("href")).toMatch(
       readable("learn", ids.venn),
     );
-    expect(within(notes).getByRole("button", { name: "Print or save as PDF" })).toBeTruthy();
+    expect(within(notes).queryByRole("button", { name: /print|pdf/i })).toBeNull();
     // The notes exist in both languages, so the sheet can be read in Nepali.
     await user.click(within(notes).getByRole("button", { name: "नेपाली" }));
     expect(within(notes).getByText("भेनका मुख्य कुरा")).toBeTruthy();

@@ -183,6 +183,13 @@ export const routes: RouteObject[] = [
                 hydrateFallbackElement: <RouteFallback lines={8} />,
               },
               {
+                path: "/paper-generator",
+                lazy: async () => ({
+                  Component: (await import("./pages/PaperGenerator.js")).PaperGenerator,
+                }),
+                hydrateFallbackElement: <RouteFallback lines={8} />,
+              },
+              {
                 // Every model paper by class and subject (D-133).
                 path: "/model-papers",
                 lazy: async () => ({ Component: (await import("./pages/ModelPapers.js")).ModelPapers }),

@@ -82,6 +82,9 @@ export function Tests() {
           <h1 className="page-head__title">{t("testsTitle")}</h1>
           <p className="page-head__lead">{t("testsLead")}</p>
           <div className="page-head__actions">
+            <Link to="/paper-generator" className="button button--primary button--sm">
+              {t("navPaperGenerator")}
+            </Link>
             <Link to="/exam-calendar" className="button button--secondary button--sm">
               {t("navExamCalendar")}
             </Link>

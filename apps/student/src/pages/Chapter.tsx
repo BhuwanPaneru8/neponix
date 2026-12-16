@@ -3,7 +3,7 @@ import { chapterPath, subjectPath, topicPath } from "@elearning/contracts/paths"
 import { useCanonicalAddress, usePageId } from "../lib/address.js";
 import "katex/dist/katex.min.css";
 import type { ChapterResourceEntry, Locale, PathNode } from "@elearning/contracts";
-import { CheckCircle2, Circle, Clock, Printer } from "lucide-react";
+import { CheckCircle2, Circle, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { FileList, sortFiles } from "../components/FileRow.js";
@@ -275,16 +275,11 @@ export function Chapter() {
               <h2 id="notes-title" className="h3">
                 {t("chapterNotesTitle")}
               </h2>
-              <div className="doc-section__tools no-print">
-                {hasBoth ? <LangSwitch value={readIn} onChange={setReadIn} /> : null}
-                <button
-                  type="button"
-                  className="button button--ghost button--sm"
-                  onClick={() => window.print()}
-                >
-                  <Printer size={15} aria-hidden /> {t("printSheet")}
-                </button>
-              </div>
+              {hasBoth ? (
+                <div className="doc-section__tools no-print">
+                  <LangSwitch value={readIn} onChange={setReadIn} />
+                </div>
+              ) : null}
             </div>
             {byTopic(notes).map((group) => (
               <div key={group.node.id} className="chapter-group">
@@ -294,7 +289,7 @@ export function Chapter() {
                   </h3>
                 ) : null}
                 {group.entries.map(({ item }) => (
-                  <ContentSection key={item.versionId} item={item} readIn={readIn} printable={false} bare />
+                  <ContentSection key={item.versionId} item={item} readIn={readIn} bare />
                 ))}
               </div>
             ))}

@@ -17,6 +17,7 @@ export * from "./media.js";
 export * from "./mocks.js";
 export * from "./ops.js";
 export * from "./packs.js";
+export * from "./paper-generator.js";
 export * from "./practice.js";
 export * from "./reports.js";
 export * from "./search.js";

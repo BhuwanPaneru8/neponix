@@ -13,14 +13,20 @@ import {
   FilePage,
   FileSearch,
   FileSearchQuery,
+  GeneratePaperRequest,
+  GeneratePaperResponse,
   ModelPapers,
   NodeFiles,
   NodePage,
   Outline,
+  PaperPoolRequest,
+  PaperPoolResponse,
   PracticeItemsQuery,
   PracticeQuestion,
   PracticeSet,
   RevisionQuery,
+  SwapPaperQuestionRequest,
+  SwapPaperQuestionResponse,
 } from "@elearning/contracts";
 import rateLimit, { type FastifyRateLimitStoreCtor } from "@fastify/rate-limit";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -135,6 +141,32 @@ export function learnRoutes(
         schema: { tags, body: CheckAnswer, response: { 200: CheckResult } },
       },
       (req) => service.check(req.body),
+    );
+
+    // Smart Question Paper Generator (D-163).
+    app.post(
+      "/paper-generator/pool",
+      {
+        config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+        schema: { tags, body: PaperPoolRequest, response: { 200: PaperPoolResponse } },
+      },
+      (req) => service.paperPool(req.body),
+    );
+    app.post(
+      "/paper-generator/generate",
+      {
+        config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+        schema: { tags, body: GeneratePaperRequest, response: { 200: GeneratePaperResponse } },
+      },
+      (req) => service.generatePaper(req.body),
+    );
+    app.post(
+      "/paper-generator/swap",
+      {
+        config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
+        schema: { tags, body: SwapPaperQuestionRequest, response: { 200: SwapPaperQuestionResponse } },
+      },
+      (req) => service.swapPaperQuestion(req.body),
     );
 
     app.post(

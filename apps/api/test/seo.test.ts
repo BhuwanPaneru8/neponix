@@ -56,6 +56,7 @@ describe("sitemap and robots.txt (D-068, D-137)", () => {
       "pages /tests",
       "pages /model-papers",
       "pages /exams",
+      "pages /paper-generator",
       "pages /gpa-calculator",
       "pages /exam-calendar",
       "pages /about",

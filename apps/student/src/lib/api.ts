@@ -13,11 +13,15 @@ import type {
   ContentReportReason,
   FilePage,
   FileSearch,
+  GeneratePaperInput,
+  GeneratePaperResponse,
   LearnerProfile,
   ModelPapers,
   NodeFiles,
   NodePage,
   Outline,
+  PaperPoolRequest,
+  PaperPoolResponse,
   PracticeQuestion,
   PracticeSet,
   PublicMockDetail,
@@ -27,6 +31,8 @@ import type {
   StudentClassroom,
   SubmitMockAnswer,
   SubmitMockResult,
+  SwapPaperQuestionInput,
+  SwapPaperQuestionResponse,
   SyncPullResponse,
   SyncPushRequest,
   SyncPushResponse,
@@ -120,6 +126,39 @@ export const api = {
     });
     if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
     return (await res.json()) as CheckResult;
+  },
+  paperPool: async (body: PaperPoolRequest, signal?: AbortSignal): Promise<PaperPoolResponse> => {
+    const res = await fetch("/v1/paper-generator/pool", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
+    return (await res.json()) as PaperPoolResponse;
+  },
+  generatePaper: async (body: GeneratePaperInput, signal?: AbortSignal): Promise<GeneratePaperResponse> => {
+    const res = await fetch("/v1/paper-generator/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
+    return (await res.json()) as GeneratePaperResponse;
+  },
+  swapPaperQuestion: async (
+    body: SwapPaperQuestionInput,
+    signal?: AbortSignal,
+  ): Promise<SwapPaperQuestionResponse> => {
+    const res = await fetch("/v1/paper-generator/swap", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    });
+    if (!res.ok) throw new HttpError(res.status, `Request failed (${res.status})`);
+    return (await res.json()) as SwapPaperQuestionResponse;
   },
   report: async (itemVersionId: string, reason: ContentReportReason, note: string) => {
     const res = await fetch("/v1/reports", {

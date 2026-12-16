@@ -868,6 +868,44 @@ export function createContentService(db: Database, deps: ContentDeps) {
       });
     },
 
+    /** Candidate metadata for Question Paper Generator selection. */
+    paperCandidates: async (nodeIds: readonly string[]) =>
+      (await repo.paperCandidates(db.orm, nodeIds)).flatMap((r) =>
+        r.questionType
+          ? [
+              {
+                itemId: r.itemId,
+                nodeId: r.nodeId,
+                questionType: r.questionType,
+                level:
+                  r.difficulty !== null && r.difficulty >= 1 && r.difficulty <= 5 ? r.difficulty : undefined,
+                marks: r.marks !== null && Number.isFinite(Number(r.marks)) ? Number(r.marks) : undefined,
+              },
+            ]
+          : [],
+      ),
+
+    /** Full published questions with answer keys & marking schemes for printable teacher papers. */
+    paperQuestionsByItems: async (itemIds: readonly string[]) => {
+      const rows = await repo.publishedQuestionsWithAnswers(db.orm, itemIds);
+      const byId = new Map(rows.map((r) => [r.itemId, r]));
+      return itemIds.flatMap((id) => {
+        const r = byId.get(id);
+        return r?.questionType && r.answer
+          ? [
+              {
+                itemId: r.itemId,
+                versionId: r.versionId,
+                questionType: r.questionType,
+                body: r.body as ItemBody,
+                answer: r.answer as QuestionAnswer,
+                meta: r.meta as ItemMeta,
+              },
+            ]
+          : [];
+      });
+    },
+
     /** Marks one answer and reveals the key with its explanations (P-02, P-04). */
     checkAnswer: async (input: CheckAnswer): Promise<CheckResult> => {
       const v = await repo.answerableVersion(db.orm, input.versionId);

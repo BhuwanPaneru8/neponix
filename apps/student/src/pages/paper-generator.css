@@ -1,0 +1,570 @@
+/* ── Question Paper Generator Studio (D-163) ─────────────────────────────── */
+
+.pg-studio {
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+  padding-block: var(--space-5) var(--space-10);
+}
+
+.pg-mobile-tabs {
+  display: none;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.pg-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pg-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.pg-card__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: var(--space-3);
+}
+
+.pg-field:last-child {
+  margin-bottom: 0;
+}
+
+.pg-field label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.pg-field input,
+.pg-field select,
+.pg-field textarea {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: var(--text-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+}
+
+.pg-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.pg-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+
+.pg-pill {
+  padding: 5px 10px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.pg-pill.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+/* Chapter & topic tree */
+.pg-tree {
+  max-height: 290px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  background: var(--color-bg);
+}
+
+.pg-tree__chapter {
+  margin-bottom: 4px;
+}
+
+.pg-tree__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.pg-tree__row:hover {
+  background: var(--color-surface-hover);
+}
+
+.pg-tree__toggle {
+  background: none;
+  border: none;
+  padding: 2px;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+}
+
+.pg-tree__label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pg-tree__count {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.pg-tree__topics {
+  margin-left: 24px;
+  padding-left: 8px;
+  border-left: 1px dashed var(--color-border);
+}
+
+/* Blueprint section editor */
+.pg-section-box {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--color-bg);
+}
+
+.pg-section-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.pg-pool-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+
+.pg-pool-badge {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 6px 8px;
+  text-align: center;
+  font-size: var(--text-xs);
+}
+
+.pg-pool-badge strong {
+  display: block;
+  font-size: var(--text-base);
+  color: var(--color-text);
+}
+
+/* Difficulty sliders */
+.pg-slider-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 42px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: var(--text-xs);
+}
+
+.pg-slider-row input[type="range"] {
+  width: 100%;
+}
+
+/* ── Preview Toolbar & Analytics ─────────────────────────────────────────── */
+
+.pg-preview-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.pg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.pg-toolbar__spacer {
+  flex: 1;
+}
+
+.pg-analytics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.pg-analytics strong {
+  color: var(--color-text);
+}
+
+.pg-shortfall {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid #d97706;
+  background: rgba(217, 119, 6, 0.08);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+/* ── Authentic A4 Printable Exam Paper ───────────────────────────────────── */
+
+.exam-sheet-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.exam-paper,
+.exam-answer-key {
+  background: #ffffff;
+  color: #111111;
+  font-family: Georgia, "Times New Roman", "Noto Serif Devanagari", serif;
+  font-size: 10.5pt;
+  line-height: 1.48;
+  padding: 18mm 16mm;
+  max-width: 210mm;
+  width: 100%;
+  margin-inline: auto;
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+  box-sizing: border-box;
+}
+
+.exam-header {
+  text-align: center;
+  border-bottom: 3px double #111111;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+.exam-header__school {
+  margin: 0;
+  font-size: 16pt;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.exam-header__address {
+  margin: 2px 0 6px;
+  font-size: 9.5pt;
+  color: #333333;
+}
+
+.exam-header__exam {
+  margin: 4px 0 8px;
+  font-size: 12pt;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.exam-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 20px;
+  text-align: left;
+  font-size: 10pt;
+  margin-top: 8px;
+}
+
+.exam-meta-grid__right {
+  text-align: right;
+}
+
+.exam-instructions {
+  font-size: 9.5pt;
+  font-style: italic;
+  color: #222222;
+  padding: 6px 10px;
+  border-left: 2px solid #111111;
+  background: #fafafa;
+  margin-bottom: 14px;
+}
+
+.exam-group {
+  margin-top: 16px;
+}
+
+.exam-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid #111111;
+  padding-bottom: 3px;
+  margin-bottom: 10px;
+}
+
+.exam-group__title {
+  margin: 0;
+  font-size: 11.5pt;
+  font-weight: 700;
+}
+
+.exam-group__marks {
+  font-size: 10pt;
+  font-weight: 700;
+}
+
+.exam-group__instruction {
+  margin: -4px 0 10px;
+  font-size: 9.5pt;
+  font-style: italic;
+}
+
+.exam-q {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 48px;
+  gap: 6px;
+  align-items: start;
+  margin-bottom: 11px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.exam-q__num {
+  font-weight: 700;
+}
+
+.exam-q__body p {
+  margin: 0 0 4px;
+}
+
+.exam-q__body p:last-child {
+  margin-bottom: 0;
+}
+
+.exam-q__bilingual {
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px dotted #d4d4d8;
+  color: #27272a;
+}
+
+.exam-q__options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 16px;
+  list-style: none;
+  padding: 0;
+  margin: 5px 0 0;
+  font-size: 10pt;
+}
+
+.exam-q__marks {
+  text-align: right;
+  font-weight: 700;
+  font-size: 9.5pt;
+  white-space: nowrap;
+}
+
+.exam-q__actions {
+  grid-column: 2 / 4;
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.exam-q__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-family: system-ui, sans-serif;
+  font-size: 11px;
+  border: 1px solid #d4d4d8;
+  border-radius: 4px;
+  background: #f4f4f5;
+  color: #27272a;
+  cursor: pointer;
+}
+
+.exam-q__btn:hover {
+  background: #e4e4e7;
+}
+
+.exam-end {
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  margin-top: 22px;
+  padding-top: 10px;
+  border-top: 1px solid #d4d4d8;
+  font-size: 9.5pt;
+}
+
+/* Answer Key & Marking Scheme */
+.exam-key-badge {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 10px;
+  border: 1.5px solid #111111;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.exam-key-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 9.5pt;
+}
+
+.exam-key-table th,
+.exam-key-table td {
+  border: 1px solid #52525b;
+  padding: 6px 8px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.exam-key-table th {
+  background: #f4f4f5;
+  font-weight: 700;
+}
+
+.exam-key-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media (max-width: 980px) {
+  .pg-studio {
+    grid-template-columns: 1fr;
+  }
+
+  .pg-mobile-tabs {
+    display: flex;
+  }
+
+  .pg-studio[data-mobile-tab="preview"] .pg-sidebar {
+    display: none;
+  }
+
+  .pg-studio[data-mobile-tab="config"] .pg-preview-col {
+    display: none;
+  }
+
+  .exam-paper,
+  .exam-answer-key {
+    padding: 16px;
+  }
+}
+
+/* ── Dedicated A4 Print Styles ───────────────────────────────────────────── */
+@page {
+  size: A4 portrait;
+  margin: 14mm 15mm;
+}
+
+@media print {
+  html,
+  body,
+  body[data-theme] {
+    background: #ffffff;
+    color: #111111;
+  }
+
+  .shell .site-header,
+  .shell .site-footer,
+  .shell .page-band,
+  .shell .pg-mobile-tabs,
+  .shell .pg-sidebar,
+  .shell .pg-toolbar,
+  .shell .pg-analytics,
+  .shell .pg-shortfall,
+  .shell .no-print {
+    display: none;
+  }
+
+  .shell .container,
+  .shell .pg-studio,
+  .shell .pg-preview-col,
+  .shell .exam-sheet-wrap {
+    display: block;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .shell .exam-paper,
+  .shell .exam-answer-key {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    max-width: none;
+    margin: 0;
+  }
+
+  .shell .exam-sheet-wrap[data-print-mode="paper"] .exam-answer-key {
+    display: none;
+  }
+
+  .shell .exam-sheet-wrap[data-print-mode="key"] .exam-paper {
+    display: none;
+  }
+
+  .shell .exam-sheet-wrap[data-print-mode="both"] .exam-answer-key {
+    page-break-before: always;
+    break-before: page;
+  }
+}

@@ -627,6 +627,48 @@ export const contentRepo = {
         ),
       ),
 
+  /** Candidate questions (with type, difficulty, and marks) for the Question Paper Generator. */
+  paperCandidates: (t: Queryable, nodeIds: readonly string[]) =>
+    nodeIds.length === 0
+      ? Promise.resolve([])
+      : t
+          .select({
+            itemId: items.id,
+            nodeId: placements.nodeId,
+            questionType: items.questionType,
+            difficulty: sql<number | null>`(${itemVersions.meta}->>'difficulty')::int`,
+            marks: sql<string | null>`(${itemVersions.meta}->>'marks')`,
+          })
+          .from(placements)
+          .innerJoin(items, eq(items.id, placements.itemId))
+          .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
+          .where(
+            and(
+              inArray(placements.nodeId, [...nodeIds]),
+              eq(placements.role, "practice"),
+              eq(items.kind, "question"),
+              isNull(items.archivedAt),
+            ),
+          )
+          .orderBy(asc(placements.position), asc(items.id)),
+
+  /** Full published question payloads including answer keys & marking schemes (for teacher papers). */
+  publishedQuestionsWithAnswers: (t: Queryable, itemIds: readonly string[]) =>
+    itemIds.length === 0
+      ? Promise.resolve([])
+      : t
+          .select({
+            itemId: items.id,
+            versionId: itemVersions.id,
+            questionType: items.questionType,
+            body: itemVersions.body,
+            answer: itemVersions.answer,
+            meta: itemVersions.meta,
+          })
+          .from(items)
+          .innerJoin(itemVersions, eq(itemVersions.id, items.publishedVersionId))
+          .where(and(inArray(items.id, [...itemIds]), eq(items.kind, "question"), isNull(items.archivedAt))),
+
   /**
    * A question version students may have seen: the published one, or one replaced since (so a
    * student mid-session can still check an answer after a correction is published).

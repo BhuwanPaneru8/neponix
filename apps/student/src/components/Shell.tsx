@@ -321,6 +321,9 @@ function MobileMenu({ signedIn, onClose }: { signedIn: boolean; onClose: () => v
               <Link to="/tests/create">{t("testsCreateTitle")}</Link>
             </li>
             <li>
+              <Link to="/paper-generator">{t("navPaperGenerator")}</Link>
+            </li>
+            <li>
               <Link to="/exams">{t("navExams")}</Link>
             </li>
             <li>
@@ -477,6 +480,9 @@ function SiteFooter() {
             </li>
             <li>
               <Link to="/tests/create">{t("testsCreateTitle")}</Link>
+            </li>
+            <li>
+              <Link to="/paper-generator">{t("navPaperGenerator")}</Link>
             </li>
             <li>
               <Link to="/exams">{t("navExams")}</Link>

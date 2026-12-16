@@ -1,7 +1,7 @@
 import "../lib/strings/load-pages.js";
 import type { Blocks, Locale, PublishedItem } from "@elearning/contracts";
 import { BlocksView, InlinesView } from "@elearning/renderer";
-import { Eye, EyeOff, Printer } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { pick } from "../lib/content.js";
 import { translate, useT } from "../lib/i18n.js";
@@ -39,18 +39,15 @@ function FallbackNote({ shown, wanted }: { shown: Locale; wanted: Locale }) {
 }
 
 /**
- * A lesson or key-points card. `printable` adds the print button (off when a whole sheet prints);
- * `bare` drops the label where a heading already names the card.
+ * A lesson or key-points card. `bare` drops the label where a heading already names the card.
  */
 export function ContentSection({
   item,
   readIn,
-  printable = true,
   bare = false,
 }: {
   item: PublishedItem;
   readIn: Locale;
-  printable?: boolean;
   bare?: boolean;
 }) {
   const { t } = useT();
@@ -58,16 +55,7 @@ export function ContentSection({
   const isNote = item.role === "note";
   return (
     <section className={`learn-card${isNote ? " learn-card--note" : ""}`}>
-      {bare ? null : (
-        <div className="learn-card__label">
-          {isNote ? t("notesLabel") : t("lessonLabel")}
-          {isNote && printable ? (
-            <button type="button" className="learn-card__action no-print" onClick={() => window.print()}>
-              <Printer size={14} aria-hidden /> {t("printNotes")}
-            </button>
-          ) : null}
-        </div>
-      )}
+      {bare ? null : <div className="learn-card__label">{isNote ? t("notesLabel") : t("lessonLabel")}</div>}
       <FallbackNote shown={shown} wanted={readIn} />
       <BlocksView blocks={content ?? []} locale={shown} />
       <div className="learn-card__foot no-print">

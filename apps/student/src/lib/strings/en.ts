@@ -39,6 +39,7 @@ export const en = {
   skipToContent: "Skip to main content",
   mainNav: "Main menu",
   navExams: "Mock tests",
+  navPaperGenerator: "Question paper generator",
   navProgress: "Progress",
   navSearch: "Search",
   searchPlaceholder: "Search notes, chapters and model papers",

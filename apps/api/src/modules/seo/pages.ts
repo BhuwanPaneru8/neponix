@@ -490,6 +490,48 @@ function examCalendarPage(siteUrl: string): RenderedPage {
   };
 }
 
+function paperGeneratorPage(siteUrl: string): RenderedPage {
+  const crumbs = breadcrumbs([{ name: "Question paper generator", href: "/paper-generator" }], siteUrl);
+  const title = "SEE & NEB Question Paper Generator — Printable PDF Exam Papers";
+  const description = clip(
+    "Free smart question paper generator for Nepal teachers (SEE Class 10, NEB Class 11 & 12). Filter by subject, chapters, topics, difficulty, Very Short / Short / Long / MCQ, and print A4 exam papers with answer keys.",
+  );
+  return {
+    status: 200,
+    title,
+    description,
+    path: "/paper-generator",
+    noindex: false,
+    image: ogImage("/paper-generator", title),
+    jsonLd: [
+      crumbs.ld,
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        name: title,
+        description,
+        applicationCategory: "EducationalApplication",
+        operatingSystem: "Any",
+        isAccessibleForFree: true,
+        url: `${siteUrl}/paper-generator`,
+        inLanguage: ["en", "ne"],
+        provider: ORGANIZATION(siteUrl),
+      },
+    ],
+    body: article(
+      crumbs.html,
+      title,
+      "Generate authentic, print-ready A4 exam papers and marking schemes for SEE Class 10 and NEB Class 11 & 12.",
+      section(
+        "Built for Nepal Teachers",
+        `<p>${escapeHtml(
+          "Select Class, Subject, Chapters, and Topics, customize Group A/B/C/D marks and difficulty mix (Easy, Medium, Hard), swap individual questions, generate Set B variants, and print or save as PDF.",
+        )}</p>`,
+      ),
+    ),
+  };
+}
+
 /** Walks an outline to the program that owns a curriculum. */
 async function programOf(learn: Learn, curriculumId: string): Promise<CatalogProgram | undefined> {
   return (await learn.catalog()).programs.find((p) => p.curriculumId === curriculumId);
@@ -1267,6 +1309,7 @@ export async function renderPage(
   if (path === "/contact") return contactPage(base);
   if (path === "/gpa-calculator") return gpaCalculatorPage(base);
   if (path === "/exam-calendar") return examCalendarPage(base);
+  if (path === "/paper-generator") return paperGeneratorPage(base);
   try {
     if (path === "/" || path === "/subjects") return await classesPage(learn, path, base);
     if (path === "/exams") return await examsPage(learn, base);
