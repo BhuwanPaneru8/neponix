@@ -694,6 +694,7 @@ export const enPages = {
   blogLead:
     "Preparation plans, grading rules and revision guides for SEE and NEB, each linked to the notes, papers and tests you need next.",
   blogEmpty: "No study guides yet.",
+  blogFilterAll: "All guides",
   blogByline: "By Neponix, reviewed by {reviewer}",
   blogUpdated: "updated",
   blogMinutes: "{n} min read",
