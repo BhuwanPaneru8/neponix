@@ -123,3 +123,15 @@ Disallow: /
 		}
 	}
 }
+
+# Neponix OS, the company's own system: a separate project (compose project "neponix-os", in
+# ~/neponix-os on this server) that shares only this web server (D-167). It sends its own security
+# headers. If it is stopped, only this address fails.
+admin.neponix.com {
+	encode zstd gzip
+	request_body {
+		max_size 5MB
+	}
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy neponix-os:3200
+}
