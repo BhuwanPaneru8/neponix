@@ -328,24 +328,22 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("M5: downloads a chapter pack and reads its lesson offline", async ({ page, context }) => {
+test("M5: a lesson and chapter opened before still open offline", async ({ page, context }) => {
   await returningLearner(page);
   await page.goto("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
 
   await openVennLesson(page);
+  await expect(page.locator(".katex").first()).toBeVisible();
   const lessonHref = new URL(page.url()).pathname;
   await page.getByRole("link", { name: "Sets" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Sets" })).toBeVisible();
   const chapterHref = new URL(page.url()).pathname;
-  // Saving a chapter also brings down the rest of the app for offline use (D-156).
-  await page.getByRole("button", { name: "Save offline" }).first().click();
-  await expect(page.getByText(/Offline · \d+ KB/).first()).toBeVisible();
-
-  await page.goto("/me");
-  await expect(page.getByRole("heading", { name: "Downloaded chapters" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Sets/ }).first()).toBeVisible();
+  await page.goto(`${chapterHref}?view=digital`);
+  await expect(page.getByRole("heading", { level: 2, name: "Key points" })).toBeVisible();
+  // Saving a whole chapter is no longer offered (D-163); what a learner opened is kept (D-050).
+  await expect(page.getByRole("button", { name: "Save offline" })).toHaveCount(0);
 
   await context.setOffline(true);
   await page.goto(lessonHref);
@@ -354,7 +352,6 @@ test("M5: downloads a chapter pack and reads its lesson offline", async ({ page,
   ).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Venn diagrams" })).toBeVisible();
   await expect(page.locator(".katex").first()).toBeVisible();
-  // The chapter page is rebuilt from the downloaded pack (D-075).
   await page.goto(`${chapterHref}?view=digital`);
   await expect(page.getByRole("heading", { level: 1, name: "Sets" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Key points" })).toBeVisible();

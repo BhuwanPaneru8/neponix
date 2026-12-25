@@ -363,7 +363,7 @@ export const enPages = {
     "Tap “Report a mistake” under the lesson, question or file. Our teachers check every report and fix mistakes quickly.",
   faq6q: "Does it work on slow internet or without internet?",
   faq6a:
-    "Yes. Pages and PDFs are small so they open quickly on any phone. Pages you have opened are kept on your phone, and you can save whole chapters to read without internet.",
+    "Yes. Pages and PDFs are small so they open quickly on any phone. Lessons you have opened are kept on your phone, so you can read them again without internet.",
   offlineRemove: "Remove",
   offlineDownloadsTitle: "Downloaded chapters",
   offlineDownloadsTotal: "{n} chapters · {kb} KB",
@@ -562,8 +562,6 @@ export const enPages = {
   homeLangText: "Every screen in Nepali or English, switch any time.",
   homeDataTitle: "Light on data",
   homeDataText: "Built for ordinary Android phones and slow connections.",
-  homeOfflineTitle: "Works offline",
-  homeOfflineText: "Save a chapter and read it without internet.",
   homeFaqTitle: "Questions students ask",
   faqAccountQ: "Do I need an account?",
   faqAccountA:
@@ -725,7 +723,6 @@ export const enPages = {
   landingNepalFree: "Core learning is always free",
   landingNepalLang: "Every lesson in Nepali or English",
   landingNepalData: "Works on ordinary Android phones and little data",
-  landingNepalOffline: "Downloaded chapters open without internet",
   landingCtaTitle: "Start your first lesson today",
   landingCtaText: "Pick your language and subjects. It takes less than a minute.",
   examsPracticeLink: "Mock tests",

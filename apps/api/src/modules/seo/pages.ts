@@ -201,7 +201,7 @@ export const FAQS: readonly { q: string; a: string }[] = [
   },
   {
     q: "Does it work on slow internet or without internet?",
-    a: "Yes. Pages and PDFs are small so they open quickly on any phone. Pages you have opened are kept on your phone, and you can save whole chapters to read without internet.",
+    a: "Yes. Pages and PDFs are small so they open quickly on any phone. Lessons you have opened are kept on your phone, so you can read them again without internet.",
   },
 ];
 
