@@ -557,7 +557,8 @@ describe("search-engine metadata (D-068)", () => {
     onboard();
     render(<App initialPath="/me" />);
     await screen.findByRole("heading", { level: 1, name: "Your profile" });
-    expect(meta("robots")).toBe("noindex, follow");
+    // The head is written just after the page appears.
+    await waitFor(() => expect(meta("robots")).toBe("noindex, follow"));
   });
 });
 
