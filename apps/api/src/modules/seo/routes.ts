@@ -134,7 +134,7 @@ export function seoRoutes(
       return xml(reply, sitemapXml(siteUrl, list));
     });
     app.get("/seo/robots.txt", { schema: { hide: true } }, async (_req, reply) => {
-      reply
+      return reply
         .type("text/plain; charset=utf-8")
         .header("cache-control", "public, max-age=3600")
         .send(robotsTxt(siteUrl));
@@ -146,7 +146,7 @@ export function seoRoutes(
       const outlines = new Map<string, Outline>();
       for (const program of programs)
         outlines.set(program.curriculumId, await learn.outline(program.curriculumId));
-      reply
+      return reply
         .type("text/plain; charset=utf-8")
         .header("cache-control", "public, max-age=3600")
         .send(llmsTxt(siteUrl, programs, outlines, options.blog?.list().posts ?? []));
@@ -156,7 +156,7 @@ export function seoRoutes(
       const outlines = new Map<string, Outline>();
       for (const program of programs)
         outlines.set(program.curriculumId, await learn.outline(program.curriculumId));
-      reply
+      return reply
         .type("text/plain; charset=utf-8")
         .header("cache-control", "public, max-age=3600")
         .send(llmsFullTxt(siteUrl, programs, outlines, options.blog?.list().posts ?? [], FAQS));
@@ -220,7 +220,7 @@ export function seoRoutes(
         } catch {
           // Already logged above; the plain app fetches its own content.
         }
-        reply
+        return reply
           .code(status)
           .type("text/html; charset=utf-8")
           .header("cache-control", "no-cache")

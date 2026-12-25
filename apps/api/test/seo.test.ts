@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
+import { ServerResponse } from "node:http";
 import type { CatalogProgram, Outline, OutlineNode } from "@elearning/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { apiNotForResults, buildApp } from "../src/app.js";
 import { llmsFullTxt, llmsTxt } from "../src/modules/seo/llms.js";
 import { FAQS, fileSeoTitle } from "../src/modules/seo/pages.js";
@@ -234,6 +235,37 @@ describe("help questions (D-137)", () => {
 
 describe.skipIf(!testDatabaseUrl)("SEO endpoints", () => {
   const ctx = useTestDatabase();
+
+  it("sends each page and text file once, so nothing false reaches the error log", async () => {
+    const app = await buildApp({
+      config: {
+        LOG_LEVEL: "silent",
+        CORS_ORIGINS: [],
+        APP_VERSION: "test",
+        NODE_ENV: "test",
+        PUBLIC_SITE_URL: "https://neponix.example",
+      },
+      db: ctx.db,
+      auth: { resolve: async () => null },
+      mediaStorage: tempMediaStorage(),
+      loadIndexHtml: async () => '<html><head></head><body><div id="root"></div></body></html>',
+    });
+    // An async handler that sends without returning the reply makes Fastify send a second time.
+    const writeHead = vi.spyOn(ServerResponse.prototype, "writeHead");
+    try {
+      for (const url of ["page?path=/help", "robots.txt", "llms.txt", "llms-full.txt"]) {
+        writeHead.mockClear();
+        const res = await app.inject({ method: "GET", url: `/v1/seo/${url}` });
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(res.statusCode, url).toBe(200);
+        expect(res.body.length, url).toBeGreaterThan(0);
+        expect(writeHead, url).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      writeHead.mockRestore();
+      await app.close();
+    }
+  });
 
   it("serves the sitemap as XML and robots.txt as text, cacheable for an hour", async () => {
     const app = await buildApp({
